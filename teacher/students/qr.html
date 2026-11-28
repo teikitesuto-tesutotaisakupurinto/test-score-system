@@ -210,61 +210,27 @@
 }
 
 .qr-print-sticker {
-  width:30mm;
-  height:20mm;
-  border:0.25mm solid #222;
-  display:flex;
-  flex-direction:row;
-  align-items:center;
-  justify-content:flex-start;
-  gap:1mm;
-  overflow:hidden;
-  padding:0.5mm;
-  text-align:left;
-  background:#fff;
+  width:30mm;height:20mm;border:0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:1mm;overflow:hidden;padding:1mm;text-align:left;background:#fff;
 }
 
 .qr-print-code {
-  width:17mm;
-  height:17mm;
-  flex:0 0 17mm;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  overflow:hidden;
+  width:14mm;height:14mm;flex:0 0 14mm;display:flex;align-items:center;justify-content:center;overflow:hidden;
 }
 
 .qr-print-text {
-  width:10.5mm;
-  height:17mm;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  align-items:flex-start;
-  overflow:hidden;
+  width:13mm;height:18mm;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden;
 }
 
-.qr-print-code canvas,
-.qr-print-code img {
-  width:17mm !important;
-  height:17mm !important;
-  image-rendering:pixelated;
+.qr-print-code canvas,.qr-print-code img {
+  width:14mm !important;height:14mm !important;image-rendering:pixelated;
 }
 
 .qr-print-no {
-  font-size:6pt;
-  line-height:1.1;
-  font-weight:700;
-  max-width:100%;
-  overflow-wrap:anywhere;
-  margin-top:0.4mm;
+  font-size:7pt;line-height:1.15;font-weight:600;max-width:100%;overflow-wrap:anywhere;word-break:break-all;margin-top:1mm;
 }
 
 .qr-print-name {
-  font-size:6pt;
-  line-height:1.1;
-  max-width:100%;
-  overflow-wrap:anywhere;
+  font-size:7pt;line-height:1.15;font-weight:700;max-width:100%;max-height:9mm;overflow:hidden;overflow-wrap:anywhere;word-break:break-all;
 }
 
 @page {

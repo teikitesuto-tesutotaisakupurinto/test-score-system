@@ -101,29 +101,12 @@ style="
 
 
 <div class="form-group">
-
-<label for="answerType">
-  答案種類
-</label>
-
-
-<select
-id="answerType"
-style="
-  width:100%;
-"
->
-
-<option value="student">
-  生徒答案
-</option>
-
-<option value="model">
-  解答用紙・模範解答
-</option>
-
-</select>
-
+  <a id="modelAnswerLink" class="btn" href="/teacher/tests">
+    模範解答を登録する（テスト選択後）
+  </a>
+  <p class="small muted" style="margin-top:6px">
+    模範解答は専用画面から登録します。生徒答案のアップロードとは別に管理されます。
+  </p>
 </div>
 
 
@@ -329,7 +312,7 @@ src="/js/lib/file-parser.js?v=20261128office2"
 
 
 <script
-src="/js/teacher/answer-upload.js?v=20261128canvasqr1"
+src="/js/teacher/answer-upload.js?v=20261129workflowfix1"
 ></script>
 
 

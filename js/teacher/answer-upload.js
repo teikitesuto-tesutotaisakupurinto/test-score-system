@@ -880,9 +880,6 @@ async function readQrOnlyFromConfiguredRegions(pages) {
     const template = (templatePages || []).find(row => Number(row.page_no) === pageNo);
     const templateWidth = Number(template?.width_px) || sourceWidth;
     const templateHeight = Number(template?.height_px) || sourceHeight;
-    const scaleX = sourceWidth / templateWidth;
-    const scaleY = sourceHeight / templateHeight;
-
     const pageBoxes = (qrBoxes || []).filter(box => Number(box.page_no) === pageNo);
     for (const box of pageBoxes) {
       const x = Number(box.x), y = Number(box.y);

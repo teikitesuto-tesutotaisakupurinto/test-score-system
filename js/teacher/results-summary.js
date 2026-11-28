@@ -706,13 +706,6 @@ async function loadAnswerSheets() {
         "is",
         null
       )
-      .in(
-        "status",
-        [
-          "marked",
-          "published"
-        ]
-      )
       .order(
         "created_at",
         {
@@ -762,7 +755,7 @@ async function loadAnswerSheets() {
 
   return [
     ...latest.values()
-  ];
+  ].filter(answer => ["marked", "published"].includes(answer.status));
 
 }
 

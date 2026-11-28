@@ -90,14 +90,63 @@ async function deleteQrLogo(){
  finally{btn.disabled=false;}
 }
 function printSelectedQr(e){
- e?.preventDefault();if(!qrReady){showError("QRコードの準備が完了していません。");return;}
- const pages=[...document.querySelectorAll("#qrPrintSheets .qr-print-page")];if(!pages.length){showError("印刷対象がありません。");return;}const printTestName=String(document.getElementById("testName")?.value||"").trim();
- const printWindow=window.open("","_blank","width=1000,height=800");if(!printWindow){showError("印刷用ウィンドウがブロックされました。ポップアップを許可して再度お試しください。");return;}
- let html='<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>生徒QRシール</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;width:210mm!important;background:#fff;font-family:Arial,"Noto Sans JP",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:210mm;height:297mm;display:grid;grid-template-rows:repeat(3,99mm);margin:0;padding:0;overflow:hidden;break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}.band{width:210mm;height:99mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:2mm 0 0}.header{width:190mm;height:10mm;flex:0 0 10mm;display:flex;align-items:center;justify-content:space-between;margin-bottom:2mm}.logo{width:45mm;height:9mm;display:flex;align-items:center;justify-content:flex-start}.logo img{max-width:45mm;max-height:9mm;object-fit:contain;object-position:left center}.testname{max-width:130mm;text-align:right;font-size:10pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.labels{width:185mm;height:83mm;display:grid;grid-template-columns:repeat(6,30mm);grid-template-rows:repeat(4,20mm);column-gap:1mm;row-gap:1mm;justify-content:center;align-content:center}.sticker{width:30mm;height:20mm;display:flex;align-items:center;gap:1mm;overflow:hidden;padding:0;border:0;background:#fff}.qr{width:12mm;height:12mm;flex:0 0 12mm;display:block;image-rendering:pixelated}.stickertext{width:17mm;height:18mm;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden}.name{width:100%;font-size:6.5pt;font-weight:700;line-height:1.2;overflow-wrap:anywhere;word-break:break-all}.no{width:100%;font-size:6pt;line-height:1.2;margin-top:1.5mm;overflow-wrap:anywhere;word-break:break-all}@media screen{body{background:#e8ebef;padding:8mm!important}.page{margin:0 auto 8mm;box-shadow:0 1mm 4mm #999}}</style></head><body>';
+ e?.preventDefault();
+ if(!qrReady){showError("QRコードの準備が完了していません。");return;}
+ const pages=[...document.querySelectorAll("#qrPrintSheets .qr-print-page")];
+ if(!pages.length){showError("印刷対象がありません。");return;}
+ const printTestName=String(document.getElementById("testName")?.value||"").trim();
+ let iframe=null;
  try{
-  pages.forEach(p=>{html+='<section class="page">';[...p.querySelectorAll(".qr-print-band")].forEach(b=>{html+='<div class="band">';const s=b.querySelector(".qr-print-sticker");if(s){const h=b.querySelector(".qr-print-header"),logo=h?.querySelector(".qr-print-logo img"),title=h?.querySelector(".qr-print-test-name");html+='<div class="header"><div class="logo">'+(logo?'<img src="'+escapePrintText(logo.src)+'" alt="塾ロゴ">':'')+'</div><div class="testname">'+escapePrintText(printTestName)+'</div></div><div class="labels">';[...b.querySelectorAll(".qr-print-sticker")].forEach(st=>{const canvas=st.querySelector("canvas");if(!canvas)throw Error("QR Canvasがありません。");html+='<div class="sticker"><img class="qr" src="'+canvas.toDataURL("image/png")+'" alt="QR"><div class="stickertext"><div class="name">'+escapePrintText(st.querySelector(".qr-print-name").textContent)+'</div><div class="no">'+escapePrintText(st.querySelector(".qr-print-no").textContent)+'</div></div></div>';});html+='</div>';}html+='</div>';});html+='</section>';});
- }catch(err){printWindow.close();showError("印刷データ作成失敗："+err.message);return;}
- html+='</body></html>';try{printWindow.document.open();printWindow.document.write(html);printWindow.document.close();printWindow.onafterprint=()=>{try{printWindow.close();}catch(_){}};setStatus("A4縦・1ページ3名・各人24枚（横6×縦4）で印刷画面を開いています。印刷設定はA4／倍率100%／余白なしにしてください。");setTimeout(async()=>{try{printWindow.focus();const imgs=[...printWindow.document.images];await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));printWindow.print();}catch(err){showError("印刷画面を開けません："+err.message);}},300);}catch(err){printWindow.close();showError("印刷画面の作成に失敗しました："+err.message);}
+  let html='<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>生徒QRシール</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;width:210mm!important;background:#fff!important;font-family:Arial,"Noto Sans JP",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:210mm;height:297mm;display:grid;grid-template-rows:repeat(3,99mm);margin:0;padding:0;overflow:hidden;break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}.band{width:210mm;height:99mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:2mm 0 0}.header{width:185mm;height:10mm;flex:0 0 10mm;display:flex;align-items:center;justify-content:space-between;margin-bottom:2mm}.logo{width:45mm;height:9mm;display:flex;align-items:center;justify-content:flex-start}.logo img{max-width:45mm;max-height:9mm;object-fit:contain;object-position:left center}.testname{max-width:130mm;text-align:right;font-size:10pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.labels{width:185mm;height:83mm;display:grid;grid-template-columns:repeat(6,30mm);grid-template-rows:repeat(4,20mm);column-gap:1mm;row-gap:1mm;justify-content:center;align-content:center}.sticker{width:30mm;height:20mm;display:flex;align-items:center;gap:1mm;overflow:hidden;padding:1mm;border:0;background:#fff}.qr{width:14mm;height:14mm;flex:0 0 14mm;display:block;image-rendering:pixelated}.stickertext{width:13mm;height:18mm;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden}.name{width:100%;font-size:7pt;font-weight:700;line-height:1.15;overflow-wrap:anywhere;word-break:break-all;max-height:9mm;overflow:hidden}.no{width:100%;font-size:7pt;font-weight:600;line-height:1.15;margin-top:1mm;overflow-wrap:anywhere;word-break:break-all}.page{break-inside:avoid}</style></head><body>';
+  pages.forEach(p=>{
+   html+='<section class="page">';
+   [...p.querySelectorAll(".qr-print-band")].forEach(b=>{
+    html+='<div class="band">';
+    const stickers=[...b.querySelectorAll(".qr-print-sticker")];
+    if(stickers.length){
+     const h=b.querySelector(".qr-print-header"),logo=h?.querySelector(".qr-print-logo img");
+     html+='<div class="header"><div class="logo">'+(logo?'<img src="'+escapePrintText(logo.src)+'" alt="塾ロゴ">':'')+'</div><div class="testname">'+escapePrintText(printTestName)+'</div></div><div class="labels">';
+     stickers.forEach(st=>{
+      const code=st.querySelector(".qr-print-code");
+      const canvas=code?.querySelector("canvas");
+      const img=code?.querySelector("img");
+      let src="";
+      if(canvas&&canvas.width&&canvas.height)src=canvas.toDataURL("image/png");
+      else if(img&&img.src)src=img.src;
+      if(!src)throw Error("QR画像を取得できません。生徒番号："+(st.querySelector(".qr-print-no")?.textContent||""));
+      html+='<div class="sticker"><img class="qr" src="'+escapePrintText(src)+'" alt="QRコード"><div class="stickertext"><div class="name">'+escapePrintText(st.querySelector(".qr-print-name")?.textContent||"")+'</div><div class="no">'+escapePrintText(st.querySelector(".qr-print-no")?.textContent||"")+'</div></div></div>';
+     });
+     html+='</div>';
+    }
+    html+='</div>';
+   });
+   html+='</section>';
+  });
+  html+='</body></html>';
+  iframe=document.createElement("iframe");
+  iframe.setAttribute("title","QRシール印刷");
+  iframe.style.cssText="position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;";
+  document.body.appendChild(iframe);
+  const printDoc=iframe.contentDocument;
+  if(!printDoc)throw Error("印刷用ドキュメントを作成できません。");
+  printDoc.open();printDoc.write(html);printDoc.close();
+  setStatus("印刷データを準備しています。印刷画面が開くまでお待ちください。");
+  const win=iframe.contentWindow;
+  const waitForImages=()=>Promise.all([...printDoc.images].map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
+  waitForImages().then(()=>{
+   if(printDoc.fonts?.ready)return printDoc.fonts.ready;
+  }).then(()=>{
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    try{
+     win.focus();
+     win.onafterprint=()=>{setTimeout(()=>iframe?.remove(),500);};
+     win.print();
+     setStatus("印刷画面を開きました。用紙はA4縦、倍率100%、余白なしに設定してください。");
+     setTimeout(()=>{if(iframe?.isConnected)iframe.remove();},120000);
+    }catch(err){iframe?.remove();showError("印刷画面を開けません："+(err.message||err));}
+   }));
+  }).catch(err=>{iframe?.remove();showError("印刷データの準備に失敗しました："+(err.message||err));});
+ }catch(err){iframe?.remove();showError("印刷データ作成失敗："+(err.message||err));}
 }
 function setStatus(m,error=false){const e=document.getElementById("status");if(e){e.textContent=m;e.className=error?"status error":"status";}}
 function showError(m){console.error("QR:",m);setStatus(m,true);}

@@ -234,6 +234,11 @@
 }
 
 
+/* QRコード印刷サイズ：12mmのコード＋四辺1mmの白いクワイエットゾーン */
+.qr-print-sticker{gap:1mm!important;padding:1mm!important}
+.qr-print-code{box-sizing:border-box!important;width:14mm!important;height:14mm!important;flex:0 0 14mm!important;padding:1mm!important;background:#fff!important;overflow:hidden!important}
+.qr-print-code canvas,.qr-print-code img{display:block!important;width:12mm!important;height:12mm!important;max-width:12mm!important;max-height:12mm!important;image-rendering:pixelated}
+.qr-print-text{width:12mm!important;flex:0 0 12mm!important}
 /* QRシール：白地・罫線なし・A4縦 */
 .qr-print-page{background:#fff;border:0;box-shadow:none}
 .qr-print-band{width:210mm;height:99mm;min-height:99mm;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;border:0;padding:2mm 0 0;overflow:hidden}
@@ -520,7 +525,7 @@
 
 <script src="/js/lib/qrcode.js?v=20261128local1"></script>
 <script
-  src="/js/teacher/qr.js?v=20261129autoprint4"
+  src="/js/teacher/qr.js?v=20261129directprint5"
 ></script>
 
 

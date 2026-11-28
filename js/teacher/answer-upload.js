@@ -885,22 +885,45 @@ async function readQrOnlyFromConfiguredRegions(pages) {
 
     const pageBoxes = (qrBoxes || []).filter(box => Number(box.page_no) === pageNo);
     for (const box of pageBoxes) {
-      const scaledBox = {
-        ...box,
-        x: Number(box.x) * scaleX,
-        y: Number(box.y) * scaleY,
-        width: Number(box.width) * scaleX,
-        height: Number(box.height) * scaleY
-      };
-      const value = await readQrFromRegion(page, scaledBox);
-      const normalized = normalizeQr(value || "");
-      if (normalized && !seenValues.has(normalized)) {
-        seenValues.add(normalized);
-        decodedValues.push(normalized);
+      const x = Number(box.x), y = Number(box.y);
+      const width = Number(box.width), height = Number(box.height);
+      if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) continue;
+
+      // 枠設定時とアップロード時で縦横が入れ替わっていても、
+      // 元ページ座標を0/90/180/270度の各向きに変換して読み取る。
+      const orientations = [
+        { x, y, width, height, pageWidth: templateWidth, pageHeight: templateHeight },
+        { x: templateHeight - (y + height), y: x, width: height, height: width, pageWidth: templateHeight, pageHeight: templateWidth },
+        { x: templateWidth - (x + width), y: templateHeight - (y + height), width, height, pageWidth: templateWidth, pageHeight: templateHeight },
+        { x: y, y: templateWidth - (x + width), width: height, height: width, pageWidth: templateHeight, pageHeight: templateWidth }
+      ];
+
+      // 通常向きを先に試し、寸法比が異なる場合は90/270度回転も検査。
+      const sourceRatio = sourceWidth / sourceHeight;
+      const templateRatio = templateWidth / templateHeight;
+      const needsQuarterTurn = Math.abs(sourceRatio - templateRatio) > 0.02;
+      const candidates = needsQuarterTurn
+        ? orientations
+        : orientations.slice(0, 3);
+
+      for (const candidate of candidates) {
+        const scaledBox = {
+          ...box,
+          x: candidate.x * sourceWidth / candidate.pageWidth,
+          y: candidate.y * sourceHeight / candidate.pageHeight,
+          width: candidate.width * sourceWidth / candidate.pageWidth,
+          height: candidate.height * sourceHeight / candidate.pageHeight
+        };
+        const value = await readQrFromRegion(page, scaledBox);
+        const normalized = normalizeQr(value || "");
+        if (normalized && !seenValues.has(normalized)) {
+          seenValues.add(normalized);
+          decodedValues.push(normalized);
+        }
       }
     }
 
-    // 1ページに複数のQRがある場合も、全ての登録枠を検査する。
+    // 1ページに複数のQRがある場合も、全ての登録枠と回転候補を検査する。
   }
   return decodedValues;
 }

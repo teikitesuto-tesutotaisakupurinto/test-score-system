@@ -783,17 +783,17 @@ async function processStudentAnswer(
     }
 
     // QR判定失敗は答案登録全体を取り消さない。未紐付けとして必ず残す。
-    let qrValue = null;
+    let qrValues = [];
     let qrReadWarning = null;
     try {
-      qrValue = await readQrOnlyFromConfiguredRegions(parsed);
+      qrValues = await readQrOnlyFromConfiguredRegions(parsed);
     } catch (qrError) {
       qrReadWarning = qrError;
       console.warn("QR読取のみ失敗。答案は未紐付けで保持します。", qrError);
     }
 
-    if (qrValue) {
-      await matchAnswerByQr(answer.id, qrValue);
+    if (qrValues.length) {
+      await matchAnswerByQr(answer.id, qrValues);
     } else {
       const { error: unmatchedError } = await DB
         .from("answer_sheets")
@@ -866,6 +866,9 @@ async function readQrOnlyFromConfiguredRegions(pages) {
     .eq("test_id", selectedTestId);
   if (templateError) throw templateError;
 
+  const decodedValues = [];
+  const seenValues = new Set();
+
   for (let index = 0; index < pages.length; index++) {
     const page = pages[index];
     const pageNo = index + 1;
@@ -890,12 +893,16 @@ async function readQrOnlyFromConfiguredRegions(pages) {
         height: Number(box.height) * scaleY
       };
       const value = await readQrFromRegion(page, scaledBox);
-      if (value) return value;
+      const normalized = normalizeQr(value || "");
+      if (normalized && !seenValues.has(normalized)) {
+        seenValues.add(normalized);
+        decodedValues.push(normalized);
+      }
     }
 
-    // QR枠として登録された範囲だけを読み取る。ページ全体は走査しない。
+    // 1ページに複数のQRがある場合も、全ての登録枠を検査する。
   }
-  return null;
+  return decodedValues;
 }
 
 /* =========================================================
@@ -1047,44 +1054,62 @@ function scanQrCanvas(canvas, invert = false) {
    MATCH BY QR
 ========================================================= */
 
-async function matchAnswerByQr(answerId, qrValue) {
-  // QR payload is exactly the student number. Keep legacy STUDENT: prefix
-  // readable for already printed labels, but never query qr_token.
-  const value = normalizeQr(qrValue);
-  const studentNo = value.replace(/^STUDENT:/i, "").trim();
+async function matchAnswerByQr(answerId, qrValues) {
+  // 複数QRが検出された場合、答案識別コードではなく、
+  // students.student_no と完全一致する値を優先して採用する。
+  const candidates = [...new Set(
+    (Array.isArray(qrValues) ? qrValues : [qrValues])
+      .map(value => normalizeQr(value || ""))
+      .map(value => value.replace(/^STUDENT:/i, "").trim())
+      .filter(Boolean)
+  )];
 
-  if (!studentNo) {
-    throw new Error("QRコードに生徒番号がありません。");
+  if (!candidates.length) {
+    throw new Error("QRコードに有効な値がありません。");
   }
 
-  const { data: matches, error: studentError } = await DB
-    .from("students")
-    .select("id,student_no,name,active")
-    .eq("active", true)
-    .eq("student_no", studentNo)
-    .limit(2);
+  let matchedStudent = null;
+  let matchedStudentNo = null;
 
-  if (studentError) throw studentError;
+  for (const studentNo of candidates) {
+    const { data: matches, error: studentError } = await DB
+      .from("students")
+      .select("id,student_no,name,active")
+      .eq("active", true)
+      .eq("student_no", studentNo)
+      .limit(2);
 
-  if (!matches?.length) {
+    if (studentError) throw studentError;
+
+    if (matches?.length > 1) {
+      throw new Error(`生徒番号「${studentNo}」が重複しています。生徒管理で番号を確認してください。`);
+    }
+
+    if (matches?.length === 1) {
+      matchedStudent = matches[0];
+      matchedStudentNo = studentNo;
+      break;
+    }
+  }
+
+  if (!matchedStudent) {
     const { error } = await DB
       .from("answer_sheets")
-      .update({ student_id: null, qr_value: value, status: "unmatched" })
+      .update({
+        student_id: null,
+        qr_value: candidates.join(" | ").slice(0, 200),
+        status: "unmatched"
+      })
       .eq("id", answerId);
     if (error) throw error;
     return false;
   }
 
-  if (matches.length !== 1) {
-    throw new Error(`生徒番号「${studentNo}」が重複しています。生徒管理で番号を確認してください。`);
-  }
-
-  const student = matches[0];
   const { data: updated, error: updateError } = await DB
     .from("answer_sheets")
     .update({
-      student_id: student.id,
-      qr_value: studentNo,
+      student_id: matchedStudent.id,
+      qr_value: matchedStudentNo,
       status: "matched"
     })
     .eq("id", answerId)

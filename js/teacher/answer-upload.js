@@ -45,10 +45,8 @@ const testSelect =
     "test"
   );
 
-const answerType =
-  document.getElementById(
-    "answerType"
-  );
+const modelAnswerLink =
+  document.getElementById("modelAnswerLink");
 
 const fileInput =
   document.getElementById(
@@ -164,7 +162,7 @@ async function initialize() {
 
 
     selectTestFromUrl();
-
+    updateModelAnswerLink();
 
     updateState();
 
@@ -202,17 +200,12 @@ function setupEvents() {
         testSelect.value ||
         null;
 
-
+      updateModelAnswerLink();
       updateState();
 
     }
   );
 
-
-  answerType?.addEventListener(
-    "change",
-    updateState
-  );
 
 
   fileInput?.addEventListener(
@@ -387,8 +380,19 @@ function selectTestFromUrl() {
   testSelect.value =
     testId;
 
+  updateModelAnswerLink();
 }
 
+
+function updateModelAnswerLink() {
+  if (!modelAnswerLink) return;
+  modelAnswerLink.href = selectedTestId
+    ? `/teacher/tests/model-answer?test=${encodeURIComponent(selectedTestId)}`
+    : "/teacher/tests";
+  modelAnswerLink.textContent = selectedTestId
+    ? "このテストの模範解答を登録する"
+    : "模範解答を登録する（テスト選択後）";
+}
 
 /* =========================================================
    FILE LIST
@@ -550,21 +554,6 @@ async function uploadFiles() {
       "答案ファイルを選択してください。",
       true
     );
-
-    return;
-
-  }
-
-
-  if (
-    answerType?.value ===
-    "model"
-  ) {
-
-    location.href =
-      `/teacher/tests/model-answer?test=${encodeURIComponent(
-        selectedTestId
-      )}`;
 
     return;
 

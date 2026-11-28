@@ -130,7 +130,10 @@ function printSelectedQr(e){
   printWindow.document.write(doc);
   printWindow.document.close();
   setStatus("印刷用タブを開きました。印刷プレビューが開かない場合は、新しいタブで Ctrl+P を押してください。");
+  let printInvoked=false;
   const invoke=()=>{
+   if(printInvoked||printWindow.closed)return;
+   printInvoked=true;
    try{printWindow.focus();printWindow.print();}
    catch(err){setStatus("印刷用タブは開きましたが、自動印刷を開始できません。新しいタブで Ctrl+P を押してください。",true);}
   };

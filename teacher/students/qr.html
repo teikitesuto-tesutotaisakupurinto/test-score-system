@@ -55,7 +55,7 @@
 }
 
 
-.filter-panel{background:#fff;border:1px solid #d5dbe0;padding:16px;margin:0 0 16px}.filter-panel h2{font-size:17px;margin:0 0 12px}.filter-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,1fr) minmax(220px,1.5fr);gap:12px}.filter-row label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}.filter-row select,.filter-row input{width:100%;min-height:38px;padding:7px;border:1px solid #cbd2d9;background:#fff;font:inherit}.filter-row select[multiple]{height:100px}.selection-tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}.selection-tools strong{margin-left:auto;font-size:13px}.student-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;max-height:260px;overflow:auto;border:1px solid #e0e4e8;padding:10px}.student-choice{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;padding:5px}.student-choice span{overflow-wrap:anywhere}.filter-note,.filter-empty{font-size:12px;color:#667085;margin:9px 0 0}@media(max-width:700px){.filter-row,.student-choices{grid-template-columns:1fr}.selection-tools strong{margin-left:0}}.status {
+.filter-panel{background:#fff;border:1px solid #d5dbe0;padding:16px;margin:0 0 16px}.filter-panel h2{font-size:17px;margin:0 0 12px}.filter-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,1fr) minmax(220px,1.5fr);gap:12px}.filter-row label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}.filter-row select,.filter-row input{width:100%;min-height:38px;padding:7px;border:1px solid #cbd2d9;background:#fff;font:inherit}.filter-row select[multiple]{height:100px}.selection-tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}.selection-tools strong{margin-left:auto;font-size:13px}.student-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;max-height:260px;overflow:auto;border:1px solid #e0e4e8;padding:10px}.student-choice{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;padding:5px}.student-choice span{overflow-wrap:anywhere}.filter-note,.filter-empty{font-size:12px;color:#667085;margin:9px 0 0}@media(max-width:700px){.filter-row,.student-choices{grid-template-columns:1fr}.selection-tools strong{margin-left:0}}.filter-panel{background:#fff;border:1px solid #d5dbe0;padding:16px;margin:0 0 16px}.filter-panel h2{font-size:17px;margin:0 0 12px}.filter-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,1fr) minmax(220px,1.5fr);gap:12px}.filter-row label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}.filter-row select,.filter-row input{width:100%;min-height:38px;padding:7px;border:1px solid #cbd2d9;background:#fff;font:inherit}.filter-row select[multiple]{height:100px}.selection-tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}.selection-tools strong{margin-left:auto;font-size:13px}.student-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;max-height:260px;overflow:auto;border:1px solid #e0e4e8;padding:10px}.student-choice{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;padding:5px}.student-choice span{overflow-wrap:anywhere}.filter-note,.filter-empty{font-size:12px;color:#667085;margin:9px 0 0}@media(max-width:700px){.filter-row,.student-choices{grid-template-columns:1fr}.selection-tools strong{margin-left:0}}.status {
   padding:10px 12px;
   margin-bottom:15px;
 
@@ -434,6 +434,18 @@
 
 </div>
 
+
+<section class="filter-panel">
+<h2>印刷する生徒を絞り込む</h2>
+<div class="filter-row">
+<label>学年<select id="gradeFilter"><option value="">すべての学年</option></select></label>
+<label>クラス（複数選択可）<select id="classFilter" multiple size="4"></select></label>
+<label>生徒検索<input id="studentSearch" type="search" placeholder="生徒番号・氏名・クラス"></label>
+</div>
+<div class="selection-tools"><button id="selectVisibleButton" class="btn" type="button">表示中をすべて選択</button><button id="clearSelectionButton" class="btn" type="button">選択をすべて解除</button><strong id="selectionCount">選択中：0名</strong></div>
+<div id="studentChoices" class="student-choices"></div>
+<p class="filter-note">学年・クラス・検索条件を組み合わせ、チェックした生徒だけを印刷できます。</p>
+</section>
 
 <div
   id="status"

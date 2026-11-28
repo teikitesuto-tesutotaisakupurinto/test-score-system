@@ -366,6 +366,18 @@
  .qr-print-code canvas,.qr-print-code img{display:block!important;width:12mm!important;height:12mm!important;max-width:12mm!important;max-height:12mm!important;image-rendering:pixelated}
  .qr-print-text{width:12mm!important;flex:0 0 12mm!important}
 }
+
+/* QR本体を小さくし、余白を確保 */
+.qr-print-sticker{gap:1mm!important;padding:1mm!important}
+.qr-print-code{box-sizing:border-box!important;width:10mm!important;height:10mm!important;flex:0 0 10mm!important;padding:1mm!important;background:#fff!important;overflow:hidden!important}
+.qr-print-code canvas,.qr-print-code img{display:block!important;width:8mm!important;height:8mm!important;max-width:8mm!important;max-height:8mm!important;image-rendering:pixelated}
+.qr-print-text{width:16mm!important;flex:0 0 16mm!important}
+@media print{
+ .qr-print-sticker{gap:1mm!important;padding:1mm!important}
+ .qr-print-code{box-sizing:border-box!important;width:10mm!important;height:10mm!important;flex:0 0 10mm!important;padding:1mm!important;background:#fff!important;overflow:hidden!important}
+ .qr-print-code canvas,.qr-print-code img{display:block!important;width:8mm!important;height:8mm!important;max-width:8mm!important;max-height:8mm!important;image-rendering:pixelated}
+ .qr-print-text{width:16mm!important;flex:0 0 16mm!important}
+}
 </style>
 
 </head>

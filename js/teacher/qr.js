@@ -96,52 +96,32 @@ function printSelectedQr(e){
  if(!root||!root.querySelector(".qr-print-page")){showError("印刷対象がありません。");return;}
  const sourceCodes=[...root.querySelectorAll(".qr-print-code")];
  if(sourceCodes.some(el=>!el.querySelector("canvas,img"))){showError("QRコード画像が生成されていません。生徒を再読み込みしてください。");return;}
- // Use a same-page print iframe: it does not require a popup/new tab permission.
- const oldFrame=document.getElementById("qrPrintFrame");
- if(oldFrame)oldFrame.remove();
- const frame=document.createElement("iframe");
- frame.id="qrPrintFrame";
- frame.title="QRシール印刷";
- frame.setAttribute("aria-hidden","true");
- frame.style.cssText="position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+ // Open the tab synchronously from the button click to avoid popup blocking.
+ const win=window.open("about:blank","_blank");
+ if(!win){showError("印刷用タブを開けません。Chromeでこのサイトのポップアップを許可してください。");return;}
  const sheets=root.cloneNode(true);
  sheets.removeAttribute("aria-hidden");
  const title=String(document.getElementById("testName")?.value||"").trim();
  sheets.querySelectorAll(".qr-print-test-name").forEach(el=>el.textContent=title);
  const targetCodes=[...sheets.querySelectorAll(".qr-print-code")];
  for(let i=0;i<sourceCodes.length;i++){
-  const canvas=sourceCodes[i].querySelector("canvas");
-  const image=sourceCodes[i].querySelector("img");
-  if(canvas){
-   try{const img=document.createElement("img");img.src=canvas.toDataURL("image/png");img.alt="生徒QRコード";targetCodes[i].replaceChildren(img);}
-   catch(err){showError("QR画像を印刷用に変換できませんでした："+(err.message||err));return;}
-  }else if(image){
-   const img=document.createElement("img");img.src=image.src;img.alt="生徒QRコード";targetCodes[i].replaceChildren(img);
-  }
+  const canvas=sourceCodes[i].querySelector("canvas"),image=sourceCodes[i].querySelector("img");
+  const img=win.document.createElement("img");
+  img.alt="生徒QRコード";
+  if(canvas){try{img.src=canvas.toDataURL("image/png");}catch(err){win.close();showError("QR画像を変換できません："+(err.message||err));return;}}
+  else if(image)img.src=image.src;
+  else{win.close();showError("QR画像が見つかりません。");return;}
+  targetCodes[i].replaceChildren(img);
  }
  const styles=[...document.querySelectorAll("style")].map(s=>s.textContent).join("\n");
  const links=[...document.querySelectorAll('link[rel="stylesheet"]')].map(l=>'<link rel="stylesheet" href="'+l.href+'">').join("\n");
- const doc='<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QRシール印刷</title>'+links+'<style>'+styles+'\n@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}.qr-print-sheets{display:block!important;visibility:visible!important;width:210mm!important}.qr-print-page{display:grid!important;margin:0!important;box-shadow:none!important}.qr-print-code{box-sizing:border-box!important;width:12mm!important;height:12mm!important;padding:1.5mm!important;background:#fff!important;overflow:visible!important}.qr-print-code canvas,.qr-print-code img{display:block!important;width:9mm!important;height:9mm!important;max-width:9mm!important;max-height:9mm!important;image-rendering:pixelated}.qr-print-sticker{gap:1mm!important}</style></head><body>'+sheets.outerHTML+'</body></html>';
- frame.onload=()=>{
-  let fired=false;
-  const invoke=()=>{
-   if(fired)return;fired=true;
-   try{frame.contentWindow.focus();frame.contentWindow.print();}
-   catch(err){showError("印刷画面を開けません："+(err.message||err));}
-  };
-  // Wait for the printable document and its linked stylesheets to settle.
-  setTimeout(invoke,350);
- };
- document.body.append(frame);
+ const doc='<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QRシール印刷</title>'+links+'<style>'+styles+'\n@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}.qr-print-sheets{display:block!important;visibility:visible!important;width:210mm!important}.qr-print-page{display:grid!important;margin:0!important;box-shadow:none!important}.qr-print-code{box-sizing:border-box!important;width:12mm!important;height:12mm!important;padding:1.5mm!important;background:#fff!important;overflow:hidden!important}.qr-print-code img{display:block!important;width:9mm!important;height:9mm!important;max-width:9mm!important;max-height:9mm!important;image-rendering:pixelated}.qr-print-toolbar{position:sticky;top:0;z-index:9999;display:flex;justify-content:center;padding:12px;background:#eef2f6;border-bottom:1px solid #cbd5e1}.qr-print-toolbar button{padding:10px 24px;border:0;border-radius:6px;background:#1769aa;color:#fff;font-size:16px;font-weight:700;cursor:pointer}@media print{.qr-print-toolbar{display:none!important}}</style></head><body><div class="qr-print-toolbar"><button id="qrPrintNow" type="button">印刷プレビューを開く</button></div>'+sheets.outerHTML+'</body></html>';
  try{
-  const docRef=frame.contentDocument||frame.contentWindow.document;
-  docRef.open();docRef.write(doc);docRef.close();
-  setStatus("印刷画面を準備しています...");
- }catch(err){
-  frame.remove();
-  showError("印刷用ページを作成できませんでした："+(err.message||err));
- }
+  win.document.open();win.document.write(doc);win.document.close();
+  win.document.getElementById("qrPrintNow").addEventListener("click",()=>{win.focus();win.print();});
+  setStatus("印刷専用タブを開きました。タブ内の「印刷プレビューを開く」を押してください。");
+  win.focus();
+ }catch(err){try{win.close();}catch(_){}showError("印刷用ページを作成できません："+(err.message||err));}
 }
-
 function setStatus(m,error=false){const e=document.getElementById("status");if(e){e.textContent=m;e.className=error?"status error":"status";}}
 function showError(m){console.error("QR:",m);setStatus(m,true);}

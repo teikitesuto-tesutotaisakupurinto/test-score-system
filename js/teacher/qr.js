@@ -28,10 +28,9 @@ function printSelectedQr(e){
  if(!qrReady){showError("QRコードの準備が完了していません。");return;}
  const pages=[...document.querySelectorAll("#qrPrintSheets .qr-print-page")];
  if(!pages.length){showError("印刷対象がありません。");return;}
- // Open the print window synchronously inside the button click so Chrome does not block it as a popup.
- const printWindow=window.open("","_blank","width=900,height=700");
- if(!printWindow){showError("印刷用ウィンドウがブロックされました。ブラウザのポップアップを許可して、もう一度「印刷」を押してください。");return;}
- let html='<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>生徒QRシール</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;width:210mm;background:white;font-family:Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{width:210mm;height:297mm;display:grid;grid-template-rows:repeat(3,1fr);break-after:page;page-break-after:always;overflow:hidden}.page:last-child{break-after:auto;page-break-after:auto}.band{display:flex;align-items:center;justify-content:center;border-bottom:.2mm dashed #aaa}.band:last-child{border:0}.sticker{width:20mm;height:30mm;border:.25mm solid #222;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:.5mm;text-align:center}.sticker img{width:17mm;height:17mm;display:block;image-rendering:pixelated}.no{font-size:6pt;line-height:1.1;font-weight:bold;max-width:100%;overflow-wrap:anywhere;margin-top:.4mm}.name{font-size:6pt;line-height:1.1;max-width:100%;overflow-wrap:anywhere}</style></head><body>';
+ const printWindow=window.open("","_blank","width=1000,height=800");
+ if(!printWindow){showError("印刷用ウィンドウがブロックされました。ポップアップを許可して再度お試しください。");return;}
+ let html='<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>生徒QRシール（A4）</title><style>@page{size:210mm 297mm;margin:0}*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;width:210mm!important;min-width:210mm!important;background:#fff;font-family:Arial,"Noto Sans JP",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{display:grid;width:210mm!important;height:297mm!important;min-height:297mm!important;grid-template-rows:repeat(3,99mm);margin:0;padding:0;overflow:hidden;break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}.band{width:210mm;height:99mm;display:flex;align-items:center;justify-content:center;border-bottom:.2mm dashed #aaa;overflow:hidden}.band:last-child{border-bottom:0}.sticker{width:30mm;height:20mm;flex:0 0 30mm;border:.25mm solid #222;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:1mm;overflow:hidden;padding:.5mm;text-align:left;background:#fff}.sticker img{width:17mm;height:17mm;flex:0 0 17mm;display:block;image-rendering:pixelated}.sticker-text{width:10.5mm;height:17mm;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden}.name{width:100%;font-size:6pt;line-height:1.2;font-weight:700;overflow-wrap:anywhere;word-break:break-all}.no{width:100%;font-size:5.5pt;line-height:1.2;overflow-wrap:anywhere;word-break:break-all;margin-top:1.5mm}@media screen{body{background:#e8ebef;padding:12mm!important}.page{margin:0 auto 8mm;box-shadow:0 1mm 4mm #999}}</style></head><body>';
  try{
   pages.forEach(p=>{
    html+='<section class="page">';
@@ -41,7 +40,9 @@ function printSelectedQr(e){
     if(s){
      const canvas=s.querySelector("canvas");
      if(!canvas)throw Error("QR Canvasがありません。");
-     html+='<div class="sticker"><img src="'+canvas.toDataURL("image/png")+'" alt="QR"><div class="no">'+escapePrintText(s.querySelector(".qr-print-no").textContent)+'</div><div class="name">'+escapePrintText(s.querySelector(".qr-print-name").textContent)+'</div></div>';
+     const name=escapePrintText(s.querySelector(".qr-print-name").textContent);
+     const no=escapePrintText(s.querySelector(".qr-print-no").textContent);
+     html+='<div class="sticker"><img src="'+canvas.toDataURL("image/png")+'" alt="QRコード"><div class="sticker-text"><div class="name">'+name+'</div><div class="no">'+no+'</div></div></div>';
     }
     html+='</div>';
    });
@@ -50,16 +51,10 @@ function printSelectedQr(e){
  }catch(err){printWindow.close();showError("印刷データ作成失敗："+err.message);return;}
  html+='</body></html>';
  try{
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
+  printWindow.document.open();printWindow.document.write(html);printWindow.document.close();
   printWindow.onafterprint=()=>{try{printWindow.close();}catch(_){}};
-  setStatus("印刷画面を開いています。印刷設定でA4・倍率100%を確認してください。");
-  // Wait for the newly written document and QR data URLs to render before invoking Chrome's print UI.
-  setTimeout(()=>{
-   try{printWindow.focus();printWindow.print();}
-   catch(err){showError("印刷画面を開けません："+err.message);}
-  },500);
+  setStatus("A4縦・210×297mm／シール横30×縦20mmで印刷画面を開いています。");
+  setTimeout(()=>{try{printWindow.focus();printWindow.print();}catch(err){showError("印刷画面を開けません："+err.message);}},700);
  }catch(err){printWindow.close();showError("印刷画面の作成に失敗しました："+err.message);}
 }
 function setStatus(m,error=false){const e=document.getElementById("status");if(e){e.textContent=m;e.className=error?"status error":"status";}}

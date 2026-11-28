@@ -94,43 +94,19 @@ function printSelectedQr(e){
  if(!qrReady){showError("QRコードの準備が完了していません。");return;}
  const root=document.getElementById("qrPrintSheets");
  if(!root||!root.querySelector(".qr-print-page")){showError("印刷対象がありません。");return;}
- const sourceCodes=[...root.querySelectorAll(".qr-print-code")];
- if(sourceCodes.some(el=>!el.querySelector("canvas,img"))){showError("QRコード画像が生成されていません。生徒を再読み込みしてください。");return;}
- // Open synchronously during the original click; then auto-open the print dialog.
- const win=window.open("about:blank","_blank");
- if(!win){showError("印刷用タブを開けません。Chromeでこのサイトのポップアップを許可してください。");return;}
- const sheets=root.cloneNode(true);
- sheets.removeAttribute("aria-hidden");
+ const codes=[...root.querySelectorAll(".qr-print-code")];
+ if(!codes.length||codes.some(el=>!el.querySelector("canvas,img"))){showError("QRコード画像が生成されていません。生徒を再読み込みしてください。");return;}
+ // Update the test title, then invoke the native print dialog synchronously
+ // in the original trusted click handler (no popup, tab, timer, or async step).
  const title=String(document.getElementById("testName")?.value||"").trim();
- sheets.querySelectorAll(".qr-print-test-name").forEach(el=>el.textContent=title);
- const targetCodes=[...sheets.querySelectorAll(".qr-print-code")];
- for(let i=0;i<sourceCodes.length;i++){
-  const canvas=sourceCodes[i].querySelector("canvas"),image=sourceCodes[i].querySelector("img");
-  const img=win.document.createElement("img");
-  img.alt="生徒QRコード";
-  if(canvas){try{img.src=canvas.toDataURL("image/png");}catch(err){win.close();showError("QR画像を変換できません："+(err.message||err));return;}}
-  else if(image)img.src=image.src;
-  else{win.close();showError("QR画像が見つかりません。");return;}
-  targetCodes[i].replaceChildren(img);
- }
- const styles=[...document.querySelectorAll("style")].map(s=>s.textContent).join("\n");
- const links=[...document.querySelectorAll('link[rel="stylesheet"]')].map(l=>'<link rel="stylesheet" href="'+l.href+'">').join("\n");
- const doc='<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QRシール印刷</title>'+links+'<style>'+styles+'\n@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}.qr-print-sheets{display:block!important;visibility:visible!important;width:210mm!important}.qr-print-page{display:grid!important;margin:0!important;box-shadow:none!important}.qr-print-code{box-sizing:border-box!important;width:12mm!important;height:12mm!important;padding:1.5mm!important;background:#fff!important;overflow:hidden!important}.qr-print-code img{display:block!important;width:9mm!important;height:9mm!important;max-width:9mm!important;max-height:9mm!important;image-rendering:pixelated}</style></head><body>'+sheets.outerHTML+'</body></html>';
+ root.querySelectorAll(".qr-print-test-name").forEach(el=>el.textContent=title);
  try{
-  win.document.open();win.document.write(doc);win.document.close();
-  let printed=false;
-  const autoPrint=()=>{
-   if(printed||win.closed)return;
-   printed=true;
-   try{win.focus();win.print();}
-   catch(err){showError("印刷プレビューを自動で開けませんでした："+(err.message||err));}
-  };
-  // Wait for the new tab to finish loading styles and QR images, then invoke print automatically.
-  win.addEventListener("load",()=>setTimeout(autoPrint,500),{once:true});
-  setTimeout(autoPrint,1600);
-  setStatus("印刷専用タブを開きました。印刷プレビューを自動で起動しています...");
-  win.focus();
- }catch(err){try{win.close();}catch(_){}showError("印刷用ページを作成できません："+(err.message||err));}
+  window.focus();
+  window.print();
+  setStatus("印刷プレビューを起動しました。");
+ }catch(err){
+  showError("印刷プレビューを起動できません："+(err.message||err));
+ }
 }
 function setStatus(m,error=false){const e=document.getElementById("status");if(e){e.textContent=m;e.className=error?"status error":"status";}}
 function showError(m){console.error("QR:",m);setStatus(m,true);}

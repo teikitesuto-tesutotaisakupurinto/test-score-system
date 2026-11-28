@@ -25,19 +25,42 @@ let studentsLoaded = false;
    INIT
 ========================================================= */
 
-document.addEventListener("DOMContentLoaded", () => {
-  const printButton = document.getElementById("printButton");
-  if (printButton) {
-    printButton.addEventListener("click", () => {
-      if (!studentsLoaded) {
-        showError("QRコードの準備がまだ完了していません。画面の状態を確認してください。");
-        return;
-      }
+function bindPrintButton() {
+  const button = document.getElementById("printButton");
+  if (!button || button.dataset.printBound === "1") return;
+  button.dataset.printBound = "1";
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    const printRoot = document.getElementById("qrPrintSheets");
+    const pages = printRoot?.querySelectorAll(".qr-print-page").length || 0;
+    const codes = printRoot?.querySelectorAll("canvas, img").length || 0;
+
+    if (!printRoot || pages === 0 || codes === 0) {
+      showError("印刷対象がありません。先に生徒QRの読み込みを完了してください。");
+      return;
+    }
+
+    // window.print() はクリックイベント内で同期的に呼び出す。
+    try {
+      window.focus();
       window.print();
-    });
-  }
+    } catch (error) {
+      console.error("QR print:", error);
+      showError("印刷画面を開けませんでした: " + (error?.message || error));
+    }
+  });
+}
+
+function startQrPage() {
+  bindPrintButton();
   initializeQR();
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", startQrPage, { once: true });
+} else {
+  startQrPage();
+}
 
 
 async function initializeQR() {

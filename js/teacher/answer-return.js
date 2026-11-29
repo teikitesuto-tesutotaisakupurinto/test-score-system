@@ -1120,37 +1120,24 @@ async function createReturnedCanvas(
   }
 
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .storage
-      .from(
-        "test-files"
-      )
-      .createSignedUrl(
-        page.file_path,
-        3600
-      );
+  const { data: sourceBlob, error } = await DB
+    .storage
+    .from("test-files")
+    .download(page.file_path);
 
-
-  if (
-    error ||
-    !data?.signedUrl
-  ) {
-
-    throw new Error(
-      `答案${page.page_no}ページの画像URLを取得できませんでした。`
-    );
-
+  if (error || !sourceBlob) {
+    throw new Error(`答案${page.page_no}ページの画像を取得できませんでした。`);
   }
 
-
-  const image =
-    await loadImage(
-      data.signedUrl
-    );
+  // Blob URLで元画像を読み込み、CanvasのCORS汚染を防ぐ。
+  // 元画像のnaturalWidth/naturalHeightをそのまま維持する。
+  const sourceUrl = URL.createObjectURL(sourceBlob);
+  let image;
+  try {
+    image = await loadImage(sourceUrl);
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
 
 
   const canvas =

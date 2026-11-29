@@ -152,16 +152,6 @@ async function createTest(
     ).value;
 
 
-  const maxScore =
-    Number(
-      document
-        .getElementById(
-          "maxScore"
-        )
-        .value
-    );
-
-
   const button =
     document.getElementById(
       "saveButton"
@@ -172,23 +162,6 @@ async function createTest(
 
     showMessage(
       "テスト名を入力してください。",
-      true
-    );
-
-    return;
-
-  }
-
-
-  if (
-    !Number.isFinite(
-      maxScore
-    ) ||
-    maxScore < 0
-  ) {
-
-    showMessage(
-      "満点を正しく入力してください。",
       true
     );
 
@@ -248,7 +221,7 @@ async function createTest(
             null,
 
           max_score:
-            maxScore,
+            0,
 
           status:
             "draft"

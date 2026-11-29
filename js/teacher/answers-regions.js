@@ -1103,6 +1103,20 @@ function renderBox(
    MOVE
 ========================================================= */
 
+function getCropPointerTransform(element, page) {
+  const layer = element.parentElement;
+  const image = layer?.previousElementSibling;
+  const rect = layer.getBoundingClientRect();
+  const scanWidth = Number(image?.naturalWidth) || Number(page.width_px);
+  const scanHeight = Number(image?.naturalHeight) || Number(page.height_px);
+  const template = templatePages.find(row => Number(row.page_no) === Number(page.page_no));
+  const templateWidth = Number(template?.width_px) || scanWidth;
+  const templateHeight = Number(template?.height_px) || scanHeight;
+  const directError = Math.abs(Math.log((scanWidth / scanHeight) / (templateWidth / templateHeight)));
+  const rotatedError = Math.abs(Math.log((scanWidth / scanHeight) / (templateHeight / templateWidth)));
+  return { rect, scanWidth, scanHeight, templateWidth, templateHeight, rotated: rotatedError + 0.015 < directError };
+}
+
 function beginMove(
   event,
   element,
@@ -1130,51 +1144,17 @@ function beginMove(
     ) || 0;
 
 
-  const rect =
-    element
-      .parentElement
-      .getBoundingClientRect();
-
-
-  const scaleX =
-    Number(
-      page.width_px
-    ) /
-    rect.width;
-
-
-  const scaleY =
-    Number(
-      page.height_px
-    ) /
-    rect.height;
-
+  const transform = getCropPointerTransform(element, page);
+  const { rect, templateWidth, templateHeight, rotated } = transform;
 
   const move =
     moveEvent => {
-
-      box.x =
-        Math.max(
-          0,
-          originalX +
-          (
-            moveEvent.clientX -
-            startX
-          ) *
-          scaleX
-        );
-
-
-      box.y =
-        Math.max(
-          0,
-          originalY +
-          (
-            moveEvent.clientY -
-            startY
-          ) *
-          scaleY
-        );
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      const deltaX = rotated ? dy * templateWidth / rect.height : dx * templateWidth / rect.width;
+      const deltaY = rotated ? -dx * templateHeight / rect.width : dy * templateHeight / rect.height;
+      box.x = Math.max(0, originalX + deltaX);
+      box.y = Math.max(0, originalY + deltaY);
 
 
       renderViewer();
@@ -1245,51 +1225,17 @@ function beginResize(
     ) || 1;
 
 
-  const rect =
-    element
-      .parentElement
-      .getBoundingClientRect();
-
-
-  const scaleX =
-    Number(
-      page.width_px
-    ) /
-    rect.width;
-
-
-  const scaleY =
-    Number(
-      page.height_px
-    ) /
-    rect.height;
-
+  const transform = getCropPointerTransform(element, page);
+  const { rect, templateWidth, templateHeight, rotated } = transform;
 
   const move =
     moveEvent => {
-
-      box.width =
-        Math.max(
-          5,
-          originalWidth +
-          (
-            moveEvent.clientX -
-            startX
-          ) *
-          scaleX
-        );
-
-
-      box.height =
-        Math.max(
-          5,
-          originalHeight +
-          (
-            moveEvent.clientY -
-            startY
-          ) *
-          scaleY
-        );
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      const deltaWidth = rotated ? dy * templateWidth / rect.height : dx * templateWidth / rect.width;
+      const deltaHeight = rotated ? -dx * templateHeight / rect.width : dy * templateHeight / rect.height;
+      box.width = Math.max(5, originalWidth + deltaWidth);
+      box.height = Math.max(5, originalHeight + deltaHeight);
 
 
       renderViewer();

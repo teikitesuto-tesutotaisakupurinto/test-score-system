@@ -1281,7 +1281,6 @@ async function renderQuestion() {
 
 
   answerTableWrap.innerHTML = "";
-  await renderModelAnswer(question);
 
   answerPageCapacity = calculateAnswerPageCapacity(question);
   answerPageIndex = Math.min(answerPageIndex, getAnswerPageCount() - 1);
@@ -1298,6 +1297,8 @@ async function renderQuestion() {
   answerTableWrap.appendChild(pageNav);
   const grid = document.createElement("div");
   grid.className = "answer-grid";
+  const modelCard = await renderModelAnswer(question);
+  if (modelCard) grid.appendChild(modelCard);
   const fragments = await Promise.all(pageAnswers.map((answer, offset) => createAnswerCard(answer, question, pageStart + offset)));
 
 
@@ -1843,52 +1844,34 @@ async function renderAnswerImage(
 
 
   try {
-
-    const {
-      data,
-      error
-    } =
-      await DB
+    const region = regions.get(`${answer.id}:${question.id}`);
+    if (region?.image_path) {
+      const { data: cropData, error: cropError } = await DB
         .storage
-        .from(
-          "test-files"
-        )
-        .createSignedUrl(
-          page.file_path,
-          1800
-        );
-
-
-    if (
-      error ||
-      !data?.signedUrl
-    ) {
-
-      throw new Error(
-        "答案画像URLを取得できませんでした。"
-      );
-
+        .from("student-answers")
+        .createSignedUrl(region.image_path, 1800);
+      if (!cropError && cropData?.signedUrl) {
+        const cropImage = document.createElement("img");
+        cropImage.src = cropData.signedUrl;
+        cropImage.alt = "答案の解答欄";
+        await waitForImage(cropImage);
+        cropImage.style.cssText = "display:block;width:100%;height:auto;max-width:100%;object-fit:contain;";
+        target.appendChild(cropImage);
+        return;
+      }
+      console.warn("保存済み答案クロップを取得できないため原本から切り出します。", cropError);
     }
 
+    const { data, error } = await DB
+      .storage
+      .from("test-files")
+      .createSignedUrl(page.file_path, 1800);
+    if (error || !data?.signedUrl) throw new Error("答案画像URLを取得できませんでした。");
 
-    const image =
-      document.createElement(
-        "img"
-      );
-
-
-    image.src =
-      data.signedUrl;
-
-
-    image.alt =
-      "答案";
-
-
-    await waitForImage(
-      image
-    );
-
+    const image = document.createElement("img");
+    image.src = data.signedUrl;
+    image.alt = "答案";
+    await waitForImage(image);
 
     const template = templatePages.get(Number(question.pageNo));
     const rect = mapTemplateRectToImage(
@@ -2008,31 +1991,28 @@ function createCroppedImageElement(image, rect, alt = "答案画像") {
 
 async function renderModelAnswer(question) {
   const model = modelPages.get(Number(question.pageNo));
-  const existing = document.getElementById("modelAnswerPanel");
-  if (existing) existing.remove();
+  if (!model?.file_path) return null;
 
-  const panel = document.createElement("section");
-  panel.id = "modelAnswerPanel";
-  panel.className = "model-answer-panel";
-  const heading = document.createElement("div");
-  heading.className = "model-answer-heading";
-  heading.textContent = "模範解答";
-  panel.appendChild(heading);
+  const card = document.createElement("article");
+  card.className = "answer-card model-answer-card";
+  const head = document.createElement("div");
+  head.className = "answer-card-head";
+  const label = document.createElement("span");
+  label.className = "answer-label";
+  label.textContent = "模範解答";
+  head.appendChild(label);
 
-  if (!model?.file_path) {
-    const note = document.createElement("div");
-    note.className = "model-answer-missing";
-    note.textContent = "このページの模範解答は未登録です。テスト設定から登録してください。";
-    panel.appendChild(note);
-    answerTableWrap.appendChild(panel);
-    return;
-  }
+  const imageArea = document.createElement("div");
+  imageArea.className = "answer-image-area";
+  imageArea.style.cursor = "default";
+  card.append(head, imageArea);
 
   try {
     const { data, error } = await DB.storage.from("test-files").createSignedUrl(model.file_path, 1800);
     if (error || !data?.signedUrl) throw new Error("模範解答画像を取得できませんでした。");
     const image = document.createElement("img");
     image.src = data.signedUrl;
+    image.alt = "模範解答";
     await waitForImage(image);
     const template = templatePages.get(Number(question.pageNo));
     const rect = mapTemplateRectToImage(
@@ -2042,14 +2022,15 @@ async function renderModelAnswer(question) {
       image.naturalWidth,
       image.naturalHeight
     );
-    panel.appendChild(createCroppedImageElement(image, rect, "模範解答"));
+    imageArea.appendChild(createCroppedImageElement(image, rect, "模範解答"));
   } catch (error) {
+    imageArea.innerHTML = "";
     const note = document.createElement("div");
-    note.className = "model-answer-missing";
+    note.className = "answer-error";
     note.textContent = error.message || "模範解答を表示できませんでした。";
-    panel.appendChild(note);
+    imageArea.appendChild(note);
   }
-  answerTableWrap.appendChild(panel);
+  return card;
 }
 
 
@@ -3198,7 +3179,8 @@ function calculateAnswerPageCapacity(question) {
   const cardHeight = Math.max(150, imageHeight + 100);
   const availableHeight = Math.max(220, window.innerHeight - 350);
   const rows = Math.max(1, Math.floor((availableHeight + 8) / (cardHeight + 8)));
-  return Math.max(1, columns * rows);
+  const modelSlot = modelPages.has(Number(question.pageNo)) ? 1 : 0;
+  return Math.max(1, columns * rows - modelSlot);
 }
 function getAnswerPageCount() { return Math.max(1, Math.ceil(answers.length / Math.max(1, answerPageCapacity))); }
 function firstUnmarkedIndexOnPage(pageIndex) {

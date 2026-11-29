@@ -96,6 +96,40 @@ USING (
     )
 );
 
+-- Published question scores and marking symbols are limited to the student's own answer.
+DROP POLICY IF EXISTS student_own_published_scores ON public.scores;
+CREATE POLICY student_own_published_scores
+ON public.scores
+FOR SELECT TO authenticated
+USING (
+    status = 'marked'
+    AND EXISTS (
+        SELECT 1
+        FROM public.answer_sheets AS a
+        JOIN public.tests AS t ON t.id = a.test_id
+        WHERE a.id = scores.answer_sheet_id
+          AND a.student_id = public.my_student_id()
+          AND a.status = 'published'
+          AND t.results_published = true
+    )
+);
+
+DROP POLICY IF EXISTS student_own_published_marks ON public.mark_objects;
+CREATE POLICY student_own_published_marks
+ON public.mark_objects
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.answer_sheets AS a
+        JOIN public.tests AS t ON t.id = a.test_id
+        WHERE a.id = mark_objects.answer_sheet_id
+          AND a.student_id = public.my_student_id()
+          AND a.status = 'published'
+          AND t.results_published = true
+    )
+);
+
 -- Revoke access to unpublished test metadata even if an earlier migration
 -- temporarily allowed students to see tests with a linked pre-marking answer.
 DROP POLICY IF EXISTS student_published_tests ON public.tests;

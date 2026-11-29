@@ -279,19 +279,73 @@ body {
 
 .answer-grid {
   display:grid;
-
-  grid-template-columns:
-    repeat(
-      auto-fit,
-      minmax(
-        300px,
-        1fr
-      )
-    );
-
-  gap:7px;
-
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:8px;
   width:100%;
+  align-items:start;
+}
+.model-answer-panel {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin:0 0 9px;
+  padding:9px 12px;
+  background:#fff;
+  border:1px solid #b9c9d8;
+  border-left:5px solid #1769aa;
+}
+.model-answer-heading {
+  flex:0 0 110px;
+  font-weight:800;
+  color:#174f7a;
+}
+.model-answer-panel img {
+  display:block;
+  width:auto;
+  max-width:min(100%,520px);
+  max-height:135px;
+  object-fit:contain;
+  border:1px solid #d7dde3;
+  background:#fff;
+}
+.model-answer-missing {
+  color:#9a3412;
+  font-size:12px;
+}
+.answer-label {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:12px;
+}
+.answer-card-head {
+  background:#f1f5f9;
+  min-height:34px;
+}
+.answer-image-area {
+  min-height:120px;
+  aspect-ratio:4 / 3;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.answer-image-area img {
+  width:100%;
+  height:100%;
+  max-height:190px;
+  object-fit:contain;
+}
+.answer-score {
+  flex-wrap:wrap;
+}
+@media(max-width:1300px) {
+  .answer-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media(max-width:1000px) {
+  .answer-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:720px) {
+  .answer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 
@@ -863,9 +917,7 @@ type="button"
 >
 次の問題
 </button>
-<a id="studentListButton" class="btn" href="/teacher/marking">生徒一覧</a>
-<button id="previousStudentButton" class="btn" type="button">前の生徒</button>
-<button id="nextStudentButton" class="btn" type="button">次の生徒</button>
+
 
 
 </div>
@@ -925,7 +977,7 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/marking.js?v=20261128async-renderfix"
+src="/js/teacher/marking.js?v=20261129batch-model-crop1"
 ></script>
 
 

@@ -116,6 +116,13 @@
       "detectButtonTop"
     );
 
+  const boxCoordinateInputs = {
+    x: document.getElementById("boxX"),
+    y: document.getElementById("boxY"),
+    width: document.getElementById("boxWidth"),
+    height: document.getElementById("boxHeight")
+  };
+
 
   /* =======================================================
      DB TYPES
@@ -619,11 +626,59 @@
     updateAllLabels();
 
     updateRoleHelp();
+    syncBoxCoordinateInputs(box);
 
     openBoxPanel();
 
   }
 
+
+  function syncBoxCoordinateInputs(box) {
+    for (const [key, input] of Object.entries(boxCoordinateInputs)) {
+      if (!input) continue;
+      input.value = box ? String(Math.round(Number(box[key]) * 100) / 100) : "";
+      input.disabled = !box;
+    }
+  }
+
+  function applyBoxCoordinateInput(key, value) {
+    const box = getSelectedBox();
+    const input = boxCoordinateInputs[key];
+    if (!box || !input) return;
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0 || (key === "width" || key === "height") && number <= 0) {
+      input.setAttribute("aria-invalid", "true");
+      return;
+    }
+    const page = pages.find(item => Number(item.page_no) === Number(box.page_no));
+    if (!page) return;
+    const max = key === "x" || key === "width" ? Number(page.width_px) : Number(page.height_px);
+    if (number > max || (key === "x" && number + Number(box.width) > max) || (key === "y" && number + Number(box.height) > max) ||
+        (key === "width" && Number(box.x) + number > max) || (key === "height" && Number(box.y) + number > max)) {
+      input.setAttribute("aria-invalid", "true");
+      return;
+    }
+    input.removeAttribute("aria-invalid");
+    box[key] = number;
+    const layer = viewer?.querySelector(`.page-layer[data-page-no="${Number(box.page_no)}"]`);
+    if (layer) {
+      const old = Array.from(layer.querySelectorAll(".layout-box")).find(el => el.dataset.boxId === box.id);
+      old?.remove();
+      renderBox(layer, page, box);
+      selectBox(box.id);
+    }
+    setStatus("枠の座標・サイズを更新しました。保存ボタンで確定してください。");
+  }
+
+  Object.entries(boxCoordinateInputs).forEach(([key, input]) => {
+    input?.addEventListener("change", () => applyBoxCoordinateInput(key, input.value));
+    input?.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        input.blur();
+      }
+    });
+  });
 
   /* =======================================================
      RENDER ALL

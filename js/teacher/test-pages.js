@@ -36,6 +36,7 @@
   let candidates = [];
 
   let selectedBoxId = null;
+  let answerFramesUnlocked = false;
 
   let drawing = false;
 
@@ -122,6 +123,7 @@
     width: document.getElementById("boxWidth"),
     height: document.getElementById("boxHeight")
   };
+  const toggleAnswerFramesButton = document.getElementById("toggleAnswerFramesButton");
 
 
   /* =======================================================
@@ -627,17 +629,36 @@
 
     updateRoleHelp();
     syncBoxCoordinateInputs(box);
+    updateAnswerFrameLockButton();
 
     openBoxPanel();
 
   }
 
 
+  function updateAnswerFrameLockButton() {
+    if (!toggleAnswerFramesButton) return;
+    toggleAnswerFramesButton.textContent = answerFramesUnlocked
+      ? "解答欄枠を固定"
+      : "解答欄枠を編集";
+    toggleAnswerFramesButton.setAttribute("aria-pressed", answerFramesUnlocked ? "true" : "false");
+    const box = getSelectedBox();
+    syncBoxCoordinateInputs(box);
+  }
+
+  toggleAnswerFramesButton?.addEventListener("click", () => {
+    answerFramesUnlocked = !answerFramesUnlocked;
+    updateAnswerFrameLockButton();
+    setStatus(answerFramesUnlocked
+      ? "解答欄枠の編集を許可しました。移動・サイズ変更後は必ず保存してください。"
+      : "解答欄枠を固定しました。");
+  });
+
   function syncBoxCoordinateInputs(box) {
     for (const [key, input] of Object.entries(boxCoordinateInputs)) {
       if (!input) continue;
       input.value = box ? String(Math.round(Number(box[key]) * 100) / 100) : "";
-      input.disabled = !box;
+      input.disabled = !box || (box.box_role === "answer" && !answerFramesUnlocked);
     }
   }
 
@@ -656,6 +677,10 @@
     if (number > max || (key === "x" && number + Number(box.width) > max) || (key === "y" && number + Number(box.height) > max) ||
         (key === "width" && Number(box.x) + number > max) || (key === "height" && Number(box.y) + number > max)) {
       input.setAttribute("aria-invalid", "true");
+      return;
+    }
+    if (box.box_role === "answer" && !answerFramesUnlocked) {
+      setStatus("保存済みの解答欄枠は固定されています。「解答欄枠を編集」を押すと変更できます。", true);
       return;
     }
     input.removeAttribute("aria-invalid");
@@ -1474,6 +1499,10 @@
           box.id
         );
 
+        if (box.box_role === "answer" && !answerFramesUnlocked) {
+          setStatus("この解答欄枠は固定中です。編集する場合は「解答欄枠を編集」を押してください。");
+          return;
+        }
 
         dragMode =
           event.target === resize

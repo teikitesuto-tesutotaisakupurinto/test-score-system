@@ -84,6 +84,14 @@
 }
 
 
+ .download-setting {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:14px;
+  font-size:13px;
+}
+
 .actions {
   display:flex;
 
@@ -230,6 +238,11 @@ class="status"
 テストを選択してください。
 </div>
 
+<label class="download-setting">
+  <input id="studentReportDownloadEnabled" type="checkbox" checked>
+  生徒の成績表ダウンロードを許可
+</label>
+
 
 <div class="actions">
 
@@ -275,19 +288,7 @@ class="btn"
 </div>
 
 
-<div class="info">
-
-公開前は生徒画面に採点結果・点数・採点済み答案を表示しません。
-
-<br>
-
-全答案・全設問の採点が確定してから公開できます。
-
-<br>
-
-公開後は生徒本人の画面だけに、その生徒の成績と採点済み答案が表示されます。
-
-</div>
+ 
 
 
 </section>
@@ -315,7 +316,7 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/test-publish.js?v=20261126completefix"
+src="/js/teacher/test-publish.js?v=20261129download-setting1"
 ></script>
 
 

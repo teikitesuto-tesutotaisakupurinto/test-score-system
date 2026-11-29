@@ -24,6 +24,7 @@
 
   let tests = [];
   let submissions = [];
+  let answerRealtimeChannel = null;
 
 
   /* =======================================================
@@ -90,6 +91,7 @@
 
 
       await loadTests();
+      subscribeToOwnAnswerUpdates();
 
 
     } catch (error) {
@@ -107,6 +109,28 @@
 
     }
 
+  }
+
+
+  function subscribeToOwnAnswerUpdates() {
+    if (!student?.id || answerRealtimeChannel) return;
+    try {
+      answerRealtimeChannel = supabaseClient
+        .channel("student-answer-updates-" + student.id)
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "answer_sheets",
+          filter: "student_id=eq." + student.id
+        }, () => {
+          loadTests().catch(error => {
+            console.error("答案受付状況の自動更新に失敗しました。", error);
+          });
+        })
+        .subscribe();
+    } catch (error) {
+      console.warn("リアルタイム更新を開始できませんでした。", error);
+    }
   }
 
 

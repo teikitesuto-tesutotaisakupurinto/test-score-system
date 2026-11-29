@@ -2708,10 +2708,10 @@
             Number(
               box.page_no
             ) &&
-            pointInside(
-              center,
-              candidate
-            )
+            Number(box.x) >= Number(candidate.x) - 1 &&
+            Number(box.y) >= Number(candidate.y) - 1 &&
+            Number(box.x) + Number(box.width) <= Number(candidate.x) + Number(candidate.width) + 1 &&
+            Number(box.y) + Number(box.height) <= Number(candidate.y) + Number(candidate.height) + 1
         )
         .sort(
           (

@@ -1668,6 +1668,7 @@
       rebuildHierarchy();
 
       updateAllLabels();
+      if (selectedBoxId === box.id) syncBoxCoordinateInputs(box);
 
     }
 

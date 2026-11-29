@@ -1640,7 +1640,8 @@ async function exportExcel() {
     const questionStats = boxes.map((box, index) => {
       const values = rows.map(row => Number(row.questionScores[index]) || 0);
       const qAverage = values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
-      const qMax = readPoints(box.points);
+      const pointValue = box.points && typeof box.points === "object" ? (box.points.value ?? box.points.points ?? box.points.score ?? box.points.max_points) : box.points;
+      const qMax = Number(pointValue) || 0;
       return {
         label: box.label || ("問" + (index + 1)),
         max: qMax,
@@ -1785,7 +1786,7 @@ async function exportExcel() {
     });
     roster.eachRow((row, rowNumber) => {
       if (rowNumber > 1) {
-        row.getCell(rosterHeaders.length - 2).numFmt = "0.0%";
+        row.getCell(rosterHeaders.length - 3).numFmt = "0.0%";
         row.alignment = { vertical: "middle" };
       }
     });

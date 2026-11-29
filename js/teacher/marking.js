@@ -3414,9 +3414,20 @@ async function finalizeAnswerStatuses() {
         : "全答案・全設問の採点が完了しています。"
     );
   } catch (error) {
-    console.error("finalize answer statuses:", error);
+    console.error("finalize answer statuses:", {
+      message: error?.message,
+      code: error?.code,
+      details: error?.details,
+      hint: error?.hint,
+      error
+    });
+    const detail = [
+      error?.message || "原因不明のエラー",
+      error?.code ? "code=" + error.code : "",
+      error?.hint ? "hint=" + error.hint : ""
+    ].filter(Boolean).join(" / ");
     setStatus(
-      "点数は保存されていますが、答案の確定状態を更新できませんでした。管理者に確認してください。",
+      "答案の確定に失敗しました: " + detail,
       true
     );
   } finally {

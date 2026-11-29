@@ -3274,26 +3274,9 @@ function getActiveCard() {
 
 
 function updateActiveCard() {
-
-  document
-    .querySelectorAll(
-      ".answer-card"
-    )
-    .forEach(
-      (
-        card,
-        index
-      ) => {
-
-        card.classList.toggle(
-          "active",
-          index ===
-            activeAnswerIndex
-        );
-
-      }
-    );
-
+  document.querySelectorAll(".answer-card").forEach(card => {
+    card.classList.toggle("active", Number(card.dataset.index) === activeAnswerIndex);
+  });
 }
 
 

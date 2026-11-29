@@ -1884,12 +1884,7 @@ async function renderAnswerImage(
       image.naturalWidth,
       image.naturalHeight
     );
-    const cropped = cropImageToDataUrl(image, rect);
-    const croppedImage = document.createElement("img");
-    croppedImage.src = cropped;
-    croppedImage.alt = "答案の解答欄";
-    croppedImage.loading = "eager";
-    target.appendChild(croppedImage);
+    target.appendChild(createCroppedImageElement(image, rect, "答案の解答欄"));
 
   } catch (error) {
 
@@ -1972,7 +1967,7 @@ function mapTemplateRectToImage(rect, templateWidth, templateHeight, imageWidth,
   return { x:x*sx, y:y*sy, width:width*sx, height:height*sy };
 }
 
-function cropImageToDataUrl(image, rect) {
+function createCroppedImageElement(image, rect, alt = "答案画像") {
   const sx = Math.max(0, Math.floor(rect.x));
   const sy = Math.max(0, Math.floor(rect.y));
   const sw = Math.max(1, Math.min(image.naturalWidth - sx, Math.ceil(rect.width)));
@@ -1980,14 +1975,23 @@ function cropImageToDataUrl(image, rect) {
   if (sx >= image.naturalWidth || sy >= image.naturalHeight || sw <= 0 || sh <= 0) {
     throw new Error("解答欄の切り出し位置が答案画像の範囲外です。枠設定を確認してください。");
   }
-  const canvas = document.createElement("canvas");
-  canvas.width = sw;
-  canvas.height = sh;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("答案画像の切り出しに失敗しました。");
-  context.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
-  return canvas.toDataURL("image/png");
+
+  // Canvas export is intentionally avoided: signed Supabase URLs may be
+  // cross-origin and taint a canvas even when the image itself displays.
+  const scale = Math.min(1, 520 / sw, 135 / sh);
+  const frame = document.createElement("div");
+  frame.className = "marking-crop-frame";
+  frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:${Math.max(1, sw * scale)}px;height:${Math.max(1, sh * scale)}px;background:#fff;`;
+
+  const cropped = document.createElement("img");
+  cropped.src = image.currentSrc || image.src;
+  cropped.alt = alt;
+  cropped.draggable = false;
+  cropped.style.cssText = `position:absolute;max-width:none!important;width:${image.naturalWidth * scale}px;height:${image.naturalHeight * scale}px;left:${-sx * scale}px;top:${-sy * scale}px;`;
+  frame.appendChild(cropped);
+  return frame;
 }
+
 
 async function renderModelAnswer(question) {
   const model = modelPages.get(Number(question.pageNo));
@@ -2025,10 +2029,7 @@ async function renderModelAnswer(question) {
       image.naturalWidth,
       image.naturalHeight
     );
-    const cropped = document.createElement("img");
-    cropped.src = cropImageToDataUrl(image, rect);
-    cropped.alt = "模範解答";
-    panel.appendChild(cropped);
+    panel.appendChild(createCroppedImageElement(image, rect, "模範解答"));
   } catch (error) {
     const note = document.createElement("div");
     note.className = "model-answer-missing";

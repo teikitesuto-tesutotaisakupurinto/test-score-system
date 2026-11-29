@@ -78,6 +78,24 @@ USING (
     )
 );
 
+-- Expose only the logged-in student's own published crop metadata.
+DROP POLICY IF EXISTS student_own_pre_marking_answer_regions ON public.answer_regions;
+DROP POLICY IF EXISTS student_own_published_answer_regions ON public.answer_regions;
+CREATE POLICY student_own_published_answer_regions
+ON public.answer_regions
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.answer_sheets AS a
+        JOIN public.tests AS t ON t.id = a.test_id
+        WHERE a.id = answer_regions.answer_sheet_id
+          AND a.student_id = public.my_student_id()
+          AND a.status = 'published'
+          AND t.results_published = true
+    )
+);
+
 -- Revoke access to unpublished test metadata even if an earlier migration
 -- temporarily allowed students to see tests with a linked pre-marking answer.
 DROP POLICY IF EXISTS student_published_tests ON public.tests;

@@ -37,6 +37,7 @@ let answers = [];
 let selectedAnswer = null;
 
 let pages = [];
+let templatePages = [];
 
 let boxes = [];
 
@@ -646,9 +647,14 @@ async function loadPages() {
   }
 
 
-  pages =
-    data || [];
+  pages = data || [];
 
+  const { data: templateData, error: templateError } = await DB
+    .from("test_pages")
+    .select("page_no,width_px,height_px")
+    .eq("test_id", selectedTestId);
+  if (templateError) throw templateError;
+  templatePages = templateData || [];
 
   if (!pages.length) {
 
@@ -1358,6 +1364,22 @@ function beginResize(
 }
 
 
+function mapTemplateRectToScan(rect, templateWidth, templateHeight, imageWidth, imageHeight) {
+  const x = Number(rect.x), y = Number(rect.y), width = Number(rect.width), height = Number(rect.height);
+  if (![x, y, width, height, templateWidth, templateHeight, imageWidth, imageHeight].every(Number.isFinite) ||
+      templateWidth <= 0 || templateHeight <= 0 || imageWidth <= 0 || imageHeight <= 0 || width <= 0 || height <= 0) {
+    throw new Error("枠または画像の座標・サイズが不正です。");
+  }
+  const directError = Math.abs(Math.log((imageWidth / imageHeight) / (templateWidth / templateHeight)));
+  const rotatedError = Math.abs(Math.log((imageWidth / imageHeight) / (templateHeight / templateWidth)));
+  if (rotatedError + 0.015 < directError) {
+    const sx = imageWidth / templateHeight, sy = imageHeight / templateWidth;
+    return { x: (templateHeight - y - height) * sx, y: x * sy, width: height * sx, height: width * sy };
+  }
+  const sx = imageWidth / templateWidth, sy = imageHeight / templateHeight;
+  return { x: x * sx, y: y * sy, width: width * sx, height: height * sy };
+}
+
 /* =========================================================
    SAVE
 ========================================================= */
@@ -1414,42 +1436,37 @@ async function saveRegions() {
       if (downloadError) throw downloadError;
 
       const image = await blobToImage(sourceBlob);
-      const sourceWidth = Number(page.width_px) || image.naturalWidth;
-      const sourceHeight = Number(page.height_px) || image.naturalHeight;
-
-      if (!sourceWidth || !sourceHeight || !image.naturalWidth || !image.naturalHeight) {
-        throw new Error(`答案ページ ${page.page_no} の画像サイズを取得できません。`);
+      const template = templatePages.find(row => Number(row.page_no) === Number(page.page_no));
+      const templateWidth = Number(template?.width_px);
+      const templateHeight = Number(template?.height_px);
+      if (!templateWidth || !templateHeight || !image.naturalWidth || !image.naturalHeight) {
+        throw new Error(`答案ページ ${page.page_no} または基準用紙の画像サイズを取得できません。`);
       }
 
       for (const box of pageBoxes) {
-        const x = clamp(Number(box.x) || 0, 0, sourceWidth - 1);
-        const y = clamp(Number(box.y) || 0, 0, sourceHeight - 1);
-        const width = clamp(Number(box.width) || 0, 1, sourceWidth - x);
-        const height = clamp(Number(box.height) || 0, 1, sourceHeight - y);
+        const mapped = mapTemplateRectToScan(
+          { x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height) },
+          templateWidth, templateHeight, image.naturalWidth, image.naturalHeight
+        );
+        const x = clamp(mapped.x, 0, image.naturalWidth - 1);
+        const y = clamp(mapped.y, 0, image.naturalHeight - 1);
+        const width = clamp(mapped.width, 1, image.naturalWidth - x);
+        const height = clamp(mapped.height, 1, image.naturalHeight - y);
 
         if (width <= 0 || height <= 0) {
           throw new Error(`「${box.label || "解答欄"}」の枠サイズが不正です。`);
         }
 
         const cropCanvas = document.createElement("canvas");
-        cropCanvas.width = Math.max(
-          1,
-          Math.round(width * image.naturalWidth / sourceWidth)
-        );
-        cropCanvas.height = Math.max(
-          1,
-          Math.round(height * image.naturalHeight / sourceHeight)
-        );
+        cropCanvas.width = Math.max(1, Math.round(width));
+        cropCanvas.height = Math.max(1, Math.round(height));
 
         const context = cropCanvas.getContext("2d");
         if (!context) {
           throw new Error("答案クロップ用Canvasを作成できませんでした。");
         }
 
-        const sx = x * image.naturalWidth / sourceWidth;
-        const sy = y * image.naturalHeight / sourceHeight;
-        const sw = width * image.naturalWidth / sourceWidth;
-        const sh = height * image.naturalHeight / sourceHeight;
+        const sx = x, sy = y, sw = width, sh = height;
 
         context.drawImage(
           image,

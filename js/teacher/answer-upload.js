@@ -163,9 +163,6 @@ async function initialize() {
     await loadTests();
     await loadUploadStudents();
 
-    selectTestFromUrl();
-    updateModelAnswerLink();
-
     updateState();
 
 
@@ -246,44 +243,7 @@ async function loadTests() {
     data || [];
 
 
-  if (!testSelect) {
 
-    throw new Error(
-      "テスト選択欄が見つかりません。"
-    );
-
-  }
-
-
-  testSelect.innerHTML = `
-
-    <option value="">
-      テストを選択してください
-    </option>
-
-    ${
-      tests
-        .map(
-          test => `
-
-            <option
-              value="${escapeHtml(
-                test.id
-              )}"
-            >
-              ${escapeHtml(
-                formatTestName(
-                  test
-                )
-              )}
-            </option>
-
-          `
-        )
-        .join("")
-    }
-
-  `;
 
 }
 

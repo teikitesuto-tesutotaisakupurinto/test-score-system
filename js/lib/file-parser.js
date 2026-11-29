@@ -140,7 +140,7 @@
     const entries = Object.entries(zip.files)
       .filter(([path, entry]) => {
         if (entry.dir) return false;
-        const normalized = path.replace(/\\\\/g, "/");
+        const normalized = path;
         const base = normalized.split("/").pop();
         return base && base !== ".DS_Store" && base !== "Thumbs.db" &&
           !normalized.split("/").includes("__MACOSX") &&

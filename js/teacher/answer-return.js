@@ -2133,6 +2133,7 @@ function loadImage(
       const image =
         new Image();
 
+      image.crossOrigin = "anonymous";
 
       image.onload =
         () =>

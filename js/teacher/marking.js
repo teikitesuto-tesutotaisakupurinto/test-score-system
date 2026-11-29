@@ -49,7 +49,6 @@ let teacherUserId = null;
 
 let testId = null;
 
-let selectedStudentId = null;
 
 let test = null;
 
@@ -64,6 +63,9 @@ let marks = [];
 let regions = new Map();
 
 let pages = new Map();
+let templatePages = new Map();
+let modelPages = new Map();
+let studentsById = new Map();
 
 let questionIndex = 0;
 
@@ -163,7 +165,6 @@ async function initialize() {
         "test"
       );
 
-    selectedStudentId = params.get("student");
 
 
     if (!testId) {
@@ -211,7 +212,6 @@ async function initialize() {
     setupMarkToolbar();
 
     setupNavigationLinks();
-    setupStudentNavigation();
 
 
     await loadEverything();
@@ -496,6 +496,8 @@ async function loadEverything() {
 
   await loadPages();
 
+  await loadReferencePages();
+
   await loadRegions();
 
 
@@ -596,61 +598,38 @@ async function loadTest() {
 
 async function loadAnswers() {
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "answer_sheets"
-      )
-      .select(
-        `
-        id,
-        test_id,
-        student_id,
-        status,
-        created_at
-        `
-      )
-      .eq(
-        "test_id",
-        testId
-      )
-      .eq(
-        "student_id",
-        selectedStudentId
-      )
-      .not(
-        "student_id",
-        "is",
-        null
-      )
-      .in(
-        "status",
-        [
-          "matched",
-          "marking",
-          "marked"
-        ]
-      )
-      .order(
-        "created_at",
-        {
-          ascending:true
-        }
-      );
+  const { data, error } = await DB
+    .from("answer_sheets")
+    .select("id,test_id,student_id,status,created_at")
+    .eq("test_id", testId)
+    .not("student_id", "is", null)
+    .in("status", ["matched","marking","marked"])
+    .order("created_at", { ascending: false });
 
+  if (error) throw error;
 
-  if (error) {
+  // 最新の紐付け済み答案を生徒ごとに1枚だけ採用し、
+  // 同じ小問を全員分まとめて採点する。
+  const latestByStudent = new Map();
+  (data || []).forEach(answer => {
+    if (answer.student_id && !latestByStudent.has(answer.student_id)) {
+      latestByStudent.set(answer.student_id, answer);
+    }
+  });
+  answers = [...latestByStudent.values()].sort((a, b) =>
+    String(a.student_id).localeCompare(String(b.student_id), "ja")
+  );
 
-    throw error;
-
+  const studentIds = [...latestByStudent.keys()];
+  studentsById = new Map();
+  if (studentIds.length) {
+    const { data: students, error: studentError } = await DB
+      .from("students")
+      .select("id,student_no,name,grade,class_name")
+      .in("id", studentIds);
+    if (studentError) throw studentError;
+    (students || []).forEach(student => studentsById.set(student.id, student));
   }
-
-
-  answers =
-    data || [];
 
 }
 
@@ -769,10 +748,7 @@ async function loadQuestions() {
               box.height
             ) || 1,
 
-          points:
-            Number(
-              box.points
-            ) || 0,
+          points: readPoints(box.points),
 
           questionId:
             box.question_id ||
@@ -1112,6 +1088,27 @@ async function loadPages() {
 }
 
 
+async function loadReferencePages() {
+  templatePages = new Map();
+  modelPages = new Map();
+
+  const { data: templates, error: templateError } = await DB
+    .from("test_pages")
+    .select("page_no,width_px,height_px")
+    .eq("test_id", testId);
+  if (templateError) throw templateError;
+  (templates || []).forEach(page => templatePages.set(Number(page.page_no), page));
+
+  const { data: models, error: modelError } = await DB
+    .from("test_model_pages")
+    .select("page_no,file_path,width_px,height_px,original_name")
+    .eq("test_id", testId)
+    .order("page_no", { ascending: true });
+  if (modelError) throw modelError;
+  (models || []).forEach(page => modelPages.set(Number(page.page_no), page));
+}
+
+
 /* =========================================================
    REGIONS
 ========================================================= */
@@ -1274,9 +1271,8 @@ async function renderQuestion() {
     );
 
 
-  answerTableWrap.innerHTML =
-    "";
-
+  answerTableWrap.innerHTML = "";
+  await renderModelAnswer(question);
 
   const grid =
     document.createElement(
@@ -1382,13 +1378,11 @@ async function createAnswerCard(
    * 生徒名・番号は出さない。
    */
 
-  label.textContent =
-    `答案 ${String(
-      index + 1
-    ).padStart(
-      3,
-      "0"
-    )}`;
+  const student = studentsById.get(answer.student_id);
+  label.textContent = [
+    student?.student_no,
+    student?.name || `答案 ${String(index + 1).padStart(3, "0")}`
+  ].filter(Boolean).join(" / ");
 
 
   const state =
@@ -1965,99 +1959,20 @@ async function renderAnswerImage(
     );
 
 
-    /*
-     * 元答案を問題枠でCSSクロップ。
-     */
-
-    const sourceWidth =
-      Number(
-        page.width_px
-      ) ||
-      image.naturalWidth;
-
-
-    const sourceHeight =
-      Number(
-        page.height_px
-      ) ||
-      image.naturalHeight;
-
-
-    const scaleX =
-      image.naturalWidth /
-      sourceWidth;
-
-
-    const scaleY =
-      image.naturalHeight /
-      sourceHeight;
-
-
-    const x =
-      (
-        Number(
-          question.x
-        ) || 0
-      ) *
-      scaleX;
-
-
-    const y =
-      (
-        Number(
-          question.y
-        ) || 0
-      ) *
-      scaleY;
-
-
-    const width =
-      (
-        Number(
-          question.width
-        ) || 1
-      ) *
-      scaleX;
-
-
-    const height =
-      (
-        Number(
-          question.height
-        ) || 1
-      ) *
-      scaleY;
-
-
-    target.style.aspectRatio =
-      `${Math.max(
-        1,
-        width
-      )} / ${Math.max(
-        1,
-        height
-      )}`;
-
-
-    image.style.position =
-      "absolute";
-
-
-    image.style.width =
-      `${image.naturalWidth}px`;
-
-
-    image.style.maxWidth =
-      "none";
-
-
-    image.style.left =
-      `${-x}px`;
-
-
-    image.style.top =
-      `${-y}px`;
-
+    const template = templatePages.get(Number(question.pageNo));
+    const rect = mapTemplateRectToImage(
+      question,
+      Number(template?.width_px) || Number(page.width_px) || image.naturalWidth,
+      Number(template?.height_px) || Number(page.height_px) || image.naturalHeight,
+      image.naturalWidth,
+      image.naturalHeight
+    );
+    const cropped = cropImageToDataUrl(image, rect);
+    const croppedImage = document.createElement("img");
+    croppedImage.src = cropped;
+    croppedImage.alt = "答案の解答欄";
+    croppedImage.loading = "eager";
+    target.appendChild(croppedImage);
 
     target.appendChild(
       image
@@ -2080,6 +1995,97 @@ async function renderAnswerImage(
 
   }
 
+}
+
+
+function readPoints(value) {
+  if (value && typeof value === "object") {
+    const candidate = value.value ?? value.points ?? value.score ?? value.max_points;
+    const number = Number(candidate);
+    return Number.isFinite(number) ? number : 0;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function mapTemplateRectToImage(rect, templateWidth, templateHeight, imageWidth, imageHeight) {
+  const x = Number(rect.x), y = Number(rect.y), width = Number(rect.width), height = Number(rect.height);
+  if (![x,y,width,height,templateWidth,templateHeight,imageWidth,imageHeight].every(Number.isFinite) ||
+      templateWidth <= 0 || templateHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) {
+    throw new Error("答案枠と画像のサイズを確認できません。");
+  }
+  const directError = Math.abs(Math.log((imageWidth / imageHeight) / (templateWidth / templateHeight)));
+  const rotatedError = Math.abs(Math.log((imageWidth / imageHeight) / (templateHeight / templateWidth)));
+  if (rotatedError + 0.015 < directError) {
+    const sx = imageWidth / templateHeight, sy = imageHeight / templateWidth;
+    return {
+      x: (templateHeight - y - height) * sx,
+      y: x * sy,
+      width: height * sx,
+      height: width * sy
+    };
+  }
+  const sx = imageWidth / templateWidth, sy = imageHeight / templateHeight;
+  return { x:x*sx, y:y*sy, width:width*sx, height:height*sy };
+}
+
+function cropImageToDataUrl(image, rect) {
+  const sx = Math.max(0, Math.floor(rect.x));
+  const sy = Math.max(0, Math.floor(rect.y));
+  const sw = Math.max(1, Math.min(image.naturalWidth - sx, Math.ceil(rect.width)));
+  const sh = Math.max(1, Math.min(image.naturalHeight - sy, Math.ceil(rect.height)));
+  if (sx >= image.naturalWidth || sy >= image.naturalHeight || sw <= 0 || sh <= 0) {
+    throw new Error("解答欄の切り出し位置が答案画像の範囲外です。枠設定を確認してください。");
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = sw;
+  canvas.height = sh;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("答案画像の切り出しに失敗しました。");
+  context.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+  return canvas.toDataURL("image/png");
+}
+
+async function renderModelAnswer(question) {
+  const model = modelPages.get(Number(question.pageNo));
+  const existing = document.getElementById("modelAnswerPanel");
+  if (existing) existing.remove();
+
+  const panel = document.createElement("section");
+  panel.id = "modelAnswerPanel";
+  panel.className = "model-answer-panel";
+  const heading = document.createElement("div");
+  heading.className = "model-answer-heading";
+  heading.textContent = "模範解答";
+  panel.appendChild(heading);
+
+  if (!model?.file_path) {
+    const note = document.createElement("div");
+    note.className = "model-answer-missing";
+    note.textContent = "このページの模範解答は未登録です。テスト設定から登録してください。";
+    panel.appendChild(note);
+    answerTableWrap.appendChild(panel);
+    return;
+  }
+
+  const { data, error } = await DB.storage.from("test-files").createSignedUrl(model.file_path, 1800);
+  if (error || !data?.signedUrl) throw new Error("模範解答画像を取得できませんでした。");
+  const image = document.createElement("img");
+  image.src = data.signedUrl;
+  await waitForImage(image);
+  const template = templatePages.get(Number(question.pageNo));
+  const rect = mapTemplateRectToImage(
+    question,
+    Number(template?.width_px) || Number(model.width_px) || image.naturalWidth,
+    Number(template?.height_px) || Number(model.height_px) || image.naturalHeight,
+    image.naturalWidth,
+    image.naturalHeight
+  );
+  const cropped = document.createElement("img");
+  cropped.src = cropImageToDataUrl(image, rect);
+  cropped.alt = "模範解答";
+  panel.appendChild(cropped);
+  answerTableWrap.appendChild(panel);
 }
 
 

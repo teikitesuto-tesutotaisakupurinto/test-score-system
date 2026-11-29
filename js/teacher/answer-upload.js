@@ -24,7 +24,9 @@
 let DB = null;
 
 let tests = [];
-
+let students = [];
+let stagedFiles = [];
+let preparing = false;
 let selectedTestId = null;
 
 let uploading = false;
@@ -159,7 +161,7 @@ async function initialize() {
 
 
     await loadTests();
-
+    await loadUploadStudents();
 
     selectTestFromUrl();
     updateModelAnswerLink();
@@ -191,55 +193,13 @@ async function initialize() {
 ========================================================= */
 
 function setupEvents() {
-
-  testSelect?.addEventListener(
-    "change",
-    () => {
-
-      selectedTestId =
-        testSelect.value ||
-        null;
-
-      updateModelAnswerLink();
-      updateState();
-
-    }
-  );
-
-
-
-  fileInput?.addEventListener(
-    "change",
-    renderFileList
-  );
-
-
-  uploadButton?.addEventListener(
-    "click",
-    uploadFiles
-  );
-
-
-  clearButton?.addEventListener(
-    "click",
-    clearFiles
-  );
-
-
-  document
-    .getElementById(
-      "logoutButton"
-    )
-    ?.addEventListener(
-      "click",
-      async () => {
-
-        await logout();
-
-      }
-    );
-
+  fileInput?.addEventListener("change", prepareSelectedFiles);
+  fileList?.addEventListener("change", handleStagedSelectionChange);
+  uploadButton?.addEventListener("click", uploadFiles);
+  clearButton?.addEventListener("click", clearFiles);
+  document.getElementById("logoutButton")?.addEventListener("click", async () => await logout());
 }
+
 
 
 /* =========================================================
@@ -398,94 +358,10 @@ function updateModelAnswerLink() {
    FILE LIST
 ========================================================= */
 
-function renderFileList() {
-
-  const files =
-    [
-      ...(fileInput?.files || [])
-    ];
-
-
-  if (
-    !fileList
-  ) {
-
-    return;
-
-  }
-
-
-  if (!files.length) {
-
-    fileList.hidden =
-      true;
-
-    fileList.innerHTML =
-      "";
-
-    updateState();
-
-    return;
-
-  }
-
-
-  fileList.hidden =
-    false;
-
-
-  fileList.innerHTML = `
-
-    <div
-      style="
-        padding:10px;
-        margin-top:10px;
-        background:#f5f6f7;
-        border:1px solid #d5dbe0;
-      "
-    >
-
-      <strong>
-        選択ファイル ${files.length}件
-      </strong>
-
-      <div
-        style="
-          margin-top:7px;
-          line-height:1.7;
-        "
-      >
-
-        ${
-          files
-            .map(
-              (
-                file,
-                index
-              ) => `
-
-                <div>
-                  ${index + 1}.
-                  ${escapeHtml(
-                    file.name
-                  )}
-                </div>
-
-              `
-            )
-            .join("")
-        }
-
-      </div>
-
-    </div>
-
-  `;
-
-
-  updateState();
-
+async function renderFileList() {
+  await prepareSelectedFiles();
 }
+
 
 
 /* =========================================================
@@ -493,28 +369,14 @@ function renderFileList() {
 ========================================================= */
 
 function updateState() {
-
-  if (!uploadButton) {
-
-    return;
-
-  }
-
-
-  const ready =
-    Boolean(
-      selectedTestId
-    ) &&
-    Boolean(
-      fileInput?.files?.length
-    ) &&
-    !uploading;
-
-
-  uploadButton.disabled =
-    !ready;
-
+  if (!uploadButton) return;
+  const ready = stagedFiles.length > 0 &&
+    stagedFiles.every(item => item.student && item.testId && item.parsed?.length) &&
+    !uploading && !preparing;
+  uploadButton.disabled = !ready;
+  uploadButton.textContent = preparing ? "QR・生徒情報を確認中..." : "アップロード開始";
 }
+
 
 
 /* =========================================================
@@ -522,304 +384,263 @@ function updateState() {
 ========================================================= */
 
 async function uploadFiles() {
-
-  if (uploading) {
-
+  if (uploading || preparing) return;
+  if (!stagedFiles.length || stagedFiles.some(item => !item.student || !item.testId)) {
+    showMessage("各答案の生徒とテストを選択してください。", true);
     return;
-
   }
-
-
-  if (!selectedTestId) {
-
-    showMessage(
-      "テストを選択してください。",
-      true
-    );
-
-    return;
-
-  }
-
-
-  const files =
-    [
-      ...(fileInput?.files || [])
-    ];
-
-
-  if (!files.length) {
-
-    showMessage(
-      "答案ファイルを選択してください。",
-      true
-    );
-
-    return;
-
-  }
-
-
-  uploading =
-    true;
-
-
+  uploading = true;
   updateState();
-
-
   showProcessing();
-
   clearMessage();
-
-
-  let success =
-    0;
-
-  let failed =
-    0;
-
-
+  let success = 0, failed = 0;
   try {
-
-    for (
-      let index = 0;
-      index <
-      files.length;
-      index++
-    ) {
-
-      const file =
-        files[index];
-
-
-      setProgress(
-        index,
-        files.length,
-        `処理中: ${file.name}`
-      );
-
-
+    for (let index = 0; index < stagedFiles.length; index++) {
+      const item = stagedFiles[index];
+      setProgress(index, stagedFiles.length, `処理中: ${item.file.name}`);
       try {
-
-        await processStudentAnswer(
-          file
-        );
-
-
+        await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student);
         success++;
-
-
-        addLog(
-          `完了: ${file.name}`
-        );
-
-
+        addLog(`完了: ${item.file.name} / ${item.student.name} / ${formatTestName(item.test)}`);
       } catch (error) {
-
         failed++;
-
-
-        console.error(
-          file.name,
-          error
-        );
-
-
-        addLog(
-          `失敗: ${file.name} - ${
-            error.message
-          }`,
-          true
-        );
-
+        console.error(item.file.name, error);
+        addLog(`失敗: ${item.file.name} - ${error.message}`, true);
       }
-
-
       await nextFrame();
-
     }
-
-
-    setProgress(
-      files.length,
-      files.length,
-      "処理完了"
-    );
-
-
-    if (processingTitle) {
-
-      processingTitle.textContent =
-        "処理完了";
-
-    }
-
-
-    if (failed) {
-
-      showMessage(
-        `${success}件完了、${failed}件失敗しました。`,
-        true
-      );
-
-    } else {
-
-      showMessage(
-        `${success}件の答案を登録しました。`
-      );
-
-    }
-
-
+    setProgress(stagedFiles.length, stagedFiles.length, "処理完了");
+    if (processingTitle) processingTitle.textContent = "処理完了";
+    showMessage(failed ? `${success}件完了、${failed}件失敗しました。` : `${success}件の答案を登録しました。`, !!failed);
   } finally {
-
-    uploading =
-      false;
-
-
+    uploading = false;
     updateState();
-
   }
-
 }
+
 
 
 /* =========================================================
    PROCESS ONE ANSWER
 ========================================================= */
 
-async function processStudentAnswer(
-  file
-) {
-  const parsed = await parseInputFile(file);
-  if (!parsed?.length) {
-    throw new Error("答案ページを取得できませんでした。");
-  }
-
-  // 元PDF/画像もStorageへ保存し、DBには実在するStorageパスを記録する。
-  const safeName = String(file.name || "answer")
-    .replace(/[^A-Za-z0-9._-]/g, "_")
-    .slice(0, 100) || "answer";
-  const token = window.crypto?.randomUUID
-    ? window.crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const originalPath = [
-    selectedTestId,
-    "originals",
-    `${token}-${safeName}`
-  ].join("/");
-
-  const { error: originalUploadError } = await DB
-    .storage
-    .from("test-files")
-    .upload(originalPath, file, {
-      contentType: file.type || "application/octet-stream",
-      cacheControl: "3600",
-      upsert: false
-    });
-
+async function processStudentAnswer(file, testId, parsed, qrValues, student) {
+  if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
+  selectedTestId = testId;
+  const safeName = String(file.name || "answer").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100) || "answer";
+  const token = window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const originalPath = [testId, "originals", `${token}-${safeName}`].join("/");
+  const { error: originalUploadError } = await DB.storage.from("test-files").upload(originalPath, file, {
+    contentType: file.type || "application/octet-stream", cacheControl: "3600", upsert: false
+  });
   if (originalUploadError) throw originalUploadError;
 
-  const {
-    data: answer,
-    error: answerError
-  } = await DB
-    .from("answer_sheets")
-    .insert({
-      test_id: selectedTestId,
-      uploaded_by: authUserId,
-      uploaded_at: new Date().toISOString(),
-      page_count: parsed.length,
-      status: "unmatched",
-      original_file_path: originalPath,
-      qr_value: null
-    })
-    .select("id,test_id,status")
-    .single();
-
+  const { data: answer, error: answerError } = await DB.from("answer_sheets").insert({
+    test_id: testId, student_id: student.id, uploaded_by: authUserId,
+    uploaded_at: new Date().toISOString(), page_count: parsed.length,
+    status: "matched", original_file_path: originalPath,
+    qr_value: student.student_no || null
+  }).select("id,test_id,status").single();
   if (answerError) {
     await DB.storage.from("test-files").remove([originalPath]);
     throw answerError;
   }
 
-  // 元ファイルも含め、途中失敗時にアップロード分をすべてロールバックする。
   const uploadedPaths = [originalPath];
-
   try {
     for (let index = 0; index < parsed.length; index++) {
-      const page = parsed[index];
-      const pageNo = index + 1;
-      const path = [
-        selectedTestId,
-        answer.id,
-        `page-${String(pageNo).padStart(3, "0")}.png`
-      ].join("/");
-
-      const { error } = await DB
-        .storage
-        .from("test-files")
-        .upload(path, page.blob, {
-          contentType: "image/png",
-          cacheControl: "3600",
-          upsert: false
-        });
-
+      const page = parsed[index], pageNo = index + 1;
+      const path = [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.png`].join("/");
+      const { error } = await DB.storage.from("test-files").upload(path, page.blob, {
+        contentType: "image/png", cacheControl: "3600", upsert: false
+      });
       if (error) throw error;
       uploadedPaths.push(path);
-
-      const { error: pageError } = await DB
-        .from("answer_sheet_pages")
-        .insert({
-          answer_sheet_id: answer.id,
-          page_no: pageNo,
-          file_path: path,
-          file_type: "image/png",
-          original_name: page.sourcePath || page.name || file.name,
-          width_px: Number(page.width) || null,
-          height_px: Number(page.height) || null
-        });
-
+      const { error: pageError } = await DB.from("answer_sheet_pages").insert({
+        answer_sheet_id: answer.id, page_no: pageNo, file_path: path,
+        file_type: "image/png", original_name: page.sourcePath || page.name || file.name,
+        width_px: Number(page.width) || null, height_px: Number(page.height) || null
+      });
       if (pageError) throw pageError;
     }
-
-    // QR判定失敗は答案登録全体を取り消さない。未紐付けとして必ず残す。
-    let qrValues = [];
-    let qrReadWarning = null;
-    try {
-      qrValues = await readQrOnlyFromConfiguredRegions(parsed);
-    } catch (qrError) {
-      qrReadWarning = qrError;
-      console.warn("QR読取のみ失敗。答案は未紐付けで保持します。", qrError);
-    }
-
-    if (qrValues.length) {
-      await matchAnswerByQr(answer.id, qrValues);
-    } else {
-      const { error: unmatchedError } = await DB
-        .from("answer_sheets")
-        .update({ status: "unmatched", qr_value: null })
-        .eq("id", answer.id);
-      if (unmatchedError) throw unmatchedError;
-      if (qrReadWarning) console.warn("QR読取エラー:", qrReadWarning.message);
-    }
+    // QRで特定した生徒と手動選択した生徒のどちらも、登録時点で紐付け済みにする。
+    const { error: matchError } = await DB.from("answer_sheets").update({
+      student_id: student.id, qr_value: qrValues?.[0] || student.student_no || null, status: "matched"
+    }).eq("id", answer.id);
+    if (matchError) throw matchError;
   } catch (error) {
-    // 途中失敗でも答案本体・保存済みページ・Storageファイルは削除しない。
-    // 手動紐付け画面から復旧できるよう、必ず未紐付けとして残す。
-    const { error: keepError } = await DB
-      .from("answer_sheets")
-      .update({ status: "unmatched" })
-      .eq("id", answer.id);
+    const { error: keepError } = await DB.from("answer_sheets").update({ status: "unmatched" }).eq("id", answer.id);
+    if (keepError) console.error("答案を未紐付け状態に保持できませんでした。", keepError);
+    console.error("答案処理は途中で停止しました。", { answerId: answer.id, uploadedPaths, cause: error });
+    throw new Error(`答案は未紐付けとして保存しました。手動紐付け画面で確認してください。詳細: ${error.message || error}`);
+  }
+}
 
-    if (keepError) {
-      console.error("答案を未紐付け状態に保持できませんでした。", keepError);
+
+
+
+/* =========================================================
+   UPLOAD PREPARATION: QR -> STUDENT -> TEST
+========================================================= */
+async function loadUploadStudents() {
+  const { data, error } = await DB.from("students")
+    .select("id,student_no,name,active,grade,class_name,class_id")
+    .order("student_no", { ascending: true });
+  if (error) throw error;
+  students = data || [];
+}
+
+async function prepareSelectedFiles() {
+  if (preparing || uploading) return;
+  const files = [...(fileInput?.files || [])];
+  stagedFiles = [];
+  if (!files.length) {
+    if (fileList) { fileList.hidden = true; fileList.replaceChildren(); }
+    updateState();
+    return;
+  }
+  preparing = true;
+  updateState();
+  showMessage("答案画像からQRコードを読み取り、生徒とテスト候補を確認しています。");
+  try {
+    await ensureJsQR();
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      let parsed = [], qrValues = [], student = null, errorText = "";
+      try {
+        parsed = await parseInputFile(file);
+        if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
+        qrValues = await scanQrAcrossPages(parsed);
+        student = findStudentByQr(qrValues);
+        if (!student) errorText = qrValues.length ? "QRの生徒番号が登録されていません。生徒を手動選択してください。" : "QRを読み取れません。生徒を手動選択してください。";
+      } catch (e) {
+        errorText = e.message || "答案を解析できませんでした。";
+      }
+      stagedFiles.push({ file, parsed, qrValues, student, testId: "", errorText });
     }
+    renderStagedFiles();
+  } finally {
+    preparing = false;
+    updateState();
+  }
+}
 
-    console.error("答案処理は途中で停止しましたが、既存データは削除していません。", {
-      answerId: answer.id,
-      uploadedPaths,
-      cause: error
+async function scanQrAcrossPages(pages) {
+  const decoded = [], seen = new Set();
+  const decoder = window.jsQR;
+  for (const page of pages) {
+    const image = await blobToImage(page.blob);
+    const maxSide = 2200;
+    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) continue;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const result = decoder(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
+    const value = normalizeQr(result?.data || "").replace(/^STUDENT:/i, "").trim();
+    if (value && !seen.has(value)) { seen.add(value); decoded.push(value); }
+  }
+  return decoded;
+}
+
+function findStudentByQr(values) {
+  for (const raw of values || []) {
+    const value = String(raw || "").replace(/^STUDENT:/i, "").trim();
+    const found = students.filter(s => String(s.student_no || "").trim() === value);
+    if (found.length > 1) throw new Error(`生徒番号「${value}」が重複しています。`);
+    if (found.length === 1) return found[0];
+  }
+  return null;
+}
+
+function testsForStudent(student) {
+  if (!student) return [];
+  const norm = value => String(value ?? "").trim().replace(/\s+/g, "").toLocaleLowerCase();
+  return tests.filter(test => {
+    const gradeMatch = !norm(test.grade) || !norm(student.grade) || norm(test.grade) === norm(student.grade);
+    const classMatch = !norm(test.class_name) || !norm(student.class_name) || norm(test.class_name) === norm(student.class_name);
+    return gradeMatch && classMatch;
+  });
+}
+
+function renderStagedFiles() {
+  if (!fileList) return;
+  fileList.hidden = false;
+  fileList.replaceChildren();
+  stagedFiles.forEach((item, index) => {
+    const card = document.createElement("section");
+    card.style.cssText = "padding:14px;margin:10px 0;border:1px solid #d5dbe0;border-radius:6px;background:#fff";
+    const heading = document.createElement("strong");
+    heading.textContent = `${index + 1}. ${item.file.name}`;
+    card.append(heading);
+
+    const studentLabel = document.createElement("label");
+    studentLabel.textContent = "生徒";
+    studentLabel.style.cssText = "display:block;margin-top:10px;font-weight:600";
+    const studentSelect = document.createElement("select");
+    studentSelect.dataset.fileIndex = String(index);
+    studentSelect.dataset.kind = "student";
+    studentSelect.style.cssText = "display:block;width:100%;margin-top:5px;padding:9px";
+    studentSelect.add(new Option("生徒を選択してください", ""));
+    students.forEach(student => {
+      const option = new Option(`${student.student_no || "番号なし"} / ${student.name || ""} / ${student.grade || "学年未設定"} ${student.class_name || ""}${student.active === false ? "（在籍外）" : ""}`, student.id);
+      option.selected = student.id === item.student?.id;
+      studentSelect.add(option);
     });
-    throw new Error(`答案は未紐付けとして保存しました。処理を完了できなかったため、手動紐付け画面で確認してください。詳細: ${error.message || error}`);
+    studentLabel.append(studentSelect);
+    card.append(studentLabel);
+
+    const testLabel = document.createElement("label");
+    testLabel.textContent = "この生徒が受けるテスト";
+    testLabel.style.cssText = "display:block;margin-top:10px;font-weight:600";
+    const testSelect = document.createElement("select");
+    testSelect.dataset.fileIndex = String(index);
+    testSelect.dataset.kind = "test";
+    testSelect.style.cssText = "display:block;width:100%;margin-top:5px;padding:9px";
+    testSelect.add(new Option("生徒を先に選択してください", ""));
+    const candidates = testsForStudent(item.student);
+    if (item.student) {
+      testSelect.replaceChildren(new Option(candidates.length ? "該当テストを選択してください" : "該当するテストがありません", ""));
+      candidates.forEach(test => {
+        const option = new Option(formatTestName(test), test.id);
+        option.selected = test.id === item.testId;
+        testSelect.add(option);
+      });
+    }
+    testLabel.append(testSelect);
+    card.append(testLabel);
+
+    const note = document.createElement("p");
+    note.className = "small muted";
+    note.style.marginTop = "8px";
+    note.textContent = item.student
+      ? `QR確認済み：${item.student.name}（${item.student.student_no}）。候補 ${candidates.length}件`
+      : item.errorText || "生徒を選択してください。";
+    card.append(note);
+    fileList.append(card);
+  });
+  updateState();
+}
+
+function handleStagedSelectionChange(event) {
+  const select = event.target.closest("select[data-file-index]");
+  if (!select) return;
+  const index = Number(select.dataset.fileIndex);
+  const item = stagedFiles[index];
+  if (!item) return;
+  if (select.dataset.kind === "student") {
+    item.student = students.find(s => s.id === select.value) || null;
+    item.testId = "";
+    renderStagedFiles();
+    return;
+  }
+  if (select.dataset.kind === "test") {
+    item.testId = select.value || "";
+    item.test = tests.find(t => t.id === item.testId) || null;
+    updateState();
   }
 }
 
@@ -1295,23 +1116,11 @@ function addLog(
 
 function clearFiles() {
 
-  if (fileInput) {
-
-    fileInput.value =
-      "";
-
-  }
+  if (fileInput) fileInput.value = "";
 
 
-  if (fileList) {
-
-    fileList.hidden =
-      true;
-
-    fileList.innerHTML =
-      "";
-
-  }
+  stagedFiles = [];
+  if (fileList) { fileList.hidden = true; fileList.replaceChildren(); }
 
 
   if (processingArea) {

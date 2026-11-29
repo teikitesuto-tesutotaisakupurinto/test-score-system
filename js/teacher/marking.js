@@ -1981,16 +1981,15 @@ function createCroppedImageElement(image, rect, alt = "答案画像") {
 
   // Canvas export is intentionally avoided: signed Supabase URLs may be
   // cross-origin and taint a canvas even when the image itself displays.
-  const scale = Math.min(1, 520 / sw, 135 / sh);
   const frame = document.createElement("div");
   frame.className = "marking-crop-frame";
-  frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:${Math.max(1, sw * scale)}px;height:${Math.max(1, sh * scale)}px;background:#fff;`;
+  frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:100%;max-width:100%;aspect-ratio:${sw} / ${sh};background:#fff;`;
 
   const cropped = document.createElement("img");
   cropped.src = image.currentSrc || image.src;
   cropped.alt = alt;
   cropped.draggable = false;
-  cropped.style.cssText = `position:absolute;max-width:none!important;width:${image.naturalWidth * scale}px;height:${image.naturalHeight * scale}px;left:${-sx * scale}px;top:${-sy * scale}px;`;
+  cropped.style.cssText = `position:absolute;max-width:none!important;width:${image.naturalWidth / sw * 100}%;height:${image.naturalHeight / sh * 100}%;left:${-sx / sw * 100}%;top:${-sy / sh * 100}%;`;
   frame.appendChild(cropped);
   return frame;
 }

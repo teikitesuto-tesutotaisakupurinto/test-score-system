@@ -638,6 +638,10 @@ async function loadQuestions() {
         height,
         question_id,
         points,
+        parent_box_id,
+        box_role,
+        major_no,
+        subtotal_group,
         sort_order
         `
       )
@@ -730,6 +734,11 @@ async function loadQuestions() {
           questionId:
             box.question_id ||
             null,
+
+          parentBoxId: box.parent_box_id || null,
+          boxRole: box.box_role || "answer",
+          majorNo: box.major_no ?? null,
+          subtotalGroup: box.subtotal_group ?? null,
 
           sortOrder:
             Number(
@@ -1743,14 +1752,11 @@ async function createAnswerCard(
   }
 
 
-  card.append(
-    head,
-    imageArea,
-    score,
-    status
-  );
+  const subtotal = document.createElement("div");
+  subtotal.className = "subtotal-summary";
+  card.append(head, imageArea, score, subtotal, status);
 
-
+  card._subtotalElement = subtotal;
   card._scoreState =
     status;
 
@@ -1766,6 +1772,7 @@ async function createAnswerCard(
   card._question =
     question;
 
+  updateCardTotals(card);
 
   return card;
 
@@ -1903,6 +1910,36 @@ async function renderAnswerImage(
 
   }
 
+}
+
+
+function getAnswerTotals(answer, question) {
+  const answerScores = scores.filter(row => row.answer_sheet_id === answer.id && row.status === "marked");
+  const scoreByBox = new Map(answerScores.map(row => [row.layout_box_id, Number(row.score) || 0]));
+  const children = question.parentBoxId
+    ? questions.filter(item => item.parentBoxId === question.parentBoxId && item.boxRole === "answer")
+    : [];
+  const subtotal = children.reduce((sum, item) => sum + (scoreByBox.get(item.id) || 0), 0);
+  const subtotalMax = children.reduce((sum, item) => sum + readPoints(item.points), 0);
+  const total = questions.reduce((sum, item) => sum + (scoreByBox.get(item.id) || 0), 0);
+  const totalMax = questions.reduce((sum, item) => sum + readPoints(item.points), 0);
+  return { subtotal, subtotalMax, total, totalMax, hasSubtotal: children.length > 0 };
+}
+
+function updateCardTotals(card) {
+  if (!card?._subtotalElement || !card._answer || !card._question) return;
+  const totals = getAnswerTotals(card._answer, card._question);
+  const parts = [];
+  if (totals.hasSubtotal) {
+    const major = card._question.majorNo ? `大問${card._question.majorNo}` : "大問";
+    parts.push(`${major} 小計 ${formatNumber(totals.subtotal)} / ${formatNumber(totals.subtotalMax)}点`);
+  }
+  parts.push(`合計 ${formatNumber(totals.total)} / ${formatNumber(totals.totalMax)}点`);
+  card._subtotalElement.textContent = parts.join("　");
+}
+
+function updateAllCardTotals() {
+  document.querySelectorAll(".answer-card").forEach(updateCardTotals);
 }
 
 
@@ -3073,7 +3110,7 @@ async function saveCardScore(
 
 
     updateProgress();
-
+    updateAllCardTotals();
 
     /*
      * 同じ設問の次の答案へ。

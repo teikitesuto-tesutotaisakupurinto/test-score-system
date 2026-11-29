@@ -60,6 +60,9 @@ const unpublishButton =
     "unpublishButton"
   );
 
+const studentReportDownloadEnabled =
+  document.getElementById("studentReportDownloadEnabled");
+
 
 /* =========================================================
    INIT
@@ -151,6 +154,10 @@ function setupEvents() {
         null;
 
 
+      const selected = tests.find(item => item.id === selectedTestId);
+      if (studentReportDownloadEnabled) {
+        studentReportDownloadEnabled.checked = selected?.student_report_download_enabled !== false;
+      }
       await updateStatus();
 
     }
@@ -207,7 +214,8 @@ async function loadTests() {
         grade,
         class_name,
         results_published,
-        results_published_at
+        results_published_at,
+        student_report_download_enabled
         `
       )
       .order(
@@ -705,6 +713,16 @@ async function publishTest() {
 
   }
 
+
+  const allowStudentDownload = studentReportDownloadEnabled?.checked !== false;
+  const { error: settingError } = await DB.rpc("set_test_report_download_permission", {
+    p_test_id: selectedTestId,
+    p_enabled: allowStudentDownload
+  });
+  if (settingError) {
+    showError(settingError.message || "成績表ダウンロード設定を保存できませんでした。");
+    return;
+  }
 
   const confirmed =
     window.confirm(

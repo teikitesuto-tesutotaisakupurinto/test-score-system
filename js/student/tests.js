@@ -25,6 +25,7 @@
   let tests = [];
   let submissions = [];
   let answerRealtimeChannel = null;
+  let answerRefreshTimer = null;
 
 
   /* =======================================================
@@ -92,6 +93,7 @@
 
       await loadTests();
       subscribeToOwnAnswerUpdates();
+      startAnswerStatusFallback();
 
 
     } catch (error) {
@@ -123,7 +125,7 @@
           table: "answer_sheets",
           filter: "student_id=eq." + student.id
         }, () => {
-          loadTests().catch(error => {
+          loadTests(true).catch(error => {
             console.error("答案受付状況の自動更新に失敗しました。", error);
           });
         })
@@ -134,11 +136,31 @@
   }
 
 
+  function startAnswerStatusFallback() {
+    if (answerRefreshTimer) return;
+    answerRefreshTimer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      loadTests(true).catch(error => {
+        console.error("答案受付状況の自動確認に失敗しました。", error);
+      });
+    }, 30000);
+
+    window.addEventListener("pagehide", () => {
+      if (answerRefreshTimer) window.clearInterval(answerRefreshTimer);
+      answerRefreshTimer = null;
+      if (answerRealtimeChannel) {
+        supabaseClient.removeChannel(answerRealtimeChannel);
+        answerRealtimeChannel = null;
+      }
+    }, { once: true });
+  }
+
+
   /* =======================================================
      LOAD
   ======================================================= */
 
-  async function loadTests() {
+  async function loadTests(silent = false) {
 
     const container =
       document.getElementById(
@@ -146,7 +168,7 @@
       );
 
 
-    if (container) {
+    if (container && !silent) {
 
       container.innerHTML = `
 

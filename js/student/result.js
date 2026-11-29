@@ -58,7 +58,7 @@
 
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
-    if (!test || !student) return;
+    if (!test || !student || test.student_report_download_enabled === false) return;
     if (typeof window.html2pdf !== "function") {
       showError("成績表PDFの作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
       return;

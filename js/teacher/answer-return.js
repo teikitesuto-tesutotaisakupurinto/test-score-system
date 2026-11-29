@@ -1779,7 +1779,7 @@ function addCanvasToPdf(
     canvas.width,
     canvas.height,
     undefined,
-    "FAST"
+    "NONE"
   );
 
 }

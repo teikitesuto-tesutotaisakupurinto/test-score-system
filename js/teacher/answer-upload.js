@@ -1095,7 +1095,6 @@ async function matchAnswerByQr(answerId, qrValues) {
     const { data: matches, error: studentError } = await DB
       .from("students")
       .select("id,student_no,name,active")
-      .eq("active", true)
       .eq("student_no", studentNo)
       .limit(2);
 

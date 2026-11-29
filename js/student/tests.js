@@ -23,6 +23,7 @@
   let student = null;
 
   let tests = [];
+  let submissions = [];
 
 
   /* =======================================================
@@ -176,8 +177,40 @@
     tests =
       data || [];
 
+    const {
+      data: ownAnswers,
+      error: ownAnswersError
+    } = await supabaseClient
+      .from("answer_sheets")
+      .select(`
+        id,
+        test_id,
+        status,
+        created_at,
+        tests (
+          id,
+          name,
+          subject,
+          grade,
+          class_name,
+          results_published,
+          results_published_at
+        )
+      `)
+      .in("status", ["matched", "marking", "marked", "published"])
+      .order("created_at", { ascending: false });
+
+    if (ownAnswersError) throw ownAnswersError;
+
+    const latestByTest = new Map();
+    for (const answer of (ownAnswers || [])) {
+      if (!answer.tests || latestByTest.has(answer.test_id)) continue;
+      latestByTest.set(answer.test_id, { ...answer.tests, answerStatus: answer.status, answerId: answer.id });
+    }
+    submissions = Array.from(latestByTest.values());
 
     renderTests();
+    renderSubmissions();
 
   }
 
@@ -230,6 +263,43 @@
           ""
         );
 
+  }
+
+
+  /* =======================================================
+     OWN ANSWER SUBMISSIONS
+  ======================================================= */
+
+  function renderSubmissions() {
+    const container = document.getElementById("submissionList");
+    if (!container) return;
+
+    if (!submissions.length) {
+      container.innerHTML = '<div class="empty-state">現在、受付済みの答案はありません。</div>';
+      return;
+    }
+
+    container.innerHTML = submissions.map(test => {
+      const statusText = test.results_published
+        ? "成績公開済み"
+        : test.answerStatus === "marked"
+          ? "採点完了・公開待ち"
+          : test.answerStatus === "marking"
+            ? "採点中"
+            : "答案受付済み・採点前";
+      const action = test.results_published
+        ? '<a class="btn btn-primary" href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '">成績を見る</a>'
+        : '<a class="btn" href="/student/tests/answer.html?test=' + encodeURIComponent(test.id) + '">自分の答案を見る</a>';
+
+      return `
+        <article class="student-test-card">
+          <div class="student-test-title">${escapeHtml(test.name || "")}</div>
+          <div class="student-test-meta">${escapeHtml([test.subject, test.grade, test.class_name].filter(Boolean).join(" / "))}</div>
+          <div class="student-test-status pending">${escapeHtml(statusText)}</div>
+          <div class="student-test-actions">${action}</div>
+        </article>
+      `;
+    }).join("");
   }
 
 

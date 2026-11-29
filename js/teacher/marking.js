@@ -638,7 +638,6 @@ async function loadQuestions() {
         question_id,
         points,
         parent_box_id,
-        box_role,
         major_no,
         subtotal_group,
         sort_order

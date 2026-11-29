@@ -997,6 +997,7 @@
     container.innerHTML =
       "";
 
+    document.getElementById("markedAnswerCard")?.classList.remove("hidden-before-publish");
 
     if (!pages.length) {
 

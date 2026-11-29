@@ -23,9 +23,6 @@
   let student = null;
 
   let tests = [];
-  let submissions = [];
-  let answerRealtimeChannel = null;
-  let answerRefreshTimer = null;
 
 
   /* =======================================================
@@ -92,8 +89,6 @@
 
 
       await loadTests();
-      subscribeToOwnAnswerUpdates();
-      startAnswerStatusFallback();
 
 
     } catch (error) {
@@ -111,48 +106,6 @@
 
     }
 
-  }
-
-
-  function subscribeToOwnAnswerUpdates() {
-    if (!student?.id || answerRealtimeChannel) return;
-    try {
-      answerRealtimeChannel = supabaseClient
-        .channel("student-answer-updates-" + student.id)
-        .on("postgres_changes", {
-          event: "*",
-          schema: "public",
-          table: "answer_sheets",
-          filter: "student_id=eq." + student.id
-        }, () => {
-          loadTests(true).catch(error => {
-            console.error("答案受付状況の自動更新に失敗しました。", error);
-          });
-        })
-        .subscribe();
-    } catch (error) {
-      console.warn("リアルタイム更新を開始できませんでした。", error);
-    }
-  }
-
-
-  function startAnswerStatusFallback() {
-    if (answerRefreshTimer) return;
-    answerRefreshTimer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      loadTests(true).catch(error => {
-        console.error("答案受付状況の自動確認に失敗しました。", error);
-      });
-    }, 30000);
-
-    window.addEventListener("pagehide", () => {
-      if (answerRefreshTimer) window.clearInterval(answerRefreshTimer);
-      answerRefreshTimer = null;
-      if (answerRealtimeChannel) {
-        supabaseClient.removeChannel(answerRealtimeChannel);
-        answerRealtimeChannel = null;
-      }
-    }, { once: true });
   }
 
 
@@ -223,40 +176,8 @@
     tests =
       data || [];
 
-    const {
-      data: ownAnswers,
-      error: ownAnswersError
-    } = await supabaseClient
-      .from("answer_sheets")
-      .select(`
-        id,
-        test_id,
-        status,
-        created_at,
-        tests (
-          id,
-          name,
-          subject,
-          grade,
-          class_name,
-          results_published,
-          results_published_at
-        )
-      `)
-      .in("status", ["matched", "marking", "marked"])
-      .order("created_at", { ascending: false });
-
-    if (ownAnswersError) throw ownAnswersError;
-
-    const latestByTest = new Map();
-    for (const answer of (ownAnswers || [])) {
-      if (!answer.tests || latestByTest.has(answer.test_id)) continue;
-      latestByTest.set(answer.test_id, { ...answer.tests, answerStatus: answer.status, answerId: answer.id });
-    }
-    submissions = Array.from(latestByTest.values());
 
     renderTests();
-    renderSubmissions();
 
   }
 
@@ -309,43 +230,6 @@
           ""
         );
 
-  }
-
-
-  /* =======================================================
-     OWN ANSWER SUBMISSIONS
-  ======================================================= */
-
-  function renderSubmissions() {
-    const container = document.getElementById("submissionList");
-    if (!container) return;
-
-    if (!submissions.length) {
-      container.innerHTML = '<div class="empty-state">現在、受付済みの答案はありません。</div>';
-      return;
-    }
-
-    container.innerHTML = submissions.map(test => {
-      const statusText = test.results_published
-        ? "成績公開済み"
-        : test.answerStatus === "marked"
-          ? "採点完了・公開待ち"
-          : test.answerStatus === "marking"
-            ? "採点中"
-            : "答案受付済み・採点前";
-      const action = test.results_published
-        ? '<a class="btn btn-primary" href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '">成績を見る</a>'
-        : '<a class="btn" href="/student/tests/answer.html?test=' + encodeURIComponent(test.id) + '">自分の答案を見る</a>';
-
-      return `
-        <article class="student-test-card">
-          <div class="student-test-title">${escapeHtml(test.name || "")}</div>
-          <div class="student-test-meta">${escapeHtml([test.subject, test.grade, test.class_name].filter(Boolean).join(" / "))}</div>
-          <div class="student-test-status pending">${escapeHtml(statusText)}</div>
-          <div class="student-test-actions">${action}</div>
-        </article>
-      `;
-    }).join("");
   }
 
 

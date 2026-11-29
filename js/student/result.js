@@ -283,7 +283,8 @@
           test_date,
           max_score,
           results_published,
-          results_published_at
+          results_published_at,
+          student_report_download_enabled
           `
         )
         .eq(
@@ -318,6 +319,11 @@
 
     test =
       data;
+
+    const reportDownloadButton = document.getElementById("downloadPdfButton");
+    if (reportDownloadButton) {
+      reportDownloadButton.hidden = data.student_report_download_enabled === false;
+    }
 
     setText(
       "testName",

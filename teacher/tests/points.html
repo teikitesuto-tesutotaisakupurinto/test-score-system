@@ -607,6 +607,7 @@ async function load() {
 
 
   render();
+  await syncTestMaximumScore();
 
 
   setStatus(
@@ -884,6 +885,22 @@ function render() {
 }
 
 
+async function syncTestMaximumScore() {
+  const total = boxes.reduce((sum, box) => {
+    const value = Number(box.points);
+    return sum + (Number.isFinite(value) && value >= 0 ? value : 0);
+  }, 0);
+
+  const { error } = await DB
+    .from("tests")
+    .update({ max_score: Number(total.toFixed(2)) })
+    .eq("id", testId);
+
+  if (error) throw error;
+  updateTotal();
+}
+
+
 function updateTotal() {
 
   const inputs =
@@ -1011,8 +1028,7 @@ async function savePoint(
     box.points =
       points;
 
-
-    updateTotal();
+    await syncTestMaximumScore();
 
 
     setStatus(

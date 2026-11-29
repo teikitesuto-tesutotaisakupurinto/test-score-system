@@ -70,7 +70,8 @@ let studentsById = new Map();
 let questionIndex = 0;
 
 let activeAnswerIndex = 0;
-
+let answerPageIndex = 0;
+let answerPageCapacity = 1;
 let selectedMarkType = null;
 
 let numericBuffer = "";
@@ -340,10 +341,25 @@ function setupEvents() {
   );
 
 
-  document.addEventListener(
-    "keydown",
-    handleKeyboard
-  );
+  answerTableWrap?.addEventListener("click", async event => {
+    const pageButton = event.target.closest("[data-answer-page]");
+    if (pageButton) {
+      const nextPage = Number(pageButton.dataset.answerPage);
+      if (Number.isInteger(nextPage) && nextPage >= 0 && nextPage < getAnswerPageCount()) {
+        answerPageIndex = nextPage;
+        activeAnswerIndex = firstUnmarkedIndexOnPage(answerPageIndex);
+        await renderQuestion();
+      }
+      return;
+    }
+    const bulkButton = event.target.closest("[data-bulk-mark]");
+    if (bulkButton) await applyBulkMark(bulkButton.dataset.bulkMark);
+  });
+  answerTableWrap?.addEventListener("change", event => {
+    if (event.target.matches(".answer-select")) event.target.closest(".answer-card")?.classList.toggle("selected", event.target.checked);
+    if (event.target.matches("[data-select-page]")) answerTableWrap.querySelectorAll(".answer-select").forEach(input => { input.checked = event.target.checked; input.closest(".answer-card")?.classList.toggle("selected", event.target.checked); });
+  });
+  document.addEventListener("keydown", handleKeyboard);
 
 
   $("logoutButton")
@@ -497,10 +513,8 @@ async function loadEverything() {
     );
 
 
-  activeAnswerIndex =
-    0;
-
-
+  activeAnswerIndex = 0;
+  answerPageIndex = 0;
   await renderQuestion();
 
 
@@ -1258,34 +1272,22 @@ async function renderQuestion() {
   answerTableWrap.innerHTML = "";
   await renderModelAnswer(question);
 
-  const grid =
-    document.createElement(
-      "div"
-    );
-
-
-  grid.className =
-    "answer-grid";
-
-
-  /*
-   * 全答案を一気にカード化。
-   */
-
-  const fragments =
-    await Promise.all(
-      answers.map(
-        (
-          answer,
-          index
-        ) =>
-          createAnswerCard(
-            answer,
-            question,
-            index
-          )
-      )
-    );
+  answerPageCapacity = calculateAnswerPageCapacity(question);
+  answerPageIndex = Math.min(answerPageIndex, getAnswerPageCount() - 1);
+  const pageStart = answerPageIndex * answerPageCapacity;
+  const pageAnswers = answers.slice(pageStart, pageStart + answerPageCapacity);
+  if (activeAnswerIndex < pageStart || activeAnswerIndex >= pageStart + pageAnswers.length) activeAnswerIndex = firstUnmarkedIndexOnPage(answerPageIndex);
+  const pageNav = document.createElement("div");
+  pageNav.className = "answer-page-nav";
+  pageNav.innerHTML = '<label class="answer-select-all"><input type="checkbox" data-select-page> このページを全選択</label>' +
+    '<span class="answer-page-count">' + (answerPageIndex + 1) + ' / ' + getAnswerPageCount() + 'ページ　答案 ' + (pageStart + 1) + '〜' + (pageStart + pageAnswers.length) + ' / ' + answers.length + '</span>' +
+    '<button type="button" class="btn" data-answer-page="' + Math.max(0, answerPageIndex - 1) + '" ' + (answerPageIndex === 0 ? 'disabled' : '') + '>前ページ</button>' +
+    '<button type="button" class="btn btn-primary" data-answer-page="' + Math.min(getAnswerPageCount() - 1, answerPageIndex + 1) + '" ' + (answerPageIndex >= getAnswerPageCount() - 1 ? 'disabled' : '') + '>次ページ</button>' +
+    '<span class="bulk-mark-actions"><button type="button" class="score-button" data-bulk-mark="circle">一括 ○</button><button type="button" class="score-button" data-bulk-mark="x">一括 ×</button><button type="button" class="score-button" data-bulk-mark="triangle">一括 △</button><button type="button" class="score-button" data-bulk-mark="double_circle">一括 ◎</button></span>';
+  answerTableWrap.appendChild(pageNav);
+  const grid = document.createElement("div");
+  grid.className = "answer-grid";
+  const fragments = await Promise.all(pageAnswers.map((answer, offset) => createAnswerCard(answer, question, pageStart + offset)));
 
 
   fragments.forEach(
@@ -1407,10 +1409,11 @@ async function createAnswerCard(
   }
 
 
-  head.append(
-    label,
-    state
-  );
+  const select = document.createElement("input");
+  select.type = "checkbox";
+  select.className = "answer-select";
+  select.setAttribute("aria-label", "一括採点対象にする");
+  head.append(select, label, state);
 
 
   const imageArea =
@@ -3175,66 +3178,70 @@ function buildMarksForAnswerQuestion(answer, question) {
 }
 
 
+function calculateAnswerPageCapacity(question) {
+  const width = Math.max(320, answerTableWrap?.clientWidth || window.innerWidth) - 20;
+  const minCardWidth = window.innerWidth < 700 ? 150 : 205;
+  const columns = Math.max(1, Math.floor((width + 8) / (minCardWidth + 8)));
+  const cardWidth = (width - (columns - 1) * 8) / columns;
+  const aspect = Math.max(0.18, Number(question.width) / Math.max(1, Number(question.height)));
+  const imageHeight = cardWidth / aspect;
+  const cardHeight = Math.max(150, imageHeight + 100);
+  const availableHeight = Math.max(220, window.innerHeight - 350);
+  const rows = Math.max(1, Math.floor((availableHeight + 8) / (cardHeight + 8)));
+  return Math.max(1, columns * rows);
+}
+function getAnswerPageCount() { return Math.max(1, Math.ceil(answers.length / Math.max(1, answerPageCapacity))); }
+function firstUnmarkedIndexOnPage(pageIndex) {
+  const start = pageIndex * answerPageCapacity, end = Math.min(answers.length, start + answerPageCapacity);
+  for (let i = start; i < end; i++) if (findScore(answers[i].id, questions[questionIndex]?.id)?.status !== "marked") return i;
+  return start;
+}
+async function applyBulkMark(type) {
+  if (saving) return;
+  const selected = [...answerTableWrap.querySelectorAll(".answer-card")].filter(card => card.querySelector(".answer-select")?.checked);
+  if (!selected.length) { setStatus("答案を選択してください。", true); return; }
+  const question = questions[questionIndex];
+  const scoreValue = type === "x" ? 0 : type === "triangle" ? Math.round(Number(question.points) * 0.5 * 10) / 10 : Number(question.points);
+  saving = true; let saved = 0;
+  try {
+    for (const card of selected) {
+      const answer = card._answer;
+      const mark = { id: crypto.randomUUID(), answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, object_type: type, text_value: null, color: "#d00000", font_size: 32, font_family: "sans-serif", stroke_width: 3, x: 8, y: 8, width: 40, height: 40, points: scoreValue };
+      marks = marks.filter(item => !(item.answer_sheet_id === answer.id && item.layout_box_id === question.id)); marks.push(mark);
+      const result = await DB.rpc("save_answer_marking", { p_answer_sheet_id: answer.id, p_layout_box_id: question.id, p_question_id: question.questionId || null, p_score: scoreValue, p_marks: buildMarksForAnswerQuestion(answer, question) });
+      if (result.error) throw result.error;
+      const existing = findScore(answer.id, question.id);
+      const row = { answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, marked_by: teacherUserId, score: scoreValue, status: "marked", marked_at: new Date().toISOString() };
+      if (existing) Object.assign(existing, row); else scores.push(row);
+      if (card._scoreState) { card._scoreState.textContent = "採点済み"; card._scoreState.className = "score-status marked"; }
+      if (card._scoreInput) card._scoreInput.value = String(scoreValue);
+      card.querySelector(".answer-select").checked = false; card.classList.remove("selected");
+      const area = card.querySelector(".answer-image-area"); if (area) { area.querySelectorAll(".mark-object").forEach(el => el.remove()); renderMarksForCard(area, answer, question); }
+      saved++;
+    }
+    updateProgress(); updateAllCardTotals(); setStatus(saved + "件を一括採点しました。");
+    activeAnswerIndex = Math.max(...selected.map(card => Number(card.dataset.index))); await moveToNextAnswer();
+  } catch (error) { console.error("bulk marking:", error); setStatus("一括採点を保存できませんでした: " + (error.message || "エラー") + "（" + saved + "件保存済み）", true); }
+  finally { saving = false; }
+}
 /* =========================================================
    MOVE NEXT ANSWER
 ========================================================= */
 
 async function moveToNextAnswer() {
-
-  if (
-    activeAnswerIndex >=
-    answers.length - 1
-  ) {
-
-    /*
-     * この設問の全答案完了。
-     */
-
-    if (
-      isQuestionMarked(
-        questions[
-          questionIndex
-        ]
-      )
-    ) {
-
-      setStatus(
-        `${questions[questionIndex].label} の全答案を採点しました。`
-      );
-
-    }
-
-
+  const nextIndex = answers.findIndex((answer, index) => index > activeAnswerIndex && findScore(answer.id, questions[questionIndex].id)?.status !== "marked");
+  if (nextIndex >= 0) {
+    const nextPage = Math.floor(nextIndex / answerPageCapacity);
+    if (nextPage !== answerPageIndex) { answerPageIndex = nextPage; activeAnswerIndex = nextIndex; await renderQuestion(); }
+    else { activeAnswerIndex = nextIndex; updateActiveCard(); getActiveCard()?.querySelector(".score-input")?.focus(); }
+    numericBuffer = ""; return;
+  }
+  if (isQuestionMarked(questions[questionIndex])) {
+    if (questionIndex < questions.length - 1) { questionIndex++; answerPageIndex = 0; activeAnswerIndex = firstUnmarkedIndexOnPage(0); await renderQuestion(); setStatus(questions[questionIndex].label + " へ進みました。"); }
+    else setStatus("全答案・全設問の採点が完了しました。");
     return;
-
   }
-
-
-  activeAnswerIndex++;
-
-  numericBuffer =
-    "";
-
-
-  updateActiveCard();
-
-
-  const nextCard =
-    getActiveCard();
-
-
-  const input =
-    nextCard?.querySelector(
-      ".score-input"
-    );
-
-
-  if (input) {
-
-    input.focus();
-
-  }
-
+  if (answerPageIndex < getAnswerPageCount() - 1) { answerPageIndex++; activeAnswerIndex = firstUnmarkedIndexOnPage(answerPageIndex); await renderQuestion(); }
 }
 
 

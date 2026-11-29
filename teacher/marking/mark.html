@@ -668,6 +668,30 @@ body {
 #markToolbar select,#markToolbar input[type="text"]{min-height:34px;padding:5px 7px;border:1px solid #b8c1c9;border-radius:4px;background:#fff;color:#263746}
 #markToolbar label{font-size:12px;color:#59636d}
 .score-input{font-family:var(--score-font-family,sans-serif)!important;font-size:var(--score-font-size,18px)!important}
+
+/* Adaptive answer layout and compact marking header */
+.topbar{min-height:42px!important;padding:5px 12px!important;gap:8px!important}
+.topbar .system-name{font-size:14px!important}
+.marking-main{padding:7px!important}
+.toolbar{padding:3px 6px!important;gap:5px!important;margin-bottom:4px!important}
+.mark-toolbar{padding:3px 5px!important;gap:4px!important;margin-bottom:4px!important}
+.mark-tool{min-width:36px!important;height:30px!important;padding:0 7px!important}
+.question-header{padding:6px 9px!important;margin-bottom:5px!important}
+.question-title{font-size:15px!important}
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))!important;gap:7px!important;align-items:start}
+.answer-image-area{min-height:0!important;aspect-ratio:auto!important;padding:4px!important}
+.answer-image-area .marking-crop-frame{max-width:100%;}
+.answer-card-head{min-height:28px!important;padding:3px 5px!important;gap:5px!important}
+.answer-select{width:16px;height:16px;flex:0 0 auto;cursor:pointer}
+.answer-card.selected{outline:2px solid #1769aa;outline-offset:-2px}
+.answer-page-nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 7px;margin:0 0 6px;background:#fff;border:1px solid #cbd2d8}
+.answer-page-count{font-size:12px;color:#46515b;margin-right:auto}
+.answer-select-all{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}
+.bulk-mark-actions{display:flex;gap:4px;flex-wrap:wrap}
+.bulk-mark-actions .score-button{height:28px;min-width:48px;padding:0 6px}
+.answer-grid-wrap{padding:5px!important}
+@media(max-width:650px){.answer-page-nav{gap:4px}.answer-page-count{width:100%;order:2}.bulk-mark-actions{width:100%;order:3}}
+
 </style>
 </head>
 

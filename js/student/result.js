@@ -1003,7 +1003,7 @@
       container.innerHTML = `
 
         <div class="empty-state">
-          採点済み答案がありません。
+          答案画像がありません。
         </div>
 
       `;

@@ -1805,73 +1805,8 @@ async function renderAnswerImage(
   question
 ) {
 
-  const region =
-    regions.get(
-      `${answer.id}:${question.id}`
-    );
-
-
-  if (
-    region?.image_path
-  ) {
-
-    try {
-
-      const {
-        data,
-        error
-      } =
-        await DB
-          .storage
-          .from(
-            "student-answers"
-          )
-          .createSignedUrl(
-            region.image_path,
-            1800
-          );
-
-
-      if (
-        !error &&
-        data?.signedUrl
-      ) {
-
-        const image =
-          document.createElement(
-            "img"
-          );
-
-
-        image.src =
-          data.signedUrl;
-
-
-        image.alt =
-          "答案";
-
-
-        target.appendChild(
-          image
-        );
-
-
-        return;
-
-      }
-
-    } catch (error) {
-
-      console.warn(
-        "region image:",
-        error
-      );
-
-    }
-
-  }
-
-
+  // 旧クロップ画像は誤った座標で生成されている可能性があるため、
+  // 採点時は必ず原本ページから現在の枠座標で切り出す。
   /*
    * regionが無い場合は
    * 元答案ページから表示。
@@ -1973,10 +1908,6 @@ async function renderAnswerImage(
     croppedImage.alt = "答案の解答欄";
     croppedImage.loading = "eager";
     target.appendChild(croppedImage);
-
-    target.appendChild(
-      image
-    );
 
   } catch (error) {
 

@@ -196,6 +196,7 @@ function setupEvents() {
 
   document.getElementById("printButton")?.addEventListener("click", () => window.print());
   document.getElementById("downloadPdfButton")?.addEventListener("click", downloadTeacherSummaryPdf);
+  document.getElementById("downloadExcelButton")?.addEventListener("click", exportExcel);
 
 
   document
@@ -1584,6 +1585,231 @@ async function downloadIndividualStudentReport(index) {
     setStatus("成績表PDFを作成できませんでした。", true);
   } finally {
     report.remove();
+  }
+}
+
+
+/* =========================================================
+   EXCEL
+========================================================= */
+
+async function exportExcel() {
+  const button = document.getElementById("downloadExcelButton");
+  if (!rows.length || !currentTest) {
+    setStatus("Excelにする集計結果がありません。", true);
+    return;
+  }
+  if (!window.ExcelJS) {
+    setStatus("Excel出力ライブラリを読み込めませんでした。", true);
+    return;
+  }
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Excel作成中...";
+  }
+
+  try {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "テスト成績システム";
+    workbook.created = new Date();
+    const maxScore = Number(rows[0].maxScore) || 0;
+    const totals = rows.map(row => Number(row.total) || 0);
+    const average = totals.reduce((sum, value) => sum + value, 0) / Math.max(1, totals.length);
+    const highest = totals.length ? Math.max(...totals) : 0;
+    const lowest = totals.length ? Math.min(...totals) : 0;
+    const variance = totals.reduce((sum, value) => sum + Math.pow(value - average, 2), 0) / Math.max(1, totals.length);
+    const standardDeviation = Math.sqrt(variance);
+    const safeName = String(currentTest.name || "結果総括表").replace(/[\\/:*?"<>|]/g, "_");
+
+    const binCount = 10;
+    const binWidth = maxScore > 0 ? maxScore / binCount : 1;
+    const bins = Array.from({ length: binCount }, (_, index) => ({
+      lower: index * binWidth,
+      upper: (index + 1) * binWidth,
+      count: 0
+    }));
+    totals.forEach(score => {
+      const index = Math.min(binCount - 1, Math.max(0, Math.floor(score / binWidth)));
+      bins[index].count++;
+    });
+    const distribution = bins.slice().reverse().map(bin => ({
+      label: formatNumber(bin.lower) + "～" + formatNumber(bin.upper),
+      count: bin.count
+    }));
+
+    const questionStats = boxes.map((box, index) => {
+      const values = rows.map(row => Number(row.questionScores[index]) || 0);
+      const qAverage = values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+      const qMax = readPoints(box.points);
+      return {
+        label: box.label || ("問" + (index + 1)),
+        max: qMax,
+        average: qAverage,
+        rate: qMax > 0 ? qAverage / qMax * 100 : 0,
+        highest: values.length ? Math.max(...values) : 0,
+        lowest: values.length ? Math.min(...values) : 0,
+        full: values.filter(value => qMax > 0 && value >= qMax).length,
+        zero: values.filter(value => value === 0).length
+      };
+    });
+
+    function chartBytes(title, labels, values, maxValue) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 520;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#20364a";
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText(title, 42, 48);
+      const left = 90, top = 100, width = 1040, height = 330;
+      const topValue = Math.max(1, maxValue || Math.max(...values, 1)) * 1.12;
+      ctx.strokeStyle = "#d5dde5";
+      ctx.lineWidth = 2;
+      for (let tick = 0; tick <= 4; tick++) {
+        const y = top + height - height * tick / 4;
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(left + width, y);
+        ctx.stroke();
+        ctx.fillStyle = "#526273";
+        ctx.font = "17px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(String(Math.round(topValue * tick / 4)), left - 12, y + 6);
+      }
+      const slot = width / Math.max(1, values.length);
+      const barWidth = Math.max(4, slot * 0.68);
+      values.forEach((value, index) => {
+        const barHeight = (Number(value) || 0) / topValue * height;
+        const x = left + slot * index + (slot - barWidth) / 2;
+        ctx.fillStyle = "#1769aa";
+        ctx.fillRect(x, top + height - barHeight, barWidth, barHeight);
+        ctx.fillStyle = "#334155";
+        ctx.textAlign = "center";
+        ctx.font = "15px sans-serif";
+        const label = String(labels[index] || "");
+        ctx.fillText(label.length > 12 ? label.slice(0, 11) + "…" : label, x + barWidth / 2, top + height + 27);
+      });
+      const base64 = canvas.toDataURL("image/png").split(",")[1];
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    const summary = workbook.addWorksheet("結果総括表", { views: [{ state: "frozen", ySplit: 4 }] });
+    summary.columns = [{ width: 23 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
+    summary.mergeCells("A1:H1");
+    summary.getCell("A1").value = "テスト結果総括表";
+    summary.getCell("A1").font = { bold: true, size: 20, color: { argb: "FFFFFFFF" } };
+    summary.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    summary.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
+    summary.getRow(1).height = 34;
+    summary.mergeCells("A2:H2");
+    summary.getCell("A2").value = "テスト名：" + (currentTest.name || "") + "　教科：" + (currentTest.subject || "") + "　学年：" + (currentTest.grade || "") + "　クラス：" + (currentTest.class_name || "");
+    summary.mergeCells("A3:H3");
+    summary.getCell("A3").value = "受験者数：" + rows.length + "名　満点：" + formatNumber(maxScore) + "点　作成日：" + new Date().toLocaleDateString("ja-JP");
+
+    summary.getCell("A5").value = "全体集計";
+    summary.getCell("A5").font = { bold: true, size: 13 };
+    const metrics = [["受験者数", rows.length], ["平均点", Number(average.toFixed(2))], ["最高点", highest], ["最低点", lowest], ["標準偏差", Number(standardDeviation.toFixed(2))]];
+    metrics.forEach((metric, index) => {
+      const header = summary.getCell(6, index + 1);
+      const value = summary.getCell(7, index + 1);
+      header.value = metric[0];
+      header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4A91BD" } };
+      header.alignment = { horizontal: "center" };
+      value.value = metric[1];
+      value.font = { bold: true, size: 14 };
+      value.alignment = { horizontal: "center" };
+    });
+
+    summary.getCell("A9").value = "得点分布表";
+    summary.getCell("A9").font = { bold: true, size: 13 };
+    ["得点範囲", "人数", "構成比"].forEach((value, index) => {
+      const cell = summary.getCell(10, index + 1);
+      cell.value = value;
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4A91BD" } };
+    });
+    distribution.forEach((bin, index) => {
+      const rowNo = 11 + index;
+      summary.getCell(rowNo, 1).value = bin.label;
+      summary.getCell(rowNo, 2).value = bin.count;
+      summary.getCell(rowNo, 3).value = rows.length ? bin.count / rows.length : 0;
+      summary.getCell(rowNo, 3).numFmt = "0.0%";
+    });
+
+    summary.getCell("A23").value = "設問別分析";
+    summary.getCell("A23").font = { bold: true, size: 13 };
+    const questionHeaders = ["設問", "配点", "平均点", "平均得点率", "最高点", "最低点", "満点者", "0点者"];
+    questionHeaders.forEach((value, index) => {
+      const cell = summary.getCell(24, index + 1);
+      cell.value = value;
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4A91BD" } };
+    });
+    questionStats.forEach((item, index) => {
+      const rowNo = 25 + index;
+      [item.label, item.max, Number(item.average.toFixed(2)), item.rate / 100, item.highest, item.lowest, item.full, item.zero]
+        .forEach((value, col) => { summary.getCell(rowNo, col + 1).value = value; });
+      summary.getCell(rowNo, 4).numFmt = "0.0%";
+    });
+
+    const distributionImage = workbook.addImage({
+      buffer: chartBytes("得点分布", distribution.map(item => item.label), distribution.map(item => item.count), Math.max(...distribution.map(item => item.count), 1)),
+      extension: "png"
+    });
+    summary.addImage(distributionImage, { tl: { col: 4, row: 4 }, ext: { width: 620, height: 270 } });
+    const questionImage = workbook.addImage({
+      buffer: chartBytes("設問別平均得点率", questionStats.map(item => item.label), questionStats.map(item => item.rate), 100),
+      extension: "png"
+    });
+    summary.addImage(questionImage, { tl: { col: 4, row: 22 }, ext: { width: 620, height: 270 } });
+
+    const roster = workbook.addWorksheet("個人成績一覧", { views: [{ state: "frozen", ySplit: 1, xSplit: 2 }] });
+    const rosterHeaders = ["順位", "生徒番号", "氏名", ...boxes.map((box, index) => box.label || ("問" + (index + 1))), "合計点", "満点", "得点率", "全体偏差値", "市区町村偏差値", "学校偏差値"];
+    roster.columns = rosterHeaders.map((header, index) => ({ header, key: "c" + index, width: index < 3 ? 18 : 13 }));
+    const headerRow = roster.getRow(1);
+    headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    headerRow.alignment = { horizontal: "center" };
+    rows.forEach(row => {
+      roster.addRow([
+        row.rank, row.student.student_no || "", row.student.name || "",
+        ...row.questionScores, row.total, row.maxScore, row.percentage / 100,
+        row.standardScoreOverall, row.standardScoreMunicipality, row.standardScoreSchool
+      ]);
+    });
+    roster.eachRow((row, rowNumber) => {
+      if (rowNumber > 1) {
+        row.getCell(rosterHeaders.length - 2).numFmt = "0.0%";
+        row.alignment = { vertical: "middle" };
+      }
+    });
+    roster.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: rosterHeaders.length } };
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = safeName + "_結果総括表.xlsx";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setStatus("Excelを出力しました。");
+  } catch (error) {
+    console.error("Excel export:", error);
+    setStatus(error.message || "Excelを作成できませんでした。", true);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Excel出力";
+    }
   }
 }
 

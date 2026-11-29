@@ -355,6 +355,17 @@ function setupEvents() {
     const bulkButton = event.target.closest("[data-bulk-mark]");
     if (bulkButton) await applyBulkMark(bulkButton.dataset.bulkMark);
   });
+  let lastCapacity = answerPageCapacity;
+  window.addEventListener("resize", () => {
+    if (saving || !questions[questionIndex]) return;
+    const capacity = calculateAnswerPageCapacity(questions[questionIndex]);
+    if (capacity !== lastCapacity) {
+      lastCapacity = capacity;
+      answerPageCapacity = capacity;
+      answerPageIndex = Math.floor(activeAnswerIndex / answerPageCapacity);
+      renderQuestion();
+    }
+  });
   answerTableWrap?.addEventListener("change", event => {
     if (event.target.matches(".answer-select")) event.target.closest(".answer-card")?.classList.toggle("selected", event.target.checked);
     if (event.target.matches("[data-select-page]")) answerTableWrap.querySelectorAll(".answer-select").forEach(input => { input.checked = event.target.checked; input.closest(".answer-card")?.classList.toggle("selected", event.target.checked); });

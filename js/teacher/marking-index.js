@@ -506,9 +506,7 @@ function startMarking() {
    */
 
   location.href =
-    `/teacher/marking/select?test=${encodeURIComponent(
-      selectedTestId
-    )}`;
+    `/teacher/marking/mark?test=${encodeURIComponent(selectedTestId)}`;
 
 }
 

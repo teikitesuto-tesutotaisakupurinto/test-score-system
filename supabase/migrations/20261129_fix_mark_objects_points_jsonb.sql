@@ -2,23 +2,13 @@
 -- This migration preserves existing answer sheets, scores, marks, and publication state.
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.jsonb_points_numeric(p_value jsonb)
+CREATE OR REPLACE FUNCTION public.jsonb_points_numeric(p_value numeric)
 RETURNS numeric
 LANGUAGE sql
 IMMUTABLE
 PARALLEL SAFE
 AS $points$
-    SELECT CASE
-        WHEN jsonb_typeof(p_value) = 'number'
-            THEN (p_value #>> '{}')::numeric
-        WHEN jsonb_typeof(p_value) = 'string'
-             AND (p_value #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$'
-            THEN (p_value #>> '{}')::numeric
-        WHEN jsonb_typeof(p_value) = 'object'
-             AND COALESCE(p_value->>'value', p_value->>'points', p_value->>'score', p_value->>'max_points') ~ '^-?[0-9]+([.][0-9]+)?$'
-            THEN COALESCE(p_value->>'value', p_value->>'points', p_value->>'score', p_value->>'max_points')::numeric
-        ELSE 0::numeric
-    END;
+    SELECT COALESCE(p_value, 0::numeric);
 $points$;
 
 CREATE OR REPLACE FUNCTION public.save_answer_marking(
@@ -40,7 +30,7 @@ DECLARE
     v_box_type text;
     v_box_role text;
     v_box_label text;
-    v_points_json jsonb;
+    v_points_json numeric;
     v_max_points numeric;
     v_existing_score_id uuid;
 BEGIN
@@ -216,5 +206,34 @@ WHERE a.student_id IS NOT NULL
 
 REVOKE ALL PRIVILEGES ON TABLE public.answer_sheet_box_totals FROM anon;
 GRANT SELECT ON TABLE public.answer_sheet_box_totals TO authenticated;
+
+
+-- ZIP/PDF/画像/Officeファイルを答案原本として保存できるようにする。
+-- 既存の許可MIMEは保持し、必要な形式だけを追加する。
+UPDATE storage.buckets
+SET allowed_mime_types = ARRAY(
+    SELECT DISTINCT mime
+    FROM unnest(
+        COALESCE(allowed_mime_types, ARRAY[]::text[])
+        || ARRAY[
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/octet-stream',
+            'application/pdf',
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+            'image/gif',
+            'image/bmp',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'text/csv',
+            'text/plain'
+        ]::text[]
+    ) AS mime
+)
+WHERE id = 'test-files';
 
 COMMIT;

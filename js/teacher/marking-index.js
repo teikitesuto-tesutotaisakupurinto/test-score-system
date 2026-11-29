@@ -206,6 +206,7 @@ async function loadTests() {
         grade,
         class_name,
         results_published,
+        status,
         created_at
         `
       )
@@ -225,7 +226,10 @@ async function loadTests() {
 
 
   tests =
-    data || [];
+    (data || []).filter(test =>
+      !test.results_published &&
+      !["completed", "published"].includes(String(test.status || "").toLowerCase())
+    );
 
 
   testSelect.innerHTML = `

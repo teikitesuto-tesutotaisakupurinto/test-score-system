@@ -877,7 +877,8 @@ async function renderViewer() {
             layer,
             page,
             box,
-            region
+            region,
+            image
           );
 
         }
@@ -955,7 +956,8 @@ function renderBox(
   layer,
   page,
   box,
-  region
+  region,
+  image
 ) {
 
   const element =
@@ -972,58 +974,21 @@ function renderBox(
     box.id;
 
 
-  const sourceWidth =
-    Number(
-      page.width_px
-    ) ||
-    1;
+  const sourceWidth = Number(image?.naturalWidth) || Number(page.width_px) || 1;
+  const sourceHeight = Number(image?.naturalHeight) || Number(page.height_px) || 1;
+  const template = templatePages.find(row => Number(row.page_no) === Number(page.page_no));
+  const mappedBox = mapTemplateRectToScan(
+    { x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height) },
+    Number(template?.width_px) || sourceWidth,
+    Number(template?.height_px) || sourceHeight,
+    sourceWidth,
+    sourceHeight
+  );
 
-
-  const sourceHeight =
-    Number(
-      page.height_px
-    ) ||
-    1;
-
-
-  const x =
-    region
-      ? Number(
-          region.x
-        )
-      : Number(
-          box.x
-        );
-
-
-  const y =
-    region
-      ? Number(
-          region.y
-        )
-      : Number(
-          box.y
-        );
-
-
-  const width =
-    region
-      ? Number(
-          region.width
-        )
-      : Number(
-          box.width
-        );
-
-
-  const height =
-    region
-      ? Number(
-          region.height
-        )
-      : Number(
-          box.height
-        );
+  const x = region ? Number(region.x) : mappedBox.x;
+  const y = region ? Number(region.y) : mappedBox.y;
+  const width = region ? Number(region.width) : mappedBox.width;
+  const height = region ? Number(region.height) : mappedBox.height;
 
 
   element.style.left =

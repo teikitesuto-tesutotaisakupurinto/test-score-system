@@ -2655,18 +2655,12 @@
 
 
     if (
-      box.box_role ===
-      "minor"
+      box.box_role === "minor" ||
+      box.box_role === "answer"
     ) {
-
-      box.minor_no =
-        null;
-
-      box.subtotal_group =
-        null;
-
+      box.minor_no = null;
+      box.subtotal_group = parent.major_no;
     }
-
 
     if (
       box.box_role ===
@@ -2761,10 +2755,9 @@
     boxes
       .filter(
         box =>
-          box.box_role ===
-            "minor" ||
-          box.box_role ===
-            "subtotal"
+          box.box_role === "minor" ||
+          box.box_role === "answer" ||
+          box.box_role === "subtotal"
       )
       .forEach(
         box => {

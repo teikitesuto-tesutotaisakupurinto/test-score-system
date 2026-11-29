@@ -3223,6 +3223,7 @@ async function applyBulkMark(type) {
       const existing = findScore(answer.id, question.id);
       const row = { answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, marked_by: teacherUserId, score: scoreValue, status: "marked", marked_at: new Date().toISOString() };
       if (existing) Object.assign(existing, row); else scores.push(row);
+      answer.status = "marking";
       if (card._scoreState) { card._scoreState.textContent = "採点済み"; card._scoreState.className = "score-status marked"; }
       if (card._scoreInput) card._scoreInput.value = String(scoreValue);
       card.querySelector(".answer-select").checked = false; card.classList.remove("selected");
@@ -3239,7 +3240,11 @@ async function applyBulkMark(type) {
 ========================================================= */
 
 async function moveToNextAnswer() {
-  const nextIndex = answers.findIndex((answer, index) => index > activeAnswerIndex && findScore(answer.id, questions[questionIndex].id)?.status !== "marked");
+  let nextIndex = -1;
+  for (let offset = 1; offset <= answers.length; offset++) {
+    const index = (activeAnswerIndex + offset) % answers.length;
+    if (findScore(answers[index].id, questions[questionIndex].id)?.status !== "marked") { nextIndex = index; break; }
+  }
   if (nextIndex >= 0) {
     const nextPage = Math.floor(nextIndex / answerPageCapacity);
     if (nextPage !== answerPageIndex) { answerPageIndex = nextPage; activeAnswerIndex = nextIndex; await renderQuestion(); }

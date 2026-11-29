@@ -188,6 +188,12 @@ function setupEvents() {
     );
 
 
+  resultBody?.addEventListener("click", event => {
+    const button = event.target.closest("[data-download-student-report]");
+    if (!button) return;
+    downloadIndividualStudentReport(Number(button.dataset.downloadStudentReport));
+  });
+
   document.getElementById("printButton")?.addEventListener("click", () => window.print());
   document.getElementById("downloadPdfButton")?.addEventListener("click", downloadTeacherSummaryPdf);
 
@@ -1439,6 +1445,7 @@ function renderTable() {
       <th>市区町村偏差値</th>
       <th>学校偏差値</th>
       <th>順位</th>
+      <th>成績表</th>
 
     </tr>
 
@@ -1503,6 +1510,7 @@ function renderTable() {
             <td>${row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)}</td>
             <td>${row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)}</td>
             <td>${row.rank}</td>
+            <td><button type="button" class="btn" data-download-student-report="${rows.indexOf(row)}">PDF</button></td>
 
           </tr>
 
@@ -1514,6 +1522,69 @@ function renderTable() {
   summaryTableCard.style.display =
     "block";
 
+}
+
+
+async function downloadIndividualStudentReport(index) {
+  const row = rows[index];
+  if (!row || !currentTest) return;
+  if (typeof window.html2pdf !== "function") {
+    setStatus("PDF作成ライブラリを読み込めませんでした。", true);
+    return;
+  }
+
+  const safe = value => escapeHtml(value ?? "—");
+  const questionRows = boxes.map((box, i) => {
+    const score = Number(row.questionScores[i]) || 0;
+    const points = Number(box.points) || 0;
+    return `<tr><td>${safe(box.label || `設問 ${i + 1}`)}</td><td>${score}</td><td>${points}</td><td>${points > 0 ? (score / points * 100).toFixed(1) + "%" : "—"}</td></tr>`;
+  }).join("");
+
+  const report = document.createElement("article");
+  report.style.cssText = "width:794px;padding:42px 48px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
+  report.innerHTML = `
+    <style>
+      .teacher-individual-report *{box-sizing:border-box}
+      .teacher-individual-report h1{text-align:center;font-size:27px;letter-spacing:4px;margin:0 0 22px;padding-bottom:14px;border-bottom:3px double #263746}
+      .teacher-individual-report table{width:100%;border-collapse:collapse;margin:14px 0}
+      .teacher-individual-report th,.teacher-individual-report td{border:1px solid #cbd3da;padding:9px;font-size:12px}
+      .teacher-individual-report th{background:#f1f4f7;text-align:left}
+      .teacher-individual-report .num{text-align:right}
+      .teacher-individual-report .total{font-size:24px;font-weight:800;text-align:center;background:#edf5fb}
+      .teacher-individual-report h2{font-size:15px;margin:22px 0 8px;padding:8px;background:#eaf0f5;border-left:4px solid #476b86}
+      .teacher-individual-report .footer{text-align:center;font-size:10px;color:#77828c;margin-top:28px}
+    </style>
+    <div class="teacher-individual-report">
+      <h1>成 績 表</h1>
+      <table>
+        <tr><th>氏名</th><td>${safe(row.student.name)}</td><th>生徒番号</th><td>${safe(row.student.student_no)}</td></tr>
+        <tr><th>テスト名</th><td colspan="3">${safe(currentTest.name)}</td></tr>
+        <tr><th>教科</th><td>${safe(currentTest.subject)}</td><th>学年・クラス</th><td>${safe([currentTest.grade,currentTest.class_name].filter(Boolean).join("・"))}</td></tr>
+      </table>
+      <table><tr><th>総合得点</th><td class="total">${formatNumber(row.total)} / ${formatNumber(row.maxScore)} 点</td><th>順位</th><td class="total">${row.rank} 位</td></tr><tr><th>得点率</th><td>${row.percentage.toFixed(1)}%</td><th>平均点</th><td>${formatNumber(row.average)} 点</td></tr></table>
+      <h2>偏差値</h2>
+      <table><tr><th>全体</th><td>${row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)}</td><th>市区町村</th><td>${row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)}</td><th>学校</th><td>${row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)}</td></tr></table>
+      <h2>設問別成績</h2>
+      <table><thead><tr><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead><tbody>${questionRows}</tbody><tfoot><tr><th>合計</th><th>${formatNumber(row.total)}</th><th>${formatNumber(row.maxScore)}</th><th>${row.percentage.toFixed(1)}%</th></tr></tfoot></table>
+      <div class="footer">定期テスト対策プリント運営事務局</div>
+    </div>`;
+
+  document.body.appendChild(report);
+  try {
+    const filename = String(currentTest.name || "成績表").replace(/[\\/:*?"<>|]/g, "_") + "_" + String(row.student.name || "生徒").replace(/[\\/:*?"<>|]/g, "_") + "_成績表.pdf";
+    await window.html2pdf().set({
+      margin: [9, 10, 10, 10],
+      filename,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+    }).from(report).save();
+  } catch (error) {
+    console.error("individual student report:", error);
+    setStatus("成績表PDFを作成できませんでした。", true);
+  } finally {
+    report.remove();
+  }
 }
 
 

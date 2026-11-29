@@ -1092,36 +1092,26 @@
   ) {
 
     const {
-      data,
+      data: imageBlob,
       error
-    } =
-      await supabaseClient
-        .storage
-        .from(
-          "test-files"
-        )
-        .createSignedUrl(
-          page.file_path,
-          3600
-        );
+    } = await supabaseClient
+      .storage
+      .from("test-files")
+      .download(page.file_path);
 
-
-    if (
-      error ||
-      !data?.signedUrl
-    ) {
-
-      throw new Error(
-        "答案画像を取得できませんでした。"
-      );
-
+    if (error || !imageBlob) {
+      throw new Error("答案画像を取得できませんでした。");
     }
 
-
-    const image =
-      await loadImage(
-        data.signedUrl
-      );
+    // Download to a same-origin Blob URL before drawing to Canvas.
+    // This avoids tainted-canvas failures from cross-origin signed URLs.
+    const objectUrl = URL.createObjectURL(imageBlob);
+    let image;
+    try {
+      image = await loadImage(objectUrl);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
 
 
     const canvas =

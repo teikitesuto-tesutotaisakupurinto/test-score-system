@@ -77,6 +77,7 @@ let selectedMarkType = null;
 let numericBuffer = "";
 
 let saving = false;
+let finalizing = false;
 
 
 /* =========================================================
@@ -3389,43 +3390,38 @@ function updateProgress() {
 
 async function finalizeAnswerStatuses() {
 
-  /*
-   * ここは何度呼ばれても安全。
-   */
+  if (finalizing) return;
+  finalizing = true;
 
-  let statusUpdateFailed = false;
-
-  for (const answer of answers) {
-    const complete = questions.every(
-      question => findScore(answer.id, question.id)?.status === "marked"
+  try {
+    const { data, error } = await DB.rpc(
+      "finalize_test_answer_statuses",
+      { p_test_id: testId }
     );
 
-    if (!complete) continue;
+    if (error) throw error;
 
-    const { error } = await DB
-      .from("answer_sheets")
-      .update({ status: "marked" })
-      .eq("id", answer.id);
+    const finalizedCount = Number(data) || 0;
+    answers.forEach(answer => {
+      answer.status = "marked";
+    });
 
-    if (error) {
-      statusUpdateFailed = true;
-      console.error("answer status:", error);
-    }
+    setStatus(
+      finalizedCount > 0
+        ? `全答案・全設問の採点が完了しました（答案 ${finalizedCount} 件を確定）。`
+        : "全答案・全設問の採点が完了しています。"
+    );
+  } catch (error) {
+    console.error("finalize answer statuses:", error);
+    setStatus(
+      "点数は保存されていますが、答案の確定状態を更新できませんでした。管理者に確認してください。",
+      true
+    );
+  } finally {
+    finalizing = false;
   }
-
-  /*
-   * 公開状態はここでは変更しない。
-   * 成績集計が完了してから results_published=true にする。
-   */
-  if (statusUpdateFailed) {
-    setStatus("点数は保存されていますが、答案の確定状態を更新できませんでした。再読み込みして状態を確認してください。", true);
-    return;
-  }
-
-  setStatus("全答案・全設問の採点が完了しました。");
 
 }
-
 
 /* =========================================================
    QUESTION COMPLETE

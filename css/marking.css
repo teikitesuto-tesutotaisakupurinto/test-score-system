@@ -456,13 +456,21 @@ textarea {
 
   width: 100%;
 
-  min-height: 160px;
+  min-height: 0;
 
   overflow: hidden;
 
   background: #f8f9fa;
 
   cursor: pointer;
+}
+
+.model-answer-card {
+  border-color: #7b8fa3;
+}
+
+.model-answer-card .answer-card-head {
+  background: #eaf0f5;
 }
 
 

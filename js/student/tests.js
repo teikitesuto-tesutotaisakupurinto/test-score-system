@@ -243,7 +243,7 @@
           results_published_at
         )
       `)
-      .in("status", ["matched", "marking", "marked", "published"])
+      .in("status", ["matched", "marking", "marked"])
       .order("created_at", { ascending: false });
 
     if (ownAnswersError) throw ownAnswersError;

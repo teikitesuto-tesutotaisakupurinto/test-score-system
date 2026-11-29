@@ -985,15 +985,11 @@ async function recropAnswer(answerSheetId) {
       const templateWidth = Number(template?.width_px) || Number(answerPage.width_px) || image.naturalWidth;
       const templateHeight = Number(template?.height_px) || Number(answerPage.height_px) || image.naturalHeight;
       if (!templateWidth || !templateHeight) throw new Error("解答用紙の基準画像サイズを取得できません。");
-      const scaleX = image.naturalWidth / templateWidth, scaleY = image.naturalHeight / templateHeight;
-
       for (const box of pageBoxes) {
-        const rect = {
-          x: (Number(box.x) || 0) * scaleX,
-          y: (Number(box.y) || 0) * scaleY,
-          width: (Number(box.width) || 0) * scaleX,
-          height: (Number(box.height) || 0) * scaleY
-        };
+        const rect = mapTemplateRectToScan(
+          { x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height) },
+          templateWidth, templateHeight, image.naturalWidth, image.naturalHeight
+        );
         const crop = cropImage(image, rect);
         if (!crop) {
           console.warn("空の答案クロップをスキップしました。", { pageNo: answerPage.page_no, boxId: box.id, rect });
@@ -1039,6 +1035,22 @@ function blobToImage(blob) {
     image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("答案画像を読み込めませんでした。")); };
     image.src = url;
   });
+}
+
+function mapTemplateRectToScan(rect, templateWidth, templateHeight, imageWidth, imageHeight) {
+  const x = Number(rect.x), y = Number(rect.y), width = Number(rect.width), height = Number(rect.height);
+  if (![x, y, width, height, templateWidth, templateHeight, imageWidth, imageHeight].every(Number.isFinite) ||
+      templateWidth <= 0 || templateHeight <= 0 || imageWidth <= 0 || imageHeight <= 0 || width <= 0 || height <= 0) {
+    throw new Error("枠または画像の座標・サイズが不正です。");
+  }
+  const directError = Math.abs(Math.log((imageWidth / imageHeight) / (templateWidth / templateHeight)));
+  const rotatedError = Math.abs(Math.log((imageWidth / imageHeight) / (templateHeight / templateWidth)));
+  if (rotatedError + 0.015 < directError) {
+    const sx = imageWidth / templateHeight, sy = imageHeight / templateWidth;
+    return { x: (templateHeight - y - height) * sx, y: x * sy, width: height * sx, height: width * sy };
+  }
+  const sx = imageWidth / templateWidth, sy = imageHeight / templateHeight;
+  return { x: x * sx, y: y * sy, width: width * sx, height: height * sy };
 }
 
 function cropImage(image, rect) {

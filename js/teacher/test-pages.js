@@ -1967,226 +1967,108 @@
     return deduplicate(found).slice(0, 300);
   }
 
-  function detectWithOpenCV(
-    canvas,
-    page,
-    scale
-  ) {
-
-    const src =
-      cv.imread(
-        canvas
-      );
-
-
-    const gray =
-      new cv.Mat();
-
-
-    const binary =
-      new cv.Mat();
-
-
-    const contours =
-      new cv.MatVector();
-
-
-    const hierarchy =
-      new cv.Mat();
-
-
-    const result =
-      [];
-
+  function detectWithOpenCV(canvas, page, scale) {
+    const src = cv.imread(canvas);
+    const gray = new cv.Mat();
+    const binary = new cv.Mat();
+    const horizontal = new cv.Mat();
+    const vertical = new cv.Mat();
+    const lineMask = new cv.Mat();
+    const closedLines = new cv.Mat();
+    const cellMask = new cv.Mat();
+    const contours = new cv.MatVector();
+    const hierarchy = new cv.Mat();
+    const kernels = [];
 
     try {
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
 
-      cv.cvtColor(
-        src,
-        gray,
-        cv.COLOR_RGBA2GRAY
+      // 薄い罫線も拾えるよう適応的二値化し、横線・縦線を別々に抽出する。
+      cv.adaptiveThreshold(
+        gray, binary, 255,
+        cv.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv.THRESH_BINARY_INV,
+        31, 8
       );
 
-
-      cv.threshold(
-        gray,
-        binary,
-        200,
-        255,
-        cv.THRESH_BINARY_INV
+      const horizontalKernel = cv.getStructuringElement(
+        cv.MORPH_RECT,
+        new cv.Size(Math.max(12, Math.round(canvas.width / 55)), 1)
       );
-
-
-      cv.findContours(
-        binary,
-        contours,
-        hierarchy,
-        cv.RETR_LIST,
-        cv.CHAIN_APPROX_SIMPLE
+      const verticalKernel = cv.getStructuringElement(
+        cv.MORPH_RECT,
+        new cv.Size(1, Math.max(12, Math.round(canvas.height / 55)))
       );
+      const closeKernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3));
+      const dilateKernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3));
+      kernels.push(horizontalKernel, verticalKernel, closeKernel, dilateKernel);
 
+      cv.morphologyEx(binary, horizontal, cv.MORPH_OPEN, horizontalKernel);
+      cv.morphologyEx(binary, vertical, cv.MORPH_OPEN, verticalKernel);
+      cv.bitwise_or(horizontal, vertical, lineMask);
+      cv.morphologyEx(lineMask, closedLines, cv.MORPH_CLOSE, closeKernel);
+      cv.dilate(closedLines, closedLines, dilateKernel);
+      // 線で囲まれた各解答欄の内側を輪郭として抽出する。
+      cv.bitwise_not(closedLines, cellMask);
+      cv.findContours(cellMask, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
 
-      const imageArea =
-        canvas.width *
-        canvas.height;
+      const imageArea = canvas.width * canvas.height;
+      const found = [];
 
-
-      for (
-        let i = 0;
-        i <
-        contours.size();
-        i++
-      ) {
-
-        const contour =
-          contours.get(i);
-
-
-        const perimeter =
-          cv.arcLength(
-            contour,
-            true
-          );
-
-
-        const approx =
-          new cv.Mat();
-
-
+      for (let i = 0; i < contours.size(); i++) {
+        const contour = contours.get(i);
+        const approx = new cv.Mat();
         try {
-
-          cv.approxPolyDP(
-            contour,
-            approx,
-            perimeter *
-            0.025,
-            true
-          );
-
-
-          const rect =
-            cv.boundingRect(
-              contour
-            );
-
-
-          const area =
-            rect.width *
-            rect.height;
-
-
-          const ratio =
-            rect.width /
-            Math.max(
-              1,
-              rect.height
-            );
-
+          const rect = cv.boundingRect(contour);
+          const area = rect.width * rect.height;
+          const ratio = rect.width / Math.max(1, rect.height);
+          const contourArea = Math.abs(cv.contourArea(contour));
+          const fillRatio = contourArea / Math.max(1, area);
 
           if (
-            approx.rows < 4 ||
-            approx.rows > 6
-          ) {
+            rect.width < 12 ||
+            rect.height < 12 ||
+            area < imageArea * 0.000025 ||
+            area > imageArea * 0.15 ||
+            ratio < 0.08 ||
+            ratio > 12 ||
+            fillRatio < 0.48
+          ) continue;
 
-            continue;
+          const perimeter = cv.arcLength(contour, true);
+          cv.approxPolyDP(contour, approx, perimeter * 0.025, true);
+          if (approx.rows < 4 || approx.rows > 8) continue;
 
-          }
-
-
-          if (
-            area <
-            imageArea *
-            0.0002
-          ) {
-
-            continue;
-
-          }
-
-
-          if (
-            area >
-            imageArea *
-            0.35
-          ) {
-
-            continue;
-
-          }
-
-
-          if (
-            ratio < 0.15 ||
-            ratio > 8
-          ) {
-
-            continue;
-
-          }
-
-
-          result.push({
-
-            id:
-              crypto.randomUUID(),
-
-            pageNo:
-              Number(
-                page.page_no
-              ),
-
-            x:
-              rect.x /
-              scale,
-
-            y:
-              rect.y /
-              scale,
-
-            width:
-              rect.width /
-              scale,
-
-            height:
-              rect.height /
-              scale
-
+          found.push({
+            id: crypto.randomUUID(),
+            pageNo: Number(page.page_no),
+            x: rect.x / scale,
+            y: rect.y / scale,
+            width: rect.width / scale,
+            height: rect.height / scale
           });
-
         } finally {
-
           approx.delete();
-
+          contour.delete();
         }
-
-
-        contour.delete();
-
       }
 
-
+      // 小さい解答欄を先に採用し、大問などの外枠が内側の枠を隠さないようにする。
+      found.sort((a, b) => (a.width * a.height) - (b.width * b.height));
+      return deduplicate(found).slice(0, 600);
     } finally {
-
       src.delete();
-
       gray.delete();
-
       binary.delete();
-
+      horizontal.delete();
+      vertical.delete();
+      lineMask.delete();
+      closedLines.delete();
+      cellMask.delete();
       contours.delete();
-
       hierarchy.delete();
-
+      kernels.forEach(kernel => kernel.delete());
     }
-
-
-    return deduplicate(
-      result
-    ).slice(
-      0,
-      300
-    );
-
   }
 
 

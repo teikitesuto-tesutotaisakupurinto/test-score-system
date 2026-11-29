@@ -443,8 +443,6 @@
 
     renderQuestionResults();
 
-    renderOriginalLink();
-
     await renderMarkedPages();
 
   }
@@ -972,37 +970,6 @@
 
 
   /* =======================================================
-     ORIGINAL ANSWER
-  ======================================================= */
-
-  function renderOriginalLink() {
-
-    const link =
-      document.getElementById(
-        "originalAnswerLink"
-      );
-
-
-    if (!link) {
-
-      return;
-
-    }
-
-
-    link.href =
-      `/student/tests/answer.html?test=${encodeURIComponent(
-        testId
-      )}`;
-
-
-    link.style.display =
-      "inline-block";
-
-  }
-
-
-  /* =======================================================
      MARKED PAGES
   ======================================================= */
 
@@ -1452,6 +1419,7 @@
         const image =
           new Image();
 
+        image.crossOrigin = "anonymous";
 
         image.onload =
           () =>

@@ -2688,12 +2688,6 @@
     box
   ) {
 
-    const center =
-      getCenter(
-        box
-      );
-
-
     return (
       boxes
         .filter(
@@ -3052,7 +3046,9 @@
       }
 
       await loadLayout();
-      setStatus(`枠設定を保存しました。${rows.length}個の枠を登録しました。`);
+      answerFramesUnlocked = false;
+      updateAnswerFrameLockButton();
+      setStatus(`枠設定を保存しました。${rows.length}個の枠を登録しました。解答欄枠は固定しました。`);
     } catch (error) {
       console.error("saveBoxes:", error);
       showError(error.message || "枠設定を保存できませんでした。");

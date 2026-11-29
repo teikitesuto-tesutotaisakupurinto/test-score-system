@@ -1805,7 +1805,7 @@ async function exportExcel() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatus("Excelを出力しました。");
   } catch (error) {
     console.error("Excel export:", error);

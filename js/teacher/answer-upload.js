@@ -774,7 +774,7 @@ async function processStudentAnswer(
           page_no: pageNo,
           file_path: path,
           file_type: "image/png",
-          original_name: file.name,
+          original_name: page.sourcePath || page.name || file.name,
           width_px: Number(page.width) || null,
           height_px: Number(page.height) || null
         });

@@ -713,6 +713,10 @@ async function loadAnswerSheets() {
         "is",
         null
       )
+      .in(
+        "status",
+        ["marked", "published"]
+      )
       .order(
         "created_at",
         {

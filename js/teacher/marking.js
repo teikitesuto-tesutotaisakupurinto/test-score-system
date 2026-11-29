@@ -470,7 +470,6 @@ async function loadEverything() {
 
   await loadReferencePages();
 
-  await loadRegions();
 
 
   if (!answers.length) {

@@ -1038,7 +1038,7 @@
 
 
       title.textContent =
-        `採点済み答案 ${page.page_no}ページ`;
+        `答案画像 ${page.page_no}ページ`;
 
 
       title.style.cssText = `

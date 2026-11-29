@@ -316,6 +316,10 @@ function selectFromUrl() {
     testSelect.value =
       requested;
 
+    const selected = tests.find(item => item.id === requested);
+    if (studentReportDownloadEnabled) {
+      studentReportDownloadEnabled.checked = selected?.student_report_download_enabled !== false;
+    }
 
     updateStatus();
 
@@ -714,16 +718,6 @@ async function publishTest() {
   }
 
 
-  const allowStudentDownload = studentReportDownloadEnabled?.checked !== false;
-  const { error: settingError } = await DB.rpc("set_test_report_download_permission", {
-    p_test_id: selectedTestId,
-    p_enabled: allowStudentDownload
-  });
-  if (settingError) {
-    showError(settingError.message || "成績表ダウンロード設定を保存できませんでした。");
-    return;
-  }
-
   const confirmed =
     window.confirm(
       "このテストの成績を生徒へ公開しますか？"
@@ -734,6 +728,16 @@ async function publishTest() {
 
     return;
 
+  }
+
+  const allowStudentDownload = studentReportDownloadEnabled?.checked !== false;
+  const { error: settingError } = await DB.rpc("set_test_report_download_permission", {
+    p_test_id: selectedTestId,
+    p_enabled: allowStudentDownload
+  });
+  if (settingError) {
+    showError(settingError.message || "成績表ダウンロード設定を保存できませんでした。");
+    return;
   }
 
 

@@ -78,6 +78,7 @@ let numericBuffer = "";
 
 let saving = false;
 let finalizing = false;
+let finalized = false;
 
 
 /* =========================================================
@@ -3369,7 +3370,7 @@ function updateProgress() {
      * 全答案をmarkedへ。
      */
 
-    finalizeAnswerStatuses();
+    if (!finalized && !finalizing) finalizeAnswerStatuses();
 
 
   } else {
@@ -3402,6 +3403,7 @@ async function finalizeAnswerStatuses() {
     if (error) throw error;
 
     const finalizedCount = Number(data) || 0;
+    finalized = true;
     answers.forEach(answer => {
       answer.status = "marked";
     });

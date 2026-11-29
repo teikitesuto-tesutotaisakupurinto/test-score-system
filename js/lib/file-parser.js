@@ -132,20 +132,94 @@
     return pages;
   }
 
-  async function parseZip(file) {
+  async function parseZip(file, depth = 0, context = null, parentPath = "") {
     if (typeof JSZip === "undefined") throw new Error("ZIP処理ライブラリが読み込まれていません。");
-    const zip = await JSZip.loadAsync(file);
-    const entries = Object.entries(zip.files).filter(([path, entry]) => !entry.dir && isSupported(path) && !isZip(path));
-    if (!entries.length) throw new Error("ZIP内に対応ファイルがありません。");
-    entries.sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    if (depth > 4) throw new Error("ZIPの入れ子が深すぎます（最大5階層）。");
+    context = context || { files: 0, totalBytes: 0 };
+    const zip = await JSZip.loadAsync(file, { checkCRC32: true });
+    const entries = Object.entries(zip.files)
+      .filter(([path, entry]) => {
+        if (entry.dir) return false;
+        const normalized = path.replace(/\\\\/g, "/");
+        const base = normalized.split("/").pop();
+        return base && base !== ".DS_Store" && base !== "Thumbs.db" &&
+          !normalized.split("/").includes("__MACOSX") &&
+          !base.startsWith("._");
+      })
+      .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+
+    if (!entries.length) throw new Error("ZIP内に読み取れるファイルがありません。");
     const result = [];
-    for (const [path, entry] of entries) {
+    const unsupported = [];
+
+    for (const [entryPath, entry] of entries) {
+      context.files += 1;
+      if (context.files > 500) throw new Error("ZIP内のファイル数が500件を超えています。分割してアップロードしてください。");
+      const fullPath = parentPath ? parentPath + "/" + entryPath : entryPath;
+      const filename = entryPath.split("/").pop();
       const blob = await entry.async("blob");
-      const nestedFile = new File([blob], path.split("/").pop(), { type: blob.type });
+      context.totalBytes += blob.size;
+      if (context.totalBytes > 500 * 1024 * 1024) throw new Error("ZIP展開後の合計サイズが500MBを超えています。");
+
+      const nestedFile = new File([blob], filename, {
+        type: blob.type || mimeTypeForName(filename),
+        lastModified: file.lastModified || Date.now()
+      });
+
+      if (isZip(filename)) {
+        const nestedPages = await parseZip(nestedFile, depth + 1, context, fullPath);
+        for (const page of nestedPages) {
+          result.push({ ...page, sourcePath: page.sourcePath || fullPath, pageNo: result.length + 1 });
+        }
+        continue;
+      }
+
+      if (!isSupported(filename)) {
+        unsupported.push(fullPath);
+        continue;
+      }
+
       const parsed = await parseFile(nestedFile);
-      for (const page of parsed) result.push({ ...page, sourcePath: path, pageNo: result.length + 1 });
+      for (const page of parsed) {
+        result.push({
+          ...page,
+          name: fullPath,
+          sourcePath: fullPath,
+          pageNo: result.length + 1
+        });
+      }
     }
+
+    if (unsupported.length) {
+      throw new Error(
+        "ZIP内に未対応形式のファイルがあります。対応形式に変換して再アップロードしてください: " +
+        unsupported.slice(0, 12).join("、") +
+        (unsupported.length > 12 ? " ほか" + (unsupported.length - 12) + "件" : "")
+      );
+    }
+    if (!result.length) throw new Error("ZIP内にPDF・画像・Office・CSV・TXTファイルがありません。");
     return result;
+  }
+
+  function mimeTypeForName(filename) {
+    const ext = getExtension(filename);
+    const types = {
+      pdf: "application/pdf",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      webp: "image/webp",
+      gif: "image/gif",
+      bmp: "image/bmp",
+      zip: "application/zip",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      xls: "application/vnd.ms-excel",
+      pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      csv: "text/csv",
+      txt: "text/plain"
+    };
+    return types[ext] || "application/octet-stream";
   }
 
   async function parseFile(file) {

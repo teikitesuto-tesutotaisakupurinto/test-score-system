@@ -445,34 +445,6 @@ function setupMarkToolbar() {
 
 
 
-function setupStudentNavigation() {
-  const go = async direction => {
-    try {
-      const { data, error } = await DB.from("answer_sheets")
-        .select("student_id,created_at")
-        .eq("test_id", testId)
-        .not("student_id", "is", null)
-        .in("status", ["matched","marking","marked"])
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      const ids = [...new Set((data || []).map(row => row.student_id).filter(Boolean))];
-      const index = ids.indexOf(selectedStudentId);
-      const next = ids[index + direction];
-      if (!next) {
-        setStatus(direction > 0 ? "最後の生徒です。" : "最初の生徒です。");
-        return;
-      }
-      location.href = "/teacher/marking/mark?test=" + encodeURIComponent(testId) + "&student=" + encodeURIComponent(next);
-    } catch (error) {
-      setStatus(error.message || "生徒を切り替えられませんでした。", true);
-    }
-  };
-  $("previousStudentButton")?.addEventListener("click", () => go(-1));
-  $("nextStudentButton")?.addEventListener("click", () => go(1));
-  const back = $("studentListButton");
-  if (back) back.href = "/teacher/marking/select?test=" + encodeURIComponent(testId);
-}
-
 /* =========================================================
    LOAD EVERYTHING
 ========================================================= */
@@ -629,6 +601,11 @@ async function loadAnswers() {
       .in("id", studentIds);
     if (studentError) throw studentError;
     (students || []).forEach(student => studentsById.set(student.id, student));
+    answers.sort((a, b) => {
+      const sa = studentsById.get(a.student_id);
+      const sb = studentsById.get(b.student_id);
+      return String(sa?.student_no || a.student_id).localeCompare(String(sb?.student_no || b.student_id), "ja", { numeric: true });
+    });
   }
 
 }
@@ -1999,23 +1976,30 @@ async function renderModelAnswer(question) {
     return;
   }
 
-  const { data, error } = await DB.storage.from("test-files").createSignedUrl(model.file_path, 1800);
-  if (error || !data?.signedUrl) throw new Error("模範解答画像を取得できませんでした。");
-  const image = document.createElement("img");
-  image.src = data.signedUrl;
-  await waitForImage(image);
-  const template = templatePages.get(Number(question.pageNo));
-  const rect = mapTemplateRectToImage(
-    question,
-    Number(template?.width_px) || Number(model.width_px) || image.naturalWidth,
-    Number(template?.height_px) || Number(model.height_px) || image.naturalHeight,
-    image.naturalWidth,
-    image.naturalHeight
-  );
-  const cropped = document.createElement("img");
-  cropped.src = cropImageToDataUrl(image, rect);
-  cropped.alt = "模範解答";
-  panel.appendChild(cropped);
+  try {
+    const { data, error } = await DB.storage.from("test-files").createSignedUrl(model.file_path, 1800);
+    if (error || !data?.signedUrl) throw new Error("模範解答画像を取得できませんでした。");
+    const image = document.createElement("img");
+    image.src = data.signedUrl;
+    await waitForImage(image);
+    const template = templatePages.get(Number(question.pageNo));
+    const rect = mapTemplateRectToImage(
+      question,
+      Number(template?.width_px) || Number(model.width_px) || image.naturalWidth,
+      Number(template?.height_px) || Number(model.height_px) || image.naturalHeight,
+      image.naturalWidth,
+      image.naturalHeight
+    );
+    const cropped = document.createElement("img");
+    cropped.src = cropImageToDataUrl(image, rect);
+    cropped.alt = "模範解答";
+    panel.appendChild(cropped);
+  } catch (error) {
+    const note = document.createElement("div");
+    note.className = "model-answer-missing";
+    note.textContent = error.message || "模範解答を表示できませんでした。";
+    panel.appendChild(note);
+  }
   answerTableWrap.appendChild(panel);
 }
 

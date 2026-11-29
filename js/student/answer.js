@@ -193,63 +193,13 @@
       "";
 
 
-    /*
-     * 公開済みなら
-     * 採点済み答案画面へ誘導できる状態。
-     *
-     * ただし、この画面自体では
-     * 採点記号・点数を表示しない。
-     */
-
-    if (
-      data.results_published
-    ) {
-
-      const notice =
-        document.createElement(
-          "div"
-        );
-
-
-      notice.style.cssText = `
-        margin-bottom:12px;
-        padding:10px;
-        background:#edf8ef;
-        border:1px solid #b7d9c0;
-        color:#176b35;
-      `;
-
-
-      notice.innerHTML = `
-
-        採点結果が確定しています。
-
-        <br><br>
-
-        <a
-          href="/student/tests/result.html?test=${encodeURIComponent(
-            testId
-          )}"
-          class="btn btn-primary"
-        >
-          成績・採点済み答案を見る
-        </a>
-
-      `;
-
-
-      const container =
-        document.getElementById(
-          "answerPages"
-        );
-
-
-      container?.before(
-        notice
-      );
-
+    if (!data.results_published) {
+      location.replace("/student/tests");
+      return false;
     }
 
+    location.replace("/student/tests/result.html?test=" + encodeURIComponent(testId));
+    return false;
 
     return true;
 

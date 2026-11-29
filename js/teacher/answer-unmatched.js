@@ -376,11 +376,7 @@ function createAnswerCard(
                         student.student_no
                       )}
                       -
-                      ${escapeHtml(
-                        student.name
-                      )}
-
-                    </option>
+                      ${escapeHtml(student.name)}${student.active === false ? "（在籍外）" : ""}\n\n                    </option>
 
                   `
                 )
@@ -456,11 +452,7 @@ async function matchAnswer(answerId) {
       .single();
 
     if (studentError) throw studentError;
-    if (!student?.active) {
-      throw new Error("選択した生徒は無効化されています。");
-    }
-
-    const {
+const {
       data: updatedAnswer,
       error
     } = await supabaseClient

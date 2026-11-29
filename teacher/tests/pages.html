@@ -579,6 +579,15 @@ body {
   color: #667085;
 }
 
+.box-panel-actions button[aria-pressed="false"] {
+  border: 1px solid #98a2b3;
+}
+.box-panel-actions button[aria-pressed="true"] {
+  border: 1px solid #b54708;
+  background: #fff4e5;
+  color: #93370d;
+}
+
 #parentInfo {
   min-width: 260px;
 
@@ -883,6 +892,10 @@ body {
         class="delete-box"
       >
         選択枠を削除
+      </button>
+
+      <button id="toggleAnswerFramesButton" type="button" class="btn" aria-pressed="false">
+        解答欄枠を編集
       </button>
 
 

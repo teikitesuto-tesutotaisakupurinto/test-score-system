@@ -35,7 +35,7 @@ BEGIN
         SELECT COUNT(*) INTO v_unmatched_count
           FROM public.answer_sheets AS a
          WHERE a.test_id = p_test_id
-           AND (a.student_id IS NULL OR a.status = 'unmatched');
+           AND a.student_id IS NULL;
         IF v_unmatched_count > 0 THEN
             RAISE EXCEPTION '未紐付けの答案が % 件あります。先に生徒へ紐付けてください。', v_unmatched_count;
         END IF;

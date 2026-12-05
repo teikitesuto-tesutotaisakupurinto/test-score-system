@@ -125,6 +125,12 @@ if (!teacherSummary.includes('"canonical_answer_scores"') ||
     !publish.includes('"canonical_answer_scores"')) {
   failures.push("Teacher summary, publication readiness, and student result screens must read from the same canonical score view.");
 }
+for (const [name, source] of [["teacher summary", teacherSummary], ["student result", studentResult]]) {
+  if (!/\(role \|\| ["']answer["']\) === ["']answer["'][\s\S]*?excluded\.has\(label\)|\(role \|\| ["']answer["']\) === ["']answer["'][\s\S]*?\["QR", ["']氏名["'], ["']小計["'], ["']合計["']\]/.test(source)) {
+    failures.push(name + " must exclude reserved labels even when box_role is explicitly answer.");
+  }
+}
+
 if (!fs.existsSync(atomicMigrationPath)) {
   failures.push("Atomic marking and canonical score migration is missing.");
 } else {

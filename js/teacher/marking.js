@@ -1382,11 +1382,8 @@ async function createAnswerCard(
    * 生徒名・番号は出さない。
    */
 
-  const student = studentsById.get(answer.student_id);
-  label.textContent = [
-    student?.student_no,
-    student?.name || `答案 ${String(index + 1).padStart(3, "0")}`
-  ].filter(Boolean).join(" / ");
+  // 採点画面では生徒名・生徒番号を表示せず、答案番号だけで識別する。
+  label.textContent = `答案 ${String(index + 1).padStart(3, "0")}`;
 
 
   const state =

@@ -484,10 +484,11 @@ async function checkReadiness() {
   const excludedLabels = new Set(["QR", "氏名", "小計", "合計"]);
   const answerBoxIds = (boxes || [])
     .filter(box => {
-      const role = String(box.box_role || "").trim();
+      const role = String(box.box_role || "answer").trim();
       const label = String(box.label || "").trim();
-      if (role) return role === "answer";
-      return !excludedLabels.has(label) && !/^(大問|小問|問[0-9])/.test(label);
+      return role === "answer" &&
+        !excludedLabels.has(label) &&
+        !/^(大問|小問|問[0-9])/.test(label);
     })
     .map(box => box.id)
     .filter(Boolean);
@@ -520,7 +521,8 @@ async function checkReadiness() {
         `
         id,
         student_id,
-        status
+        status,
+        created_at
         `
       )
       .eq(
@@ -563,16 +565,19 @@ async function checkReadiness() {
 
   }
 
-
-  /*
-   * 各答案のscore件数を取得。
-   */
-
-  const answerIds =
-    answers.map(
-      answer =>
-        answer.id
-    );
+  // 採点画面・答案確定RPCと同じく、生徒ごとの最新答案だけを公開判定に含める。
+  const latestByStudent = new Map();
+  for (const answer of answers) {
+    const key = answer.student_id;
+    const current = latestByStudent.get(key);
+    if (!current ||
+        new Date(answer.created_at || 0).getTime() > new Date(current.created_at || 0).getTime() ||
+        (answer.created_at === current.created_at && String(answer.id) > String(current.id))) {
+      latestByStudent.set(key, answer);
+    }
+  }
+  const targetAnswers = [...latestByStudent.values()];
+  const answerIds = targetAnswers.map(answer => answer.id);
 
 
   const {
@@ -654,7 +659,7 @@ async function checkReadiness() {
    */
 
   const incomplete =
-    answers.filter(
+    targetAnswers.filter(
       answer =>
         answer.status !==
         "marked"

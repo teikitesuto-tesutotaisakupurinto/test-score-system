@@ -162,16 +162,16 @@ async function loadProcessing() {
   );
 
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "answer_sheets"
-      )
-      .select(
-        `
+  // Supabaseの既定取得上限（通常1,000件）で古い答案が欠落しないよう、
+  // 安定した並び順でページングして全件取得する。
+  const pageSize = 1000;
+  const allAnswers = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await DB
+      .from("answer_sheets")
+      .select(`
         id,
         test_id,
         student_id,
@@ -179,39 +179,22 @@ async function loadProcessing() {
         status,
         created_at,
         uploaded_at,
+        tests(id,name,subject,grade),
+        students(id,student_no,name)
+      `)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + pageSize - 1);
 
-        tests(
-          id,
-          name,
-          subject,
-          grade
-        ),
+    if (error) throw error;
 
-        students(
-          id,
-          student_no,
-          name
-        )
-        `
-      )
-      .order(
-        "created_at",
-        {
-          ascending:false
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
+    const page = data || [];
+    allAnswers.push(...page);
+    if (page.length < pageSize) break;
+    from += pageSize;
   }
 
-
-  answerList =
-    data ||
-    [];
+  answerList = allAnswers;
 
 
   renderSummary();

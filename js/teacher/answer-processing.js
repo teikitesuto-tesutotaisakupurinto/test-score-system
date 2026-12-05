@@ -616,7 +616,9 @@ function createRow(
 
   if (
     answer.status ===
-    "marked"
+      "marked" ||
+    answer.status ===
+      "published"
   ) {
 
     const link =

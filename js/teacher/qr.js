@@ -30,6 +30,8 @@ async function renderSelectedQr(){
  grid.replaceChildren();root.replaceChildren();
  const rows=allStudents.filter(s=>selectedStudentIds.has(String(s.id)));
  if(!rows.length){const p=document.createElement("div");p.className="empty";p.textContent="印刷対象の生徒を選択してください。";grid.append(p);setStatus("印刷対象が選択されていません。");document.getElementById("selectionCount").textContent="選択中：0名 / 全"+allStudents.length+"名";return;}
+ const missingStudentNo=rows.find(s=>!String(s.student_no||"").trim());
+ if(missingStudentNo){showError((missingStudentNo.name||"対象生徒")+"の生徒番号が未登録のため、QRコードを作成できません。生徒情報を確認してください。");return;}
  if(typeof window.QRCode!=="function")throw Error("QRコード生成ライブラリを読み込めません。");
  rows.forEach(s=>{const card=document.createElement("article");card.className="qr-card";const no=document.createElement("div");no.className="qr-student-no";no.textContent=s.student_no||"";const name=document.createElement("div");name.className="qr-student-name";name.textContent=s.name||"";const image=document.createElement("div");image.className="qr-image";new QRCode(image,{text:String(s.student_no||"").trim(),width:150,height:150,correctLevel:QRCode.CorrectLevel.H});card.append(no,name,image);grid.append(card);});
  const testName=String(document.getElementById("testName")?.value||"").trim();
@@ -64,8 +66,13 @@ async function renderSelectedQr(){
   root.append(page);
  }
  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(token!==renderToken)return;
- if(!root.querySelectorAll(".qr-print-code svg").length)throw Error("QR画像を生成できませんでした。");
+ const generatedQrCount=root.querySelectorAll(".qr-print-code svg").length;
+ const expectedQrCount=rows.length*15;
+ if(generatedQrCount!==expectedQrCount)throw Error("QR画像の生成数が一致しません。必要："+expectedQrCount+"個／生成："+generatedQrCount+"個");
+ const stickerCount=root.querySelectorAll(".qr-print-sticker").length;
+ if(stickerCount!==expectedQrCount)throw Error("QRシールの配置数が一致しません。必要："+expectedQrCount+"枚／配置："+stickerCount+"枚");
  const pageCount=Math.ceil(rows.length/3);
+ if(root.querySelectorAll(".qr-print-page").length!==pageCount)throw Error("A4ページ数の計算が一致しません。");
  
  qrReady=true;document.getElementById("printButton").disabled=false;
  setStatus("印刷対象："+rows.length+"名。PDFはA4縦"+pageCount+"ページ、1ページ3名・各人15枚で作成します。");

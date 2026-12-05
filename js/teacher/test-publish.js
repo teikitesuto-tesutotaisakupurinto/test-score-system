@@ -198,43 +198,12 @@ function setupEvents() {
 
 async function loadTests() {
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "tests"
-      )
-      .select(
-        `
-        id,
-        name,
-        subject,
-        grade,
-        class_name,
-        results_published,
-        results_published_at,
-        student_report_download_enabled
-        `
-      )
-      .order(
-        "created_at",
-        {
-          ascending:false
-        }
-      );
+  const data = await fetchAllPublishRows(() => DB.from("tests")
+    .select("id,name,subject,grade,class_name,results_published,results_published_at,student_report_download_enabled")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false }));
 
-
-  if (error) {
-
-    throw error;
-
-  }
-
-
-  tests =
-    data || [];
+  tests = data;
 
 
   testSelect.innerHTML = `
@@ -451,238 +420,83 @@ async function updateStatus() {
    READINESS
 ========================================================= */
 
-async function checkReadiness() {
-
-  const {
-    data:boxes,
-    error:boxError
-  } =
-    await DB
-      .from(
-        "layout_boxes"
-      )
-      .select(
-        "id,label,box_role"
-      )
-      .eq(
-        "test_id",
-        selectedTestId
-      )
-      .eq(
-        "box_type",
-        "answer"
-      );
-
-
-  if (boxError) {
-
-    throw boxError;
-
+async function fetchAllPublishRows(buildQuery, pageSize = 1000) {
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
+  return rows;
+}
 
+async function checkReadiness() {
+  const boxes = await fetchAllPublishRows(() => DB.from("layout_boxes")
+    .select("id,label,box_role")
+    .eq("test_id", selectedTestId)
+    .eq("box_type", "answer")
+    .order("page_no", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true }));
 
   const excludedLabels = new Set(["QR", "氏名", "小計", "合計"]);
-  const answerBoxIds = (boxes || [])
-    .filter(box => {
-      const role = String(box.box_role || "answer").trim();
-      const label = String(box.label || "").trim();
-      return role === "answer" &&
-        !excludedLabels.has(label) &&
-        !/^(大問|小問|問[0-9])/.test(label);
-    })
-    .map(box => box.id)
-    .filter(Boolean);
-  const answerBoxCount = answerBoxIds.length;
+  const answerBoxIds = boxes.filter(box => {
+    const role = String(box.box_role || "answer").trim();
+    const label = String(box.label || "").trim();
+    return role === "answer" && !excludedLabels.has(label) && !/^(大問|小問|問[0-9])/.test(label);
+  }).map(box => box.id).filter(Boolean);
 
-
-  if (!answerBoxCount) {
-
-    return {
-
-      ready:false,
-
-      message:
-        "採点対象の解答欄がありません。"
-
-    };
-
+  if (!answerBoxIds.length) {
+    return { ready: false, message: "採点対象の解答欄がありません。" };
   }
 
+  const answers = await fetchAllPublishRows(() => DB.from("answer_sheets")
+    .select("id,student_id,status,created_at")
+    .eq("test_id", selectedTestId)
+    .not("student_id", "is", null)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false }));
 
-  const {
-    data:answers,
-    error:answerError
-  } =
-    await DB
-      .from(
-        "answer_sheets"
-      )
-      .select(
-        `
-        id,
-        student_id,
-        status,
-        created_at
-        `
-      )
-      .eq(
-        "test_id",
-        selectedTestId
-      )
-      .not(
-        "student_id",
-        "is",
-        null
-      )
-      ;
-
-
-  if (answerError) {
-
-    throw answerError;
-
+  if (!answers.length) {
+    return { ready: false, message: "生徒に紐付いた答案がありません。" };
   }
 
-
-  if (!answers?.length) {
-
-    return {
-
-      ready:false,
-
-      message:
-        "生徒に紐付いた答案がありません。"
-
-    };
-
-  }
-
-  // 採点画面・答案確定RPCと同じく、生徒ごとの最新答案だけを公開判定に含める。
+  // 全状態から最新答案を先に確定。未採点・公開済み等の最新状態を過去答案で隠さない。
   const latestByStudent = new Map();
   for (const answer of answers) {
-    const key = answer.student_id;
-    const current = latestByStudent.get(key);
-    if (!current ||
-        new Date(answer.created_at || 0).getTime() > new Date(current.created_at || 0).getTime() ||
-        (answer.created_at === current.created_at && String(answer.id) > String(current.id))) {
-      latestByStudent.set(key, answer);
+    if (answer.student_id && !latestByStudent.has(answer.student_id)) {
+      latestByStudent.set(answer.student_id, answer);
     }
   }
   const targetAnswers = [...latestByStudent.values()];
+  const notMarked = targetAnswers.filter(answer => answer.status !== "marked");
+  if (notMarked.length) {
+    return { ready: false, message: `${notMarked.length}件の答案がまだ確定状態ではありません。` };
+  }
+
+  const markedSet = new Set();
   const answerIds = targetAnswers.map(answer => answer.id);
-
-
-  const {
-    data:scores,
-    error:scoreError
-  } =
-    await DB
-      .from(
-        "canonical_answer_scores"
-      )
-      .select(
-        `
-        answer_sheet_id,
-        layout_box_id,
-        status
-        `
-      )
-      .in(
-        "answer_sheet_id",
-        answerIds
-      )
-      .in(
-        "layout_box_id",
-        answerBoxIds
-      )
-      .eq(
-        "status",
-        "marked"
-      );
-
-
-  if (scoreError) {
-
-    throw scoreError;
-
+  // PostgREST URL長と応答上限を避けるため、IDを小分けにしてページングする。
+  for (let a = 0; a < answerIds.length; a += 100) {
+    const answerChunk = answerIds.slice(a, a + 100);
+    for (let b = 0; b < answerBoxIds.length; b += 100) {
+      const boxChunk = answerBoxIds.slice(b, b + 100);
+      const rows = await fetchAllPublishRows(() => DB.from("canonical_answer_scores")
+        .select("answer_sheet_id,layout_box_id,status")
+        .in("answer_sheet_id", answerChunk)
+        .in("layout_box_id", boxChunk)
+        .eq("status", "marked"));
+      rows.forEach(score => markedSet.add(`${score.answer_sheet_id}:${score.layout_box_id}`));
+    }
   }
 
-
-  const markedSet =
-    new Set(
-      (
-        scores ||
-        []
-      ).map(
-        score =>
-          `${score.answer_sheet_id}:${score.layout_box_id}`
-      )
-    );
-
-
-  const required =
-    answerIds.length *
-    answerBoxCount;
-
-
-  const marked =
-    markedSet.size;
-
-
-  if (
-    marked <
-    required
-  ) {
-
-    return {
-
-      ready:false,
-
-      message:
-        `未採点があります。${marked} / ${required}件が採点済みです。`
-
-    };
-
+  const required = answerIds.length * answerBoxIds.length;
+  if (markedSet.size < required) {
+    return { ready: false, message: `未採点があります。${markedSet.size} / ${required}件が採点済みです。` };
   }
-
-
-  /*
-   * 全答案がmarkedになっているかも確認。
-   */
-
-  const incomplete =
-    targetAnswers.filter(
-      answer =>
-        answer.status !==
-        "marked"
-    );
-
-
-  if (incomplete.length) {
-
-    return {
-
-      ready:false,
-
-      message:
-        `${incomplete.length}件の答案がまだ確定状態ではありません。`
-
-    };
-
-  }
-
-
-  return {
-
-    ready:true,
-
-    message:
-      "公開可能"
-
-  };
-
+  return { ready: true, message: "公開可能" };
 }
-
 
 /* =========================================================
    PUBLISH

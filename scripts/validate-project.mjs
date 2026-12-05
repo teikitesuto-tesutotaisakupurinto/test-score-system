@@ -121,6 +121,20 @@ if (!fs.existsSync(atomicMigrationPath)) {
   }
 }
 
+// QR発行: 選択IDの文字列統一、番号未登録の事前検出、15枚/人の生成数を検証する。
+const qrSource = fs.readFileSync(path.join(root, "js/teacher/qr.js"), "utf8");
+if (!/selectedStudentIds\.has\(String\(s\.id\)\)/.test(qrSource) ||
+    !/selectedStudentIds\.add\(String\(s\.id\)\)/.test(qrSource) ||
+    !/selectedStudentIds\.delete\(String\(s\.id\)\)/.test(qrSource)) {
+  failures.push("QR selection IDs must be normalized to strings in every selection path.");
+}
+if (!/missingStudentNo/.test(qrSource) ||
+    !/expectedQrCount\s*=\s*rows\.length\s*\*\s*15/.test(qrSource) ||
+    !/generatedQrCount\s*!==\s*expectedQrCount/.test(qrSource) ||
+    !/stickerCount\s*!==\s*expectedQrCount/.test(qrSource)) {
+  failures.push("QR generation must reject missing student numbers and verify exactly 15 QR stickers per selected student.");
+}
+
 if (failures.length) {
   console.error(failures.join("\n\n"));
   console.error(`\nValidation failed: ${failures.length} issue(s).`);

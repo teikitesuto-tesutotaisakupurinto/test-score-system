@@ -51,7 +51,7 @@ async function renderSelectedQr(){
     const labels=document.createElement("div");labels.className="qr-print-label-grid";
     for(let k=0;k<15;k++){
      const sticker=document.createElement("div");sticker.className="qr-print-sticker";
-     const code=document.createElement("div");code.className="qr-print-code";new QRCode(code,{text:String(s.student_no||"").trim(),width:240,height:240,correctLevel:QRCode.CorrectLevel.H});const qrNode=code.querySelector("canvas,img");if(qrNode){qrNode.style.setProperty("width","24px","important");qrNode.style.setProperty("height","24px","important");qrNode.style.setProperty("max-width","24px","important");qrNode.style.setProperty("max-height","24px","important");}
+     const code=document.createElement("div");code.className="qr-print-code";const qrInstance=new QRCode(code,{text:String(s.student_no||"").trim(),width:240,height:240,correctLevel:QRCode.CorrectLevel.M});code.replaceChildren(createQrVectorSvg(qrInstance._oQRCode));
      const text=document.createElement("div");text.className="qr-print-text";
      const no=document.createElement("div");no.className="qr-print-no";no.textContent=String(s.student_no||"");
      const name=document.createElement("div");name.className="qr-print-name";name.textContent=String(s.name||"");
@@ -69,6 +69,15 @@ async function renderSelectedQr(){
  
  qrReady=true;document.getElementById("printButton").disabled=false;
  setStatus("印刷対象："+rows.length+"名。PDFはA4縦"+pageCount+"ページ、1ページ3名・各人15枚で作成します。");
+}
+
+function createQrVectorSvg(model){
+ if(!model||typeof model.getModuleCount!=="function")throw new Error("QRコードのマトリクスを取得できません。");
+ const count=model.getModuleCount(),quiet=4,total=count+quiet*2,svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("viewBox","0 0 "+total+" "+total);svg.setAttribute("role","img");svg.setAttribute("aria-label","生徒番号QRコード");svg.setAttribute("shape-rendering","crispEdges");
+ const bg=document.createElementNS("http://www.w3.org/2000/svg","rect");bg.setAttribute("width",total);bg.setAttribute("height",total);bg.setAttribute("fill","#fff");svg.append(bg);
+ let path="";for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(model.isDark(row,col))path+="M"+(col+quiet)+" "+(row+quiet)+"h1v1h-1z";
+ const fg=document.createElementNS("http://www.w3.org/2000/svg","path");fg.setAttribute("d",path);fg.setAttribute("fill","#000");svg.append(fg);return svg;
 }
 function escapePrintText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function loadQrLogo(){
@@ -99,57 +108,14 @@ async function deleteQrLogo(){
  catch(e){showError("ロゴ削除に失敗しました："+(e.message||e));}
  finally{btn.disabled=false;}
 }
-async function downloadSelectedQrPdf(){
+function downloadSelectedQrPdf(){
  if(!qrReady){showError("QRコードの準備が完了していません。");return;}
- const root=document.getElementById("qrPrintSheets");
  const rows=allStudents.filter(s=>selectedStudentIds.has(s.id));
- const sourcePages=[...(root?.querySelectorAll(".qr-print-page")||[])];
- if(!rows.length||!sourcePages.length){showError("PDFにする生徒が選択されていません。");return;}
- if(typeof window.html2canvas!=="function"||!window.jspdf?.jsPDF){showError("PDF作成ライブラリを読み込めません。ページを再読み込みしてください。");return;}
- const btn=document.getElementById("printButton"),oldText=btn.textContent;
- btn.disabled=true;btn.textContent="PDF作成中...";
- let stage=null;
- try{
-  const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
-  stage=document.createElement("div");
-  stage.style.cssText="position:fixed;left:-12000px;top:0;width:794px;background:#fff;z-index:0;font-weight:400;";
-  document.body.append(stage);
-  const waitImages=async node=>{
-   const images=[...node.querySelectorAll("img")];
-   await Promise.all(images.map(img=>new Promise((resolve,reject)=>{
-    if(img.complete&&img.naturalWidth){resolve();return;}
-    img.onload=()=>resolve();
-    img.onerror=()=>reject(new Error("ロゴまたはQR画像を読み込めませんでした。ロゴを再登録して再度お試しください。"));
-   })));
-  };
-  for(let i=0;i<sourcePages.length;i++){
-   const clone=sourcePages[i].cloneNode(true);
-   clone.style.cssText="width:794px;height:1123px;margin:0;background:#fff;transform:none;box-shadow:none;font-weight:400;";
-   // canvas bitmap is not copied by cloneNode; convert every QR canvas into a real image before html2canvas.
-   const sourceCanvases=[...sourcePages[i].querySelectorAll(".qr-print-code canvas")];
-   const clonedCanvases=[...clone.querySelectorAll(".qr-print-code canvas")];
-   sourceCanvases.forEach((sourceCanvas,index)=>{
-    const targetCanvas=clonedCanvases[index];
-    if(!targetCanvas)return;
-    const img=document.createElement("img");
-    img.src=sourceCanvas.toDataURL("image/png");
-    img.alt="QRコード";
-    img.style.cssText="display:block;width:24px;height:24px;max-width:24px;max-height:24px;image-rendering:pixelated;";
-    targetCanvas.replaceWith(img);
-   });
-   stage.replaceChildren(clone);
-   await waitImages(clone);
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const canvas=await window.html2canvas(clone,{backgroundColor:"#ffffff",scale:3,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
-   const image=canvas.toDataURL("image/jpeg",0.98);
-   if(i>0)pdf.addPage("a4","portrait");
-   pdf.addImage(image,"JPEG",0,0,210,297,undefined,"FAST");
-  }
-  const now=new Date(),date=now.getFullYear()+String(now.getMonth()+1).padStart(2,"0")+String(now.getDate()).padStart(2,"0");
-  pdf.save("生徒QRラベル_"+date+".pdf");
-  setStatus("PDFをダウンロードしました。A4縦"+sourcePages.length+"ページ／"+rows.length+"名です。各人15枚、シール寸法30×20mm、間隔5mmで作成しました。印刷倍率は100%にしてください。");
- }catch(e){console.error("QR PDF:",e);showError("PDF作成に失敗しました："+(e.message||e));}
- finally{stage?.remove();btn.disabled=false;btn.textContent=oldText;}
+ if(!rows.length){showError("PDFにする生徒が選択されていません。");return;}
+ const root=document.getElementById("qrPrintSheets");
+ if(!root?.querySelector(".qr-print-code svg")){showError("QRコードを生成できませんでした。");return;}
+ setStatus("印刷画面を開きます。印刷先で「PDFに保存」、用紙A4・倍率100%・余白なしを選択してください。");
+ window.print();
 }
 function setStatus(m,error=false){const e=document.getElementById("status");if(e){e.textContent=m;e.className=error?"status error":"status";}}
 function showError(m){console.error("QR:",m);setStatus(m,true);}

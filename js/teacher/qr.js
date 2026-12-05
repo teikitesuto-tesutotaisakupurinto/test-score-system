@@ -51,7 +51,7 @@ async function renderSelectedQr(){
     const labels=document.createElement("div");labels.className="qr-print-label-grid";
     for(let k=0;k<15;k++){
      const sticker=document.createElement("div");sticker.className="qr-print-sticker";
-     const code=document.createElement("div");code.className="qr-print-code";new QRCode(code,{text:String(s.student_no||"").trim(),width:240,height:240,correctLevel:QRCode.CorrectLevel.H});
+     const code=document.createElement("div");code.className="qr-print-code";new QRCode(code,{text:String(s.student_no||"").trim(),width:240,height:240,correctLevel:QRCode.CorrectLevel.H});const qrNode=code.querySelector("canvas,img");if(qrNode){qrNode.style.setProperty("width","60.47px","important");qrNode.style.setProperty("height","60.47px","important");qrNode.style.setProperty("max-width","60.47px","important");qrNode.style.setProperty("max-height","60.47px","important");}
      const text=document.createElement("div");text.className="qr-print-text";
      const no=document.createElement("div");no.className="qr-print-no";no.textContent=String(s.student_no||"");
      const name=document.createElement("div");name.className="qr-print-name";name.textContent=String(s.name||"");
@@ -112,7 +112,7 @@ async function downloadSelectedQrPdf(){
  try{
   const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
   stage=document.createElement("div");
-  stage.style.cssText="position:fixed;left:-12000px;top:0;width:210mm;background:#fff;z-index:0;";
+  stage.style.cssText="position:fixed;left:-12000px;top:0;width:794px;background:#fff;z-index:0;font-weight:400;";
   document.body.append(stage);
   const waitImages=async node=>{
    const images=[...node.querySelectorAll("img")];
@@ -124,7 +124,7 @@ async function downloadSelectedQrPdf(){
   };
   for(let i=0;i<sourcePages.length;i++){
    const clone=sourcePages[i].cloneNode(true);
-   clone.style.cssText="width:210mm;height:297mm;margin:0;background:#fff;transform:none;box-shadow:none;";
+   clone.style.cssText="width:794px;height:1123px;margin:0;background:#fff;transform:none;box-shadow:none;font-weight:400;";
    stage.replaceChildren(clone);
    await waitImages(clone);
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));

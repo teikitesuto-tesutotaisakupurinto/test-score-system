@@ -85,6 +85,11 @@ if (!/\.in\(\s*["']layout_box_id["']\s*,\s*answerBoxIds\s*\)/s.test(publish) ||
     !/\.from\(\s*["']canonical_answer_scores["']\s*\)/s.test(publish)) {
   failures.push("Publication readiness must count only registered answer boxes from the canonical score view.");
 }
+if (!/const latestByStudent = new Map\(\)/.test(publish) ||
+    !/targetAnswers\.map\(answer => answer\.id\)/.test(publish) ||
+    !/role === "answer"[\s\S]*?excludedLabels\.has\(label\)/.test(publish)) {
+  failures.push("Publication readiness must use the latest answer per student and the same answer-box exclusions as marking.");
+}
 
 const security = fs.readFileSync(path.join(root, "supabase/security-hardening.sql"), "utf8");
 if (!/and\s+public\.student_has_published_answer\(id\)/i.test(security)) {

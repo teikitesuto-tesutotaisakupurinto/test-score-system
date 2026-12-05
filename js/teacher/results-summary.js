@@ -311,40 +311,10 @@ function buildTeacherSummaryReport() {
 
 async function loadTests() {
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "tests"
-      )
-      .select(
-        `
-        id,
-        name,
-        subject,
-        grade,
-        class_name,
-        max_score,
-        results_published,
-        results_published_at,
-        created_at
-        `
-      )
-      .order(
-        "created_at",
-        {
-          ascending:false
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
-  }
+  const data = await fetchAllSummaryRows(() => DB.from("tests")
+    .select("id,name,subject,grade,class_name,max_score,results_published,results_published_at,created_at")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false }));
 
 
   const tests =
@@ -806,38 +776,13 @@ async function loadScores(
       );
 
 
-    const {
-      data,
-      error
-    } =
-      await DB
-        .from(
-          "canonical_answer_scores"
-        )
-        .select(
-          `
-          answer_sheet_id,
-          layout_box_id,
-          score,
-          status
-          `
-        )
-        .in(
-          "answer_sheet_id",
-          chunk
-        );
+    const data = await fetchAllSummaryRows(() => DB.from("canonical_answer_scores")
+      .select("answer_sheet_id,layout_box_id,score,status")
+      .in("answer_sheet_id", chunk)
+      .order("answer_sheet_id", { ascending: true })
+      .order("layout_box_id", { ascending: true }));
 
-
-    if (error) {
-
-      throw error;
-
-    }
-
-
-    scores.push(
-      ...(data || [])
-    );
+    scores.push(...data);
 
   }
 

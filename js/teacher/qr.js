@@ -108,14 +108,36 @@ async function deleteQrLogo(){
  catch(e){showError("ロゴ削除に失敗しました："+(e.message||e));}
  finally{btn.disabled=false;}
 }
-function downloadSelectedQrPdf(){
+async function downloadSelectedQrPdf(){
  if(!qrReady){showError("QRコードの準備が完了していません。");return;}
  const rows=allStudents.filter(s=>selectedStudentIds.has(String(s.id)));
  if(!rows.length){showError("PDFにする生徒が選択されていません。");return;}
- const root=document.getElementById("qrPrintSheets");
- if(!root?.querySelector(".qr-print-code svg")){showError("QRコードを生成できませんでした。");return;}
- setStatus("印刷画面を開きます。印刷先で「PDFに保存」、用紙A4・倍率100%・余白なしを選択してください。");
- window.print();
+ const root=document.getElementById("qrPrintSheets"),pages=[...root.querySelectorAll(".qr-print-page")];
+ if(!pages.length||!root.querySelector(".qr-print-code svg")){showError("QRコードを生成できませんでした。");return;}
+ if(!window.html2canvas||!window.jspdf?.jsPDF){showError("PDF作成ライブラリを読み込めません。再読み込みしてください。");return;}
+ const btn=document.getElementById("printButton");btn.disabled=true;
+ try{
+  setStatus("PDFを作成しています...");
+  if(document.fonts?.ready)await document.fonts.ready;
+  const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+  for(let i=0;i<pages.length;i++){
+   const clone=pages[i].cloneNode(true),stage=document.createElement("div");
+   stage.style.cssText="position:fixed;left:-10000px;top:0;width:793.7008px;height:1122.5197px;background:#fff;z-index:-1;overflow:hidden";
+   clone.style.cssText="display:block;position:relative;left:0;top:0;width:793.7008px;height:1122.5197px;margin:0;transform:none;background:#fff";
+   stage.append(clone);document.body.append(stage);
+   try{
+    const canvas=await window.html2canvas(clone,{scale:3,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,logging:false,width:794,height:1123,windowWidth:794,windowHeight:1123});
+    if(!canvas.width||!canvas.height)throw new Error("PDF画像を作成できませんでした。");
+    if(i>0)pdf.addPage("a4","portrait");
+    pdf.addImage(canvas.toDataURL("image/jpeg",0.98),"JPEG",0,0,210,297,undefined,"FAST");
+   }finally{stage.remove();}
+   setStatus("PDFを作成しています... "+(i+1)+"/"+pages.length+"ページ");
+  }
+  const label=String(document.getElementById("testName")?.value||"生徒QR").trim().replace(/[\\/:*?"<>|]/g,"_").slice(0,50)||"生徒QR";
+  pdf.save(label+"_QRシール.pdf");
+  setStatus("PDFをダウンロードしました。対象："+rows.length+"名／"+pages.length+"ページ");
+ }catch(e){console.error("QR PDF:",e);showError("PDFの作成に失敗しました："+(e.message||e));}
+ finally{btn.disabled=false;}
 }
 function setStatus(m,error=false){const e=document.getElementById("status");if(e){e.textContent=m;e.className=error?"status error":"status";}}
 function showError(m){console.error("QR:",m);setStatus(m,true);}

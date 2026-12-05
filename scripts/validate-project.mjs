@@ -118,6 +118,11 @@ const answerProcessing = fs.readFileSync(path.join(root, "js/teacher/answer-proc
 if (!/answer\.status ===\s*"marked"[\s\S]*?answer\.status ===\s*"published"/.test(answerProcessing)) {
   failures.push("Teacher answer processing must keep the answer-view action available after publication.");
 }
+if (!/const pageSize = 1000/.test(answerProcessing) ||
+    !/\.range\(from, from \+ pageSize - 1\)/.test(answerProcessing) ||
+    !/\.order\("id", \{ ascending: false \}\)/.test(answerProcessing)) {
+  failures.push("Teacher answer processing must paginate all records with a stable order instead of silently stopping at the Supabase row limit.");
+}
 
 const teacherSummary = fs.readFileSync(path.join(root, "js/teacher/results-summary.js"), "utf8");
 const studentResult = fs.readFileSync(path.join(root, "js/student/result.js"), "utf8");

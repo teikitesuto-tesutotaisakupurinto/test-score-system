@@ -686,91 +686,33 @@ async function loadBoxes() {
    ANSWERS
 ========================================================= */
 
-async function loadAnswerSheets() {
-
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "answer_sheets"
-      )
-      .select(
-        `
-        id,
-        student_id,
-        status,
-        uploaded_at,
-        created_at
-        `
-      )
-      .eq(
-        "test_id",
-        testId
-      )
-      .not(
-        "student_id",
-        "is",
-        null
-      )
-      .in(
-        "status",
-        ["marked", "published"]
-      )
-      .order(
-        "created_at",
-        {
-          ascending:false
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
+async function fetchAllSummaryRows(buildQuery, pageSize = 1000) {
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
-
-
-  /*
-   * 同じ生徒に複数答案がある場合は
-   * 最新の1件だけを使用。
-   */
-
-  const latest =
-    new Map();
-
-
-  (
-    data ||
-    []
-  ).forEach(
-    answer => {
-
-      if (
-        !latest.has(
-          answer.student_id
-        )
-      ) {
-
-        latest.set(
-          answer.student_id,
-          answer
-        );
-
-      }
-
-    }
-  );
-
-
-  return [
-    ...latest.values()
-  ].filter(answer => ["marked", "published"].includes(answer.status));
-
+  return rows;
 }
 
+async function loadAnswerSheets() {
+  const data = await fetchAllSummaryRows(() => DB
+    .from("answer_sheets")
+    .select("id,student_id,status,uploaded_at,created_at")
+    .eq("test_id", testId)
+    .not("student_id", "is", null)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false }));
+
+  // 最新答案を全状態から選び、その最新状態が marked/published の場合のみ集計する。
+  const latest = new Map();
+  data.forEach(answer => {
+    if (answer.student_id && !latest.has(answer.student_id)) latest.set(answer.student_id, answer);
+  });
+  return [...latest.values()].filter(answer => ["marked", "published"].includes(answer.status));
+}
 
 /* =========================================================
    STUDENTS
@@ -803,38 +745,14 @@ async function loadStudents(
   }
 
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "students"
-      )
-      .select(
-        `
-        id,
-        student_no,
-        name,
-        municipality,
-        school_name
-        `
-      )
-      .in(
-        "id",
-        ids
-      );
-
-
-  if (error) {
-
-    throw error;
-
+  students = [];
+  for (let start = 0; start < ids.length; start += 300) {
+    const { data, error } = await DB.from("students")
+      .select("id,student_no,name,municipality,school_name")
+      .in("id", ids.slice(start, start + 300));
+    if (error) throw error;
+    students.push(...(data || []));
   }
-
-
-  students =
-    data || [];
 
 }
 

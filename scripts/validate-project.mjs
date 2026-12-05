@@ -90,6 +90,9 @@ if (!/const latestByStudent = new Map\(\)/.test(publish) ||
     !/role === "answer"[\s\S]*?excludedLabels\.has\(label\)/.test(publish)) {
   failures.push("Publication readiness must use the latest answer per student and the same answer-box exclusions as marking.");
 }
+if (/\.in\(\s*["']status["']/.test(publish)) {
+  failures.push("Publication readiness must select the latest linked answer before filtering by answer status.");
+}
 
 const security = fs.readFileSync(path.join(root, "supabase/security-hardening.sql"), "utf8");
 if (!/and\s+public\.student_has_published_answer\(id\)/i.test(security)) {

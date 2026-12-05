@@ -594,46 +594,52 @@ async function loadTest() {
    ANSWERS
 ========================================================= */
 
-async function loadAnswers() {
+async function fetchAllMarkingRows(buildQuery, pageSize = 1000) {
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
 
-  const { data, error } = await DB
+async function loadAnswers() {
+  const data = await fetchAllMarkingRows(() => DB
     .from("answer_sheets")
     .select("id,test_id,student_id,status,created_at")
     .eq("test_id", testId)
     .not("student_id", "is", null)
-    .in("status", ["matched","marking","marked"])
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false }));
 
-  if (error) throw error;
-
-  // 最新の紐付け済み答案を生徒ごとに1枚だけ採用し、
-  // 同じ小問を全員分まとめて採点する。
+  // 状態で先に絞らず、全状態から生徒ごとの最新答案を確定する。
+  // 最新が未紐付け相当・公開済み等なら、過去答案を復活させない。
   const latestByStudent = new Map();
-  (data || []).forEach(answer => {
+  data.forEach(answer => {
     if (answer.student_id && !latestByStudent.has(answer.student_id)) {
       latestByStudent.set(answer.student_id, answer);
     }
   });
-  answers = [...latestByStudent.values()].sort((a, b) =>
-    String(a.student_id).localeCompare(String(b.student_id), "ja")
-  );
+  answers = [...latestByStudent.values()]
+    .filter(answer => ["matched", "marking", "marked"].includes(answer.status))
+    .sort((a, b) => String(a.student_id).localeCompare(String(b.student_id), "ja"));
 
   const studentIds = [...latestByStudent.keys()];
   studentsById = new Map();
-  if (studentIds.length) {
-    const { data: students, error: studentError } = await DB
-      .from("students")
-      .select("id,student_no,name,grade,class_name")
-      .in("id", studentIds);
-    if (studentError) throw studentError;
+  for (let start = 0; start < studentIds.length; start += 300) {
+    const chunk = studentIds.slice(start, start + 300);
+    const { data: students, error } = await DB.from("students")
+      .select("id,student_no,name,grade,class_name").in("id", chunk);
+    if (error) throw error;
     (students || []).forEach(student => studentsById.set(student.id, student));
-    answers.sort((a, b) => {
-      const sa = studentsById.get(a.student_id);
-      const sb = studentsById.get(b.student_id);
-      return String(sa?.student_no || a.student_id).localeCompare(String(sb?.student_no || b.student_id), "ja", { numeric: true });
-    });
   }
-
+  answers.sort((a, b) => {
+    const sa = studentsById.get(a.student_id);
+    const sb = studentsById.get(b.student_id);
+    return String(sa?.student_no || a.student_id).localeCompare(String(sb?.student_no || b.student_id), "ja", { numeric: true });
+  });
 }
 
 

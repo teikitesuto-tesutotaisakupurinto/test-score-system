@@ -130,23 +130,25 @@ if (!fs.existsSync(reportPermissionMigrationPath)) {
   failures.push("Report download permission RPC migration is missing.");
 } else {
   const reportRpc = fs.readFileSync(reportPermissionMigrationPath, "utf8");
-  if (!/CREATE OR REPLACE FUNCTION public\\.set_test_report_download_permission\\(\\s*p_test_id uuid,\\s*p_enabled boolean/i.test(reportRpc) ||
-      !/public\\.my_role\\(\\)::text IS DISTINCT FROM 'teacher'/i.test(reportRpc) ||
-      !/student_report_download_enabled = p_enabled/i.test(reportRpc)) {
+  if (!reportRpc.includes("CREATE OR REPLACE FUNCTION public.set_test_report_download_permission") ||
+      !reportRpc.includes("p_test_id uuid") ||
+      !reportRpc.includes("p_enabled boolean") ||
+      !reportRpc.includes("public.my_role()::text IS DISTINCT FROM 'teacher'") ||
+      !reportRpc.includes("student_report_download_enabled = p_enabled")) {
     failures.push("Report download permission RPC must be teacher-only and persist the selected test setting.");
   }
 }
-if (!/CREATE OR REPLACE FUNCTION public\\.set_test_report_download_permission/i.test(reportSettingSetup)) {
+if (!reportSettingSetup.includes("CREATE OR REPLACE FUNCTION public.set_test_report_download_permission")) {
   failures.push("All-in-one SQL setup must include the report download permission RPC.");
 }
 const hardeningSql = fs.readFileSync(path.join(root, "supabase/security-hardening.sql"), "utf8");
 const hardeningPublication = hardeningSql.slice(hardeningSql.toLowerCase().indexOf("create or replace function public.set_test_publication"));
-if (!/DISTINCT ON \\(a\\.student_id\\)/i.test(hardeningPublication) ||
-    !/canonical_answer_scores/i.test(hardeningPublication) ||
-    !/ORDER BY a\\.student_id, a\\.created_at DESC, a\\.id DESC/i.test(hardeningPublication)) {
+if (!hardeningPublication.includes("DISTINCT ON (a.student_id)") ||
+    !hardeningPublication.includes("canonical_answer_scores") ||
+    !hardeningPublication.includes("ORDER BY a.student_id, a.created_at DESC, a.id DESC")) {
   failures.push("Security hardening must preserve the latest-answer publication implementation.");
 }
-if (/Storage policies are intentionally not modified/i.test(hardeningSql)) {
+if (hardeningSql.includes("Storage policies are intentionally not modified")) {
   failures.push("Security hardening must not claim storage policies are untouched when it recreates them.");
 }
 for (const [name, source] of [
@@ -154,13 +156,18 @@ for (const [name, source] of [
   ["teacher summary", fs.readFileSync(path.join(root, "js/teacher/results-summary.js"), "utf8")],
   ["publication", publish]
 ]) {
-  if (!/order\\("id", \\{ ascending: false \\}\\)/.test(source) ||
-      !/range\\(from, from \\+ pageSize - 1\\)/.test(source)) {
+  if (!source.includes('.order("id", { ascending: false })') ||
+      !source.includes(".range(from, from + pageSize - 1)")) {
     failures.push(name + " must page through records with stable ordering.");
   }
 }
-if (!/fetchQrRows[\\s\\S]*?\\.range\\(from,from\\+pageSize-1\\)/.test(qrSource)) {
+if (!qrSource.includes("fetchQrRows") || !qrSource.includes(".range(from,from+pageSize-1)")) {
   failures.push("QR student and class lists must be paginated.");
+}
+const studentListSource = fs.readFileSync(path.join(root, "js/teacher/students.js"), "utf8");
+if (!studentListSource.includes(".range(from, from + pageSize - 1)") ||
+    !studentListSource.includes('.order("id", { ascending: true })')) {
+  failures.push("Teacher student list must paginate with stable ordering.");
 }
 
 const teacherSummary = fs.readFileSync(path.join(root, "js/teacher/results-summary.js"), "utf8");

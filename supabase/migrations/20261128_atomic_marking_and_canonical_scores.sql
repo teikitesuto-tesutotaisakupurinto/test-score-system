@@ -2,6 +2,11 @@
 -- This migration preserves existing records and does not change publication state.
 BEGIN;
 
+-- Student-facing PDF download toggle. Existing tests remain enabled by default.
+ALTER TABLE public.tests
+    ADD COLUMN IF NOT EXISTS student_report_download_enabled boolean NOT NULL DEFAULT true;
+
+
 CREATE OR REPLACE FUNCTION public.save_answer_marking(
     p_answer_sheet_id uuid,
     p_layout_box_id uuid,

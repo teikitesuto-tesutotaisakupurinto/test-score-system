@@ -7,6 +7,11 @@
 
 BEGIN;
 
+-- Student-facing PDF download toggle. Existing tests remain enabled by default.
+ALTER TABLE public.tests
+    ADD COLUMN IF NOT EXISTS student_report_download_enabled boolean NOT NULL DEFAULT true;
+
+
 -- ---------------------------------------------------------------------
 -- 1. Query indexes used by upload, marking, and result screens
 -- ---------------------------------------------------------------------

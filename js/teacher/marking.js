@@ -792,44 +792,13 @@ async function loadScores() {
       );
 
 
-    const {
-      data,
-      error
-    } =
-      await DB
-        .from(
-          "canonical_answer_scores"
-        )
-        .select(
-          `
-          score_id,
-          answer_sheet_id,
-          layout_box_id,
-          question_id,
-          score,
-          status,
-          marked_at
-          `
-        )
-        .in(
-          "answer_sheet_id",
-          chunk
-        );
+    const data = await fetchAllMarkingRows(() => DB.from("canonical_answer_scores")
+      .select("score_id,answer_sheet_id,layout_box_id,question_id,score,status,marked_at")
+      .in("answer_sheet_id", chunk)
+      .order("answer_sheet_id", { ascending: true })
+      .order("layout_box_id", { ascending: true }));
 
-
-    if (error) {
-
-      throw error;
-
-    }
-
-
-    scores.push(
-      ...(data || []).map(row => ({
-        ...row,
-        id: row.score_id
-      }))
-    );
+    scores.push(...data.map(row => ({ ...row, id: row.score_id })));
 
   }
 

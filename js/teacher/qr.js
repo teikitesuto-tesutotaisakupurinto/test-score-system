@@ -101,54 +101,77 @@ async function downloadSelectedQrPdf(){
  const root=document.getElementById("qrPrintSheets");
  const rows=allStudents.filter(s=>selectedStudentIds.has(s.id));
  if(!rows.length||!root?.querySelector(".qr-print-page")){showError("PDFにする生徒が選択されていません。");return;}
- const JsPDF=window.jspdf?.jsPDF;
- if(!JsPDF){showError("PDF作成ライブラリを読み込めません。ページを再読み込みしてください。");return;}
- const btn=document.getElementById("printButton");
- btn.disabled=true;
- const oldText=btn.textContent;btn.textContent="PDF作成中...";
+ if(typeof window.html2canvas!=="function"||!window.jspdf?.jsPDF){showError("PDF作成ライブラリを読み込めません。ページを再読み込みしてください。");return;}
+ const btn=document.getElementById("printButton"),oldText=btn.textContent;
+ btn.disabled=true;btn.textContent="PDF作成中...";
+ let stage=null;
  try{
-  const pdf=new JsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
-  const pages=[...root.querySelectorAll(".qr-print-page")];
+  const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
   const testName=String(document.getElementById("testName")?.value||"").trim();
-  let logo=null;
-  const logoEl=root.querySelector(".qr-print-logo img");
-  if(logoEl){
-   try{
-    if(!logoEl.complete)await new Promise((resolve,reject)=>{logoEl.onload=resolve;logoEl.onerror=reject;});
-    const c=document.createElement("canvas");c.width=logoEl.naturalWidth||700;c.height=logoEl.naturalHeight||200;
-    const ctx=c.getContext("2d");ctx.drawImage(logoEl,0,0,c.width,c.height);logo=c.toDataURL("image/png");
-   }catch(e){console.warn("Logo could not be embedded in PDF:",e);}
-  }
-  const addFitImage=(data,x,y,maxW,maxH)=>{
-   const props=pdf.getImageProperties(data),ratio=Math.min(maxW/props.width,maxH/props.height);
-   const w=props.width*ratio,h=props.height*ratio;pdf.addImage(data,"PNG",x,y,w,h);
-  };
-  for(let p=0;p<pages.length;p++){
-   if(p>0)pdf.addPage("a4","portrait");
-   const bands=[...pages[p].querySelectorAll(".qr-print-band")];
-   for(let b=0;b<bands.length;b++){
-    const student=rows[p*3+b];if(!student)continue;
-    const y=b*99;
-    if(logo)addFitImage(logo,15,y+5,70,12);
-    if(testName){pdf.setFont("helvetica","bold");pdf.setFontSize(9);pdf.setTextColor(0);pdf.text(testName,15,y+21,{maxWidth:90});}
-    pdf.setFont("helvetica","normal");pdf.setFontSize(9);pdf.setTextColor(0);
-    const metaX=115;
-    pdf.text("学年："+(student.grade||"未設定")+"　クラス："+(student.class_name||"未設定"),metaX,y+11,{maxWidth:80});
-    pdf.text("氏名："+(student.name||""),metaX,y+18,{maxWidth:80});
-    const stickers=[...bands[b].querySelectorAll(".qr-print-code canvas,.qr-print-code img")];
-    for(let k=0;k<15;k++){
-     const node=stickers[k];if(!node)throw new Error("QRコード画像が不足しています。生徒を再読み込みしてください。");
-     const data=node.tagName==="CANVAS"?node.toDataURL("image/png"):node.src;
-     const col=k%5,row=Math.floor(k/5),x=20+col*35,yCode=y+24+row*25;
-     pdf.addImage(data,"PNG",x+6,yCode+1,18,18,undefined,"FAST");
+  const logoUrl=qrLogoUrl||"";
+  const pageCount=Math.ceil(rows.length/3);
+  stage=document.createElement("div");
+  stage.id="qrPdfRenderStage";
+  stage.style.cssText="position:absolute;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;";
+  document.body.append(stage);
+  const waitImage=img=>new Promise((resolve,reject)=>{
+   if(img.complete&&img.naturalWidth){resolve();return;}
+   img.onload=()=>resolve();img.onerror=()=>reject(new Error("ロゴ画像を読み込めませんでした。ロゴを再登録してからお試しください。"));
+  });
+  for(let p=0;p<pageCount;p++){
+   const page=document.createElement("div");
+   page.style.cssText="box-sizing:border-box;width:794px;height:1123px;background:#fff;display:grid;grid-template-rows:repeat(3,374.333px);overflow:hidden;font-family:Arial,'Noto Sans JP',sans-serif;color:#111;";
+   for(let b=0;b<3;b++){
+    const student=rows[p*3+b],band=document.createElement("section");
+    band.style.cssText="box-sizing:border-box;width:794px;height:374.333px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:0 0 19px;overflow:hidden;background:#fff;";
+    if(student){
+     const header=document.createElement("div");
+     header.style.cssText="box-sizing:border-box;width:794px;height:91px;flex:0 0 91px;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:5px 57px 0;margin:0;";
+     const left=document.createElement("div");
+     left.style.cssText="height:80px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;";
+     if(logoUrl){
+      const logo=document.createElement("img");logo.crossOrigin="anonymous";logo.src=logoUrl;logo.alt="塾ロゴ";
+      logo.style.cssText="display:block;width:264px;height:45px;object-fit:contain;object-position:left center;";
+      left.append(logo);await waitImage(logo);
+     }
+     const title=document.createElement("div");title.textContent=testName;
+     title.style.cssText="max-width:340px;margin-top:5px;font-size:15px;line-height:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111;";
+     left.append(title);
+     const meta=document.createElement("div");
+     meta.style.cssText="height:80px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;font-size:15px;line-height:25px;color:#111;white-space:nowrap;overflow:hidden;";
+     const grade=document.createElement("div");grade.textContent="学年："+(student.grade||"未設定")+"　クラス："+(student.class_name||"未設定");
+     const name=document.createElement("div");name.textContent="氏名："+(student.name||"");
+     meta.append(grade,name);header.append(left,meta);
+     const grid=document.createElement("div");
+     grid.style.cssText="box-sizing:border-box;width:643px;height:263px;display:grid;grid-template-columns:repeat(5,113px);grid-template-rows:repeat(3,75px);column-gap:19px;row-gap:19px;justify-content:center;align-content:center;margin:0 auto;";
+     const sourceBand=root.querySelectorAll(".qr-print-band")[p*3+b];
+     const qrNodes=[...sourceBand.querySelectorAll(".qr-print-code canvas,.qr-print-code img")];
+     if(qrNodes.length!==15)throw new Error((student.name||"生徒")+"さんのQRコードが15個揃っていません。");
+     for(const source of qrNodes){
+      const cell=document.createElement("div");
+      cell.style.cssText="box-sizing:border-box;width:113px;height:75px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;";
+      const img=document.createElement("img");
+      img.src=source.tagName==="CANVAS"?source.toDataURL("image/png"):source.src;
+      img.style.cssText="display:block;width:68px;height:68px;object-fit:contain;";
+      cell.append(img);grid.append(cell);
+     }
+     band.append(header,grid);
     }
+    page.append(band);
    }
+   stage.append(page);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const canvas=await window.html2canvas(page,{backgroundColor:"#ffffff",scale:2,useCORS:true,allowTaint:false,logging:false,width:794,height:1123,windowWidth:1200,windowHeight:1300});
+   const image=canvas.toDataURL("image/jpeg",0.96);
+   if(p>0)pdf.addPage("a4","portrait");
+   pdf.addImage(image,"JPEG",0,0,210,297,undefined,"FAST");
+   page.remove();
   }
-  const stamp=new Date(),date=stamp.getFullYear()+String(stamp.getMonth()+1).padStart(2,"0")+String(stamp.getDate()).padStart(2,"0");
+  const now=new Date(),date=now.getFullYear()+String(now.getMonth()+1).padStart(2,"0")+String(now.getDate()).padStart(2,"0");
   pdf.save("生徒QRラベル_"+date+".pdf");
-  setStatus("PDFをダウンロードしました。A4・"+pages.length+"ページ／"+rows.length+"名です。印刷時は「実際のサイズ」または倍率100%を指定してください。");
+  setStatus("PDFをダウンロードしました。A4縦"+pageCount+"ページ／"+rows.length+"名です。日本語・ロゴ・テスト名を含めて作成しました。印刷時は倍率100%を指定してください。");
  }catch(e){console.error("QR PDF:",e);showError("PDF作成に失敗しました："+(e.message||e));}
- finally{btn.disabled=false;btn.textContent=oldText;}
+ finally{stage?.remove();btn.disabled=false;btn.textContent=oldText;}
 }
 function setStatus(m,error=false){const e=document.getElementById("status");if(e){e.textContent=m;e.className=error?"status error":"status";}}
 function showError(m){console.error("QR:",m);setStatus(m,true);}

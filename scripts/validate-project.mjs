@@ -162,7 +162,8 @@ for (const [name, source] of [
     failures.push(name + " must page through records with stable ordering.");
   }
 }
-if (!qrSource.includes("fetchQrRows") || !qrSource.includes(".range(from,from+pageSize-1)")) {
+const qrPaginationSource = fs.readFileSync(path.join(root, "js/teacher/qr.js"), "utf8");
+if (!qrPaginationSource.includes("fetchQrRows") || !qrPaginationSource.includes(".range(from,from+pageSize-1)")) {
   failures.push("QR student and class lists must be paginated.");
 }
 const studentListSource = fs.readFileSync(path.join(root, "js/teacher/students.js"), "utf8");

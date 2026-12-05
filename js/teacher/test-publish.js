@@ -534,15 +534,7 @@ async function checkReadiness() {
         "is",
         null
       )
-      .in(
-        "status",
-        [
-          "matched",
-          "marking",
-          "marked",
-          "published"
-        ]
-      );
+      ;
 
 
   if (answerError) {

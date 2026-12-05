@@ -671,8 +671,8 @@
         .filter(box => {
           const role = String(box.box_role || "").trim();
           const label = String(box.label || "").trim();
-          if (role) return role === "answer";
-          return !["QR", "氏名", "小計", "合計"].includes(label) &&
+          return (role || "answer") === "answer" &&
+            !["QR", "氏名", "小計", "合計"].includes(label) &&
             !/^(大問|小問|問[0-9])/.test(label);
         });
 
@@ -1694,8 +1694,9 @@
     const previousMax = (previousBoxes || []).filter(row => {
       const role = String(row.box_role || "").trim();
       const label = String(row.label || "").trim();
-      if (role) return role === "answer";
-      return !["QR","氏名","小計","合計"].includes(label) && !/^(大問|小問|問[0-9])/.test(label);
+      return (role || "answer") === "answer" &&
+        !["QR","氏名","小計","合計"].includes(label) &&
+        !/^(大問|小問|問[0-9])/.test(label);
     }).reduce((sum, row) => sum + (Number(row.points) || 0), 0);
     const currentTotal = scores.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
     const currentMax = boxes.reduce((sum, row) => sum + (Number(row.points) || 0), 0);

@@ -138,7 +138,8 @@ if (!fs.existsSync(reportPermissionMigrationPath)) {
     failures.push("Report download permission RPC must be teacher-only and persist the selected test setting.");
   }
 }
-if (!reportSettingSetup.includes("CREATE OR REPLACE FUNCTION public.set_test_report_download_permission")) {
+const allInOneSqlForRpc = fs.readFileSync(path.join(root, "supabase/ALL_IN_ONE_SAFE_SETUP.sql"), "utf8");
+if (!allInOneSqlForRpc.includes("CREATE OR REPLACE FUNCTION public.set_test_report_download_permission")) {
   failures.push("All-in-one SQL setup must include the report download permission RPC.");
 }
 const hardeningSql = fs.readFileSync(path.join(root, "supabase/security-hardening.sql"), "utf8");

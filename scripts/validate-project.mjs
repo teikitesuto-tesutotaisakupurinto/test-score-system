@@ -98,6 +98,14 @@ if (!/answer_regions\s+r[\s\S]*?r\.image_path\s*=\s*storage\.objects\.name/i.tes
 }
 
 const marking = fs.readFileSync(path.join(root, "js/teacher/marking.js"), "utf8");
+const answerCardSource = marking.slice(
+  marking.indexOf("async function createAnswerCard"),
+  marking.indexOf("/* =========================================================", marking.indexOf("async function createAnswerCard") + 1)
+);
+if (/student\?\.name|student\?\.student_no|studentsById\.get\(answer\.student_id\)/.test(answerCardSource) ||
+    !/label\.textContent\s*=\s*`答案/.test(answerCardSource)) {
+  failures.push("Anonymous marking cards must display only an answer number, not student identity.");
+}
 const teacherSummary = fs.readFileSync(path.join(root, "js/teacher/results-summary.js"), "utf8");
 const studentResult = fs.readFileSync(path.join(root, "js/student/result.js"), "utf8");
 const atomicMigrationPath = path.join(root, "supabase/migrations/20261128_atomic_marking_and_canonical_scores.sql");

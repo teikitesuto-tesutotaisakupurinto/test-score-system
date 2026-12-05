@@ -649,60 +649,13 @@ async function loadAnswers() {
 
 async function loadQuestions() {
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "layout_boxes"
-      )
-      .select(
-        `
-        id,
-        page_no,
-        box_type,
-        box_role,
-        label,
-        x,
-        y,
-        width,
-        height,
-        question_id,
-        points,
-        parent_box_id,
-        major_no,
-        subtotal_group,
-        sort_order
-        `
-      )
-      .eq(
-        "test_id",
-        testId
-      )
-      .eq(
-        "box_type",
-        "answer"
-      )
-      .order(
-        "page_no",
-        {
-          ascending:true
-        }
-      )
-      .order(
-        "sort_order",
-        {
-          ascending:true
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
-  }
+  const data = await fetchAllMarkingRows(() => DB.from("layout_boxes")
+    .select("id,page_no,box_type,box_role,label,x,y,width,height,question_id,points,parent_box_id,major_no,subtotal_group,sort_order")
+    .eq("test_id", testId)
+    .eq("box_type", "answer")
+    .order("page_no", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true }));
 
 
   const excluded =

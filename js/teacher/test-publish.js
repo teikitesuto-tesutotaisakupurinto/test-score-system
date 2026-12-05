@@ -486,7 +486,9 @@ async function checkReadiness() {
         .select("answer_sheet_id,layout_box_id,status")
         .in("answer_sheet_id", answerChunk)
         .in("layout_box_id", boxChunk)
-        .eq("status", "marked"));
+        .eq("status", "marked")
+        .order("answer_sheet_id", { ascending: true })
+        .order("layout_box_id", { ascending: true }));
       rows.forEach(score => markedSet.add(`${score.answer_sheet_id}:${score.layout_box_id}`));
     }
   }

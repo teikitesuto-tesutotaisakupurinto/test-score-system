@@ -687,8 +687,6 @@ USING (
 
 
 -- Persist the student report download permission for one test.
--- Safe to apply repeatedly.
-BEGIN;
 CREATE OR REPLACE FUNCTION public.set_test_report_download_permission(
     p_test_id uuid,
     p_enabled boolean

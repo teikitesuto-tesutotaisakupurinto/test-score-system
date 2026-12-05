@@ -166,6 +166,23 @@ for (const [name, sql] of [
   }
 }
 
+
+const latestPublicationMigrationPath = path.join(root, "supabase/migrations/20261205_align_latest_answer_publication.sql");
+if (!fs.existsSync(latestPublicationMigrationPath)) {
+  failures.push("Latest-answer publication migration is missing.");
+} else {
+  const latestPublicationMigration = fs.readFileSync(latestPublicationMigrationPath, "utf8");
+  const publicationFunction = latestPublicationMigration.slice(
+    latestPublicationMigration.indexOf("CREATE OR REPLACE FUNCTION public.set_test_publication(")
+  );
+  if (!/DISTINCT ON \(a\.student_id\)/.test(publicationFunction) ||
+      !/ORDER BY a\.student_id, a\.created_at DESC, a\.id DESC/.test(publicationFunction) ||
+      !/canonical_answer_scores/.test(publicationFunction) ||
+      !/UPDATE public\.answer_sheets AS target[\s\S]*?FROM latest_answers AS latest/.test(publicationFunction)) {
+    failures.push("Database publication must validate scores and publish only each student's latest answer.");
+  }
+}
+
 if (failures.length) {
   console.error(failures.join("\n\n"));
   console.error(`\nValidation failed: ${failures.length} issue(s).`);

@@ -318,134 +318,124 @@ using (
 );
 
 -- Atomic publication: only a teacher can publish/unpublish after every answer box is marked.
-create or replace function public.set_test_publication(
-  p_test_id uuid,
-  p_publish boolean
+create or replace FUNCTION public.set_test_publication(
+    p_test_id uuid,
+    p_publish boolean
 )
 returns void
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $function$
-declare
-  v_answer_sheet_count integer;
-  v_unmatched_count integer;
-  v_nonfinal_count integer;
-  v_answer_box_count integer;
-  v_missing_score_count integer;
-begin
-  if auth.uid() is null then
-    raise exception 'ログインが必要です。';
-  end if;
+DECLARE
+    v_unmatched_count integer;
+    v_nonfinal_count integer;
+    v_answer_box_count integer;
+    v_missing_score_count integer;
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'ログインが必要です。';
+    END IF;
+    IF public.my_role()::text IS DISTINCT FROM 'teacher' THEN
+        RAISE EXCEPTION '先生権限が必要です。';
+    END IF;
+    PERFORM 1 FROM public.tests AS t WHERE t.id = p_test_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'テストが見つかりません。';
+    END IF;
+    IF p_publish IS NULL THEN
+        RAISE EXCEPTION '公開状態を指定してください。';
+    END IF;
 
-  if public.my_role()::text is distinct from 'teacher' then
-    raise exception '先生権限が必要です。';
-  end if;
+    IF p_publish THEN
+        SELECT COUNT(*) INTO v_unmatched_count
+          FROM public.answer_sheets AS a
+         WHERE a.test_id = p_test_id
+           AND a.student_id IS NULL;
+        IF v_unmatched_count > 0 THEN
+            RAISE EXCEPTION '未紐付けの答案が % 件あります。先に生徒へ紐付けてください。', v_unmatched_count;
+        END IF;
 
-  perform 1
-  from public.tests t
-  where t.id = p_test_id
-  for update;
+        WITH latest_answers AS (
+            SELECT DISTINCT ON (a.student_id) a.id, a.student_id, a.status
+              FROM public.answer_sheets AS a
+             WHERE a.test_id = p_test_id AND a.student_id IS NOT NULL
+             ORDER BY a.student_id, a.created_at DESC, a.id DESC
+        )
+        SELECT COUNT(*) INTO v_nonfinal_count
+          FROM latest_answers AS la
+         WHERE la.status NOT IN ('marked', 'published');
+        IF v_nonfinal_count > 0 THEN
+            RAISE EXCEPTION '最新答案の採点が完了していない生徒が % 人います。', v_nonfinal_count;
+        END IF;
 
-  if not found then
-    raise exception 'テストが見つかりません。';
-  end if;
+        SELECT COUNT(*) INTO v_answer_box_count
+          FROM public.layout_boxes AS b
+         WHERE b.test_id = p_test_id
+           AND b.box_type = 'answer'
+           AND COALESCE(b.box_role, 'answer') = 'answer'
+           AND COALESCE(BTRIM(b.label), '') NOT IN ('QR', '氏名', '小計', '合計')
+           AND COALESCE(BTRIM(b.label), '') !~ '^(大問|小問|問[0-9])';
+        IF v_answer_box_count = 0 THEN
+            RAISE EXCEPTION '採点対象の解答欄が登録されていません。';
+        END IF;
 
-  if p_publish is null then
-    raise exception '公開状態を指定してください。';
-  end if;
+        WITH latest_answers AS (
+            SELECT DISTINCT ON (a.student_id) a.id, a.student_id
+              FROM public.answer_sheets AS a
+             WHERE a.test_id = p_test_id AND a.student_id IS NOT NULL
+             ORDER BY a.student_id, a.created_at DESC, a.id DESC
+        )
+        SELECT COUNT(*) INTO v_missing_score_count
+          FROM latest_answers AS a
+          CROSS JOIN public.layout_boxes AS b
+         WHERE b.test_id = p_test_id
+           AND b.box_type = 'answer'
+           AND COALESCE(b.box_role, 'answer') = 'answer'
+           AND COALESCE(BTRIM(b.label), '') NOT IN ('QR', '氏名', '小計', '合計')
+           AND COALESCE(BTRIM(b.label), '') !~ '^(大問|小問|問[0-9])'
+           AND NOT EXISTS (
+                SELECT 1
+                  FROM public.canonical_answer_scores AS cas
+                 WHERE cas.answer_sheet_id = a.id
+                   AND cas.layout_box_id = b.id
+                   AND cas.status = 'marked'
+           );
+        IF v_missing_score_count > 0 THEN
+            RAISE EXCEPTION '最新答案に未採点の解答欄が % 件あります。', v_missing_score_count;
+        END IF;
 
-  if p_publish then
-    select count(*) into v_answer_sheet_count
-    from public.answer_sheets a
-    where a.test_id = p_test_id
-      and a.student_id is not null;
+        WITH latest_answers AS (
+            SELECT DISTINCT ON (a.student_id) a.id
+              FROM public.answer_sheets AS a
+             WHERE a.test_id = p_test_id AND a.student_id IS NOT NULL
+             ORDER BY a.student_id, a.created_at DESC, a.id DESC
+        )
+        UPDATE public.answer_sheets AS target
+           SET status = 'published'
+          FROM latest_answers AS latest
+         WHERE target.id = latest.id AND target.status = 'marked';
 
-    if v_answer_sheet_count = 0 then
-      raise exception '生徒に紐付いた答案がありません。';
-    end if;
-
-    select count(*) into v_unmatched_count
-    from public.answer_sheets a
-    where a.test_id = p_test_id
-      and (a.student_id is null or a.status = 'unmatched');
-
-    if v_unmatched_count > 0 then
-      raise exception '未紐付けの答案が % 件あります。先に生徒へ紐付けてください。', v_unmatched_count;
-    end if;
-
-    select count(*) into v_nonfinal_count
-    from public.answer_sheets a
-    where a.test_id = p_test_id
-      and a.student_id is not null
-      and a.status not in ('marked', 'published');
-
-    if v_nonfinal_count > 0 then
-      raise exception '採点が完了していない答案が % 件あります。', v_nonfinal_count;
-    end if;
-
-    select count(*) into v_answer_box_count
-    from public.layout_boxes b
-    where b.test_id = p_test_id
-      and b.box_type = 'answer'
-      and coalesce(b.box_role, 'answer') = 'answer'
-      and coalesce(btrim(b.label), '') not in ('QR', '氏名', '小計', '合計')
-      and coalesce(btrim(b.label), '') !~ '^(大問|小問|問[0-9])';
-
-    if v_answer_box_count = 0 then
-      raise exception '採点対象の解答欄が登録されていません。';
-    end if;
-
-    select count(*) into v_missing_score_count
-    from public.answer_sheets a
-    cross join public.layout_boxes b
-    where a.test_id = p_test_id
-      and a.student_id is not null
-      and a.status in ('marked', 'published')
-      and b.test_id = p_test_id
-      and b.box_type = 'answer'
-      and coalesce(b.box_role, 'answer') = 'answer'
-      and coalesce(btrim(b.label), '') not in ('QR', '氏名', '小計', '合計')
-      and coalesce(btrim(b.label), '') !~ '^(大問|小問|問[0-9])'
-      and not exists (
-        select 1
-        from public.scores sc
-        where sc.answer_sheet_id = a.id
-          and sc.layout_box_id = b.id
-          and sc.status = 'marked'
-      );
-
-    if v_missing_score_count > 0 then
-      raise exception '未採点の解答欄が % 件あります。', v_missing_score_count;
-    end if;
-
-    update public.answer_sheets
-    set status = 'published'
-    where test_id = p_test_id
-      and student_id is not null
-      and status = 'marked';
-
-    update public.tests
-    set results_published = true,
-        results_published_at = now(),
-        results_published_by = auth.uid(),
-        status = 'published'
-    where id = p_test_id;
-  else
-    update public.tests
-    set results_published = false,
-        results_published_at = null,
-        results_published_by = null,
-        status = case when status = 'published' then 'completed' else status end
-    where id = p_test_id;
-
-    update public.answer_sheets
-    set status = 'marked'
-    where test_id = p_test_id
-      and status = 'published';
-  end if;
-end;
+        UPDATE public.tests
+           SET results_published = true,
+               results_published_at = now(),
+               results_published_by = auth.uid(),
+               status = 'published'
+         WHERE id = p_test_id;
+    ELSE
+        UPDATE public.tests
+           SET results_published = false,
+               results_published_at = NULL,
+               results_published_by = NULL,
+               status = CASE WHEN status = 'published' THEN 'completed' ELSE status END
+         WHERE id = p_test_id;
+        UPDATE public.answer_sheets
+           SET status = 'marked'
+         WHERE test_id = p_test_id AND status = 'published';
+    END IF;
+END;
 $function$;
+
 
 revoke all on function public.set_test_publication(uuid, boolean) from public, anon;
 grant execute on function public.set_test_publication(uuid, boolean) to authenticated;
@@ -508,8 +498,8 @@ where t.results_published = true;
 
 commit;
 
--- IMPORTANT: Storage policies are intentionally not modified by this script.
--- Before changing storage, run this query and inspect bucket IDs + expressions.
+-- Storage policies are recreated earlier in this script. This query reports their
+-- resulting definitions for review; it does not imply that this script leaves them untouched.
 select schemaname, tablename, policyname, roles, cmd, qual, with_check
 from pg_policies
 where schemaname = 'storage' and tablename = 'objects'

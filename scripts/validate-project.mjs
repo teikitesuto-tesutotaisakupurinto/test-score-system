@@ -135,6 +135,24 @@ if (!/missingStudentNo/.test(qrSource) ||
   failures.push("QR generation must reject missing student numbers and verify exactly 15 QR stickers per selected student.");
 }
 
+// Student report download setting must exist in both migration paths.
+const reportSettingMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261128_atomic_marking_and_canonical_scores.sql"),
+  "utf8"
+);
+const reportSettingSetup = fs.readFileSync(
+  path.join(root, "supabase/ALL_IN_ONE_SAFE_SETUP.sql"),
+  "utf8"
+);
+for (const [name, sql] of [
+  ["migration", reportSettingMigration],
+  ["all-in-one setup", reportSettingSetup]
+]) {
+  if (!/ADD COLUMN IF NOT EXISTS student_report_download_enabled boolean NOT NULL DEFAULT true/i.test(sql)) {
+    failures.push(`Student report download setting is missing from the ${name} SQL.`);
+  }
+}
+
 if (failures.length) {
   console.error(failures.join("\n\n"));
   console.error(`\nValidation failed: ${failures.length} issue(s).`);

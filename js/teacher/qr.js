@@ -125,6 +125,18 @@ async function downloadSelectedQrPdf(){
   for(let i=0;i<sourcePages.length;i++){
    const clone=sourcePages[i].cloneNode(true);
    clone.style.cssText="width:794px;height:1123px;margin:0;background:#fff;transform:none;box-shadow:none;font-weight:400;";
+   // canvas bitmap is not copied by cloneNode; convert every QR canvas into a real image before html2canvas.
+   const sourceCanvases=[...sourcePages[i].querySelectorAll(".qr-print-code canvas")];
+   const clonedCanvases=[...clone.querySelectorAll(".qr-print-code canvas")];
+   sourceCanvases.forEach((sourceCanvas,index)=>{
+    const targetCanvas=clonedCanvases[index];
+    if(!targetCanvas)return;
+    const img=document.createElement("img");
+    img.src=sourceCanvas.toDataURL("image/png");
+    img.alt="QRコード";
+    img.style.cssText="display:block;width:68px;height:68px;max-width:68px;max-height:68px;image-rendering:pixelated;";
+    targetCanvas.replaceWith(img);
+   });
    stage.replaceChildren(clone);
    await waitImages(clone);
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));

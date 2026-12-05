@@ -157,50 +157,20 @@ function setupEvents() {
 ========================================================= */
 
 async function loadStudents() {
-
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "students"
-      )
-      .select(
-        `
-        id,
-        student_no,
-        name,
-        grade,
-        class_name,
-        active,
-        created_at
-        `
-      )
-      .order(
-        "student_no",
-        {
-          ascending:true
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
+  allStudents = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await DB.from("students")
+      .select("id,student_no,name,grade,class_name,active,created_at")
+      .order("student_no", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    allStudents.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
-
-
-  allStudents =
-    data ||
-    [];
-
-
   createFilters();
-
   renderStudents();
-
 }
 
 

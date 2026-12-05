@@ -124,6 +124,45 @@ if (!/const pageSize = 1000/.test(answerProcessing) ||
   failures.push("Teacher answer processing must paginate all records with a stable order instead of silently stopping at the Supabase row limit.");
 }
 
+
+const reportPermissionMigrationPath = path.join(root, "supabase/migrations/20261206_report_download_permission.sql");
+if (!fs.existsSync(reportPermissionMigrationPath)) {
+  failures.push("Report download permission RPC migration is missing.");
+} else {
+  const reportRpc = fs.readFileSync(reportPermissionMigrationPath, "utf8");
+  if (!/CREATE OR REPLACE FUNCTION public\\.set_test_report_download_permission\\(\\s*p_test_id uuid,\\s*p_enabled boolean/i.test(reportRpc) ||
+      !/public\\.my_role\\(\\)::text IS DISTINCT FROM 'teacher'/i.test(reportRpc) ||
+      !/student_report_download_enabled = p_enabled/i.test(reportRpc)) {
+    failures.push("Report download permission RPC must be teacher-only and persist the selected test setting.");
+  }
+}
+if (!/CREATE OR REPLACE FUNCTION public\\.set_test_report_download_permission/i.test(reportSettingSetup)) {
+  failures.push("All-in-one SQL setup must include the report download permission RPC.");
+}
+const hardeningSql = fs.readFileSync(path.join(root, "supabase/security-hardening.sql"), "utf8");
+const hardeningPublication = hardeningSql.slice(hardeningSql.toLowerCase().indexOf("create or replace function public.set_test_publication"));
+if (!/DISTINCT ON \\(a\\.student_id\\)/i.test(hardeningPublication) ||
+    !/canonical_answer_scores/i.test(hardeningPublication) ||
+    !/ORDER BY a\\.student_id, a\\.created_at DESC, a\\.id DESC/i.test(hardeningPublication)) {
+  failures.push("Security hardening must preserve the latest-answer publication implementation.");
+}
+if (/Storage policies are intentionally not modified/i.test(hardeningSql)) {
+  failures.push("Security hardening must not claim storage policies are untouched when it recreates them.");
+}
+for (const [name, source] of [
+  ["marking", marking],
+  ["teacher summary", fs.readFileSync(path.join(root, "js/teacher/results-summary.js"), "utf8")],
+  ["publication", publish]
+]) {
+  if (!/order\\("id", \\{ ascending: false \\}\\)/.test(source) ||
+      !/range\\(from, from \\+ pageSize - 1\\)/.test(source)) {
+    failures.push(name + " must page through records with stable ordering.");
+  }
+}
+if (!/fetchQrRows[\\s\\S]*?\\.range\\(from,from\\+pageSize-1\\)/.test(qrSource)) {
+  failures.push("QR student and class lists must be paginated.");
+}
+
 const teacherSummary = fs.readFileSync(path.join(root, "js/teacher/results-summary.js"), "utf8");
 const studentResult = fs.readFileSync(path.join(root, "js/student/result.js"), "utf8");
 const atomicMigrationPath = path.join(root, "supabase/migrations/20261128_atomic_marking_and_canonical_scores.sql");

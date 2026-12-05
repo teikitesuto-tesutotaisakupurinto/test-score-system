@@ -674,8 +674,9 @@ async function loadBoxes() {
         if (String(box.box_type || "").trim().toLowerCase() !== "answer") return false;
         const role = String(box.box_role || "").trim();
         const label = String(box.label || "").trim();
-        if (role) return role === "answer";
-        return !excluded.has(label) && !/^(大問|小問|問[0-9])/.test(label);
+        return (role || "answer") === "answer" &&
+          !excluded.has(label) &&
+          !/^(大問|小問|問[0-9])/.test(label);
       });
 
 }

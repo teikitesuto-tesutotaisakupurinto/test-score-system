@@ -51,7 +51,7 @@ async function renderSelectedQr(){
     const labels=document.createElement("div");labels.className="qr-print-label-grid";
     for(let k=0;k<15;k++){
      const sticker=document.createElement("div");sticker.className="qr-print-sticker";
-     const code=document.createElement("div");code.className="qr-print-code";new QRCode(code,{text:String(s.student_no||"").trim(),width:240,height:240,correctLevel:QRCode.CorrectLevel.H});const qrNode=code.querySelector("canvas,img");if(qrNode){qrNode.style.setProperty("width","48px","important");qrNode.style.setProperty("height","48px","important");qrNode.style.setProperty("max-width","48px","important");qrNode.style.setProperty("max-height","48px","important");}
+     const code=document.createElement("div");code.className="qr-print-code";new QRCode(code,{text:String(s.student_no||"").trim(),width:240,height:240,correctLevel:QRCode.CorrectLevel.H});const qrNode=code.querySelector("canvas,img");if(qrNode){qrNode.style.setProperty("width","32px","important");qrNode.style.setProperty("height","32px","important");qrNode.style.setProperty("max-width","32px","important");qrNode.style.setProperty("max-height","32px","important");}
      const text=document.createElement("div");text.className="qr-print-text";
      const no=document.createElement("div");no.className="qr-print-no";no.textContent=String(s.student_no||"");
      const name=document.createElement("div");name.className="qr-print-name";name.textContent=String(s.name||"");
@@ -134,7 +134,7 @@ async function downloadSelectedQrPdf(){
     const img=document.createElement("img");
     img.src=sourceCanvas.toDataURL("image/png");
     img.alt="QRコード";
-    img.style.cssText="display:block;width:48px;height:48px;max-width:48px;max-height:48px;image-rendering:pixelated;";
+    img.style.cssText="display:block;width:32px;height:32px;max-width:32px;max-height:32px;image-rendering:pixelated;";
     targetCanvas.replaceWith(img);
    });
    stage.replaceChildren(clone);

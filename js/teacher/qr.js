@@ -45,8 +45,8 @@ async function renderSelectedQr(){
     const title=document.createElement("div");title.className="qr-print-test-name";title.textContent=testName;
     left.append(logo,title);
     const meta=document.createElement("div");meta.className="qr-print-student-meta";
-    const gradeClass=document.createElement("div");gradeClass.textContent="学年："+(s.grade||"未設定")+"　クラス："+(s.class_name||"未設定");
-    const studentName=document.createElement("div");studentName.textContent="氏名："+(s.name||"");
+    const gradeClass=document.createElement("div");gradeClass.textContent="学年 "+(s.grade||"未設定")+"　クラス "+(s.class_name||"未設定");
+    const studentName=document.createElement("div");studentName.textContent="氏名 "+(s.name||"");
     meta.append(gradeClass,studentName);header.append(left,meta);
     const labels=document.createElement("div");labels.className="qr-print-label-grid";
     for(let k=0;k<15;k++){

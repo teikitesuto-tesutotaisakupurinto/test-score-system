@@ -145,9 +145,12 @@ async function downloadSelectedQrPdf(){
      const grid=document.createElement("div");
      grid.style.cssText="box-sizing:border-box;width:643px;height:263px;display:grid;grid-template-columns:repeat(5,113px);grid-template-rows:repeat(3,75px);column-gap:19px;row-gap:19px;justify-content:center;align-content:center;margin:0 auto;";
      const sourceBand=root.querySelectorAll(".qr-print-band")[p*3+b];
-     const qrNodes=[...sourceBand.querySelectorAll(".qr-print-code canvas,.qr-print-code img")];
-     if(qrNodes.length!==15)throw new Error((student.name||"生徒")+"さんのQRコードが15個揃っていません。");
-     for(const source of qrNodes){
+     const qrContainers=sourceBand?[...sourceBand.querySelectorAll(".qr-print-code")]:[];
+     if(qrContainers.length!==15)throw new Error((student.name||"生徒")+"さんのQRコード枠が15個揃っていません（現在"+qrContainers.length+"個）。");
+     for(const container of qrContainers){
+      // QRCode.jsは1つのQR枠にcanvasとimgの両方を生成するため、枠ごとに画像を1つだけ取得する。
+      const source=container.querySelector("canvas")||container.querySelector("img");
+      if(!source)throw new Error((student.name||"生徒")+"さんのQRコード画像を読み込めませんでした。");
       const cell=document.createElement("div");
       cell.style.cssText="box-sizing:border-box;width:113px;height:75px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;";
       const img=document.createElement("img");

@@ -414,6 +414,9 @@
  .qr-print-code,.qr-print-code canvas,.qr-print-code img{width:18mm!important;height:18mm!important;max-width:18mm!important;max-height:18mm!important}
 }
 
+
+/* QRコードは画面に表示せず、PDF生成用にDOM内で保持 */
+#qrGrid,#qrPrintSheets{display:none!important}
 </style>
 
 </head>
@@ -496,7 +499,7 @@
   class="btn btn-primary"
   type="button"
 >
-  印刷
+  PDFをダウンロード
 </button>
 
 
@@ -553,18 +556,8 @@
 </section>
 
 
-<section class="qr-preview-panel" aria-label="A4印刷プレビュー">
-  <div class="qr-preview-heading">
-    <div>
-      <h2>A4印刷プレビュー</h2>
-      <p>実際に印刷するA4用紙を縮小表示しています。選択した生徒・ロゴ・テスト名が反映されます。</p>
-    </div>
-    <span id="qrPreviewPageCount">プレビュー準備中</span>
-  </div>
-  <div id="qrPreviewViewport" class="qr-preview-viewport">
-    <div id="qrPrintSheets" class="qr-print-sheets" aria-hidden="false"></div>
-  </div>
-</section>
+<section id="qrGrid" hidden></section>
+<div id="qrPrintSheets" hidden aria-hidden="true"></div>
 
 
 
@@ -590,8 +583,9 @@
 
 
 <script src="/js/lib/qrcode.js?v=20261128local1"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script
-  src="/js/teacher/qr.js?v=20261205-a4preview1"
+  src="/js/teacher/qr.js?v=20261205-pdfdownload1"
 ></script>
 
 

@@ -711,10 +711,14 @@ async function loadQuestions() {
   questions =
     (data || [])
       .filter(box => {
-        const role = String(box.box_role || "").trim();
+        // Keep this predicate identical to canonical_answer_scores and
+        // finalize_test_answer_statuses. A box_role of "answer" must not
+        // override labels reserved for QR/name/subtotals/major-question rows.
+        const role = String(box.box_role || "answer").trim();
         const label = String(box.label || "").trim();
-        if (role) return role === "answer";
-        return !excluded.has(label) && !/^(大問|小問|問[0-9])/.test(label);
+        return role === "answer" &&
+          !excluded.has(label) &&
+          !/^(大問|小問|問[0-9])/.test(label);
       })
       .map(
         (

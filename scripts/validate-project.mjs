@@ -81,7 +81,7 @@ if (!/original_file_path:\s*originalPath/.test(upload) ||
 }
 
 const publish = fs.readFileSync(path.join(root, "js/teacher/test-publish.js"), "utf8");
-if (!/\.in\(\s*["']layout_box_id["']\s*,\s*answerBoxIds\s*\)/s.test(publish) ||
+if (!/\.in\(\s*["']layout_box_id["']\s*,\s*boxChunk\s*\)/s.test(publish) ||
     !/\.from\(\s*["']canonical_answer_scores["']\s*\)/s.test(publish)) {
   failures.push("Publication readiness must count only registered answer boxes from the canonical score view.");
 }

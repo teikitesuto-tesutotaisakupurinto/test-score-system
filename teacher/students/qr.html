@@ -158,14 +158,14 @@
 <div class="logo-settings-row">
   <div id="logoPreview" class="logo-preview">ロゴ未登録</div>
   <div class="logo-controls">
-    <label for="logoFile">塾ロゴ画像（PNG・JPG・WEBP／5MB以下）</label>
+    <label for="logoFile">塾ロゴ画像</label>
     <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp">
     <div class="selection-tools">
       <button id="saveLogoButton" class="btn btn-primary" type="button">ロゴを保存</button>
       <button id="deleteLogoButton" class="btn" type="button">ロゴを削除</button>
     </div>
-    <label for="testName">テスト名（表示する文字だけ入力）</label>
-    <input id="testName" type="text" maxlength="80" placeholder="例：第2回定期テスト">
+    <label for="testName">テスト名</label>
+    <input id="testName" type="text" maxlength="80" >
 
   </div>
 </div>
@@ -175,7 +175,7 @@
 <h2>印刷する生徒を絞り込む</h2>
 <div class="filter-row">
 <label>学年<select id="gradeFilter"><option value="">すべての学年</option></select></label>
-<label>クラス（複数選択可）<select id="classFilter" multiple size="4"></select></label>
+<label>クラス<select id="classFilter" multiple size="4"></select></label>
 <label>生徒検索<input id="studentSearch" type="search" placeholder="生徒番号・氏名・クラス"></label>
 </div>
 <div class="selection-tools"><button id="selectVisibleButton" class="btn" type="button">表示中をすべて選択</button><button id="clearSelectionButton" class="btn" type="button">選択をすべて解除</button><strong id="selectionCount">選択中：0名</strong></div>

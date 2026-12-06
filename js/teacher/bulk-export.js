@@ -283,7 +283,7 @@
       DB.from("answer_sheet_pages").select("id,answer_sheet_id,page_no,file_path,file_type,original_name,width_px,height_px").eq("answer_sheet_id", answerId).order("page_no", { ascending: true }),
       DB.from("answer_regions").select("id,answer_sheet_id,layout_box_id,page_no,image_path,x,y,width,height").eq("answer_sheet_id", answerId),
       DB.from("mark_objects").select("id,answer_sheet_id,layout_box_id,question_id,object_type,text_value,color,font_size,font_family,stroke_width,x,y,width,height,points,created_at").eq("answer_sheet_id", answerId).order("created_at", { ascending: true }),
-      DB.from("scores").select("id,answer_sheet_id,layout_box_id,question_id,score,status").eq("answer_sheet_id", answerId).eq("status", "marked")
+      DB.from("canonical_answer_scores").select("answer_sheet_id,layout_box_id,question_id,score,status").eq("answer_sheet_id", answerId).eq("status", "marked").order("layout_box_id", { ascending: true })
     ]);
     for (const result of [pageResult, regionResult, markResult, scoreResult]) if (result.error) throw result.error;
     const pages = pageResult.data || [], regions = regionResult.data || [], marks = markResult.data || [], answerScores = scoreResult.data || [];

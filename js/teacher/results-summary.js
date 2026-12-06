@@ -584,53 +584,12 @@ async function loadTest() {
 
 async function loadBoxes() {
 
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "layout_boxes"
-      )
-      .select(
-        `
-        id,
-        label,
-        points,
-        question_id,
-        box_type,
-        box_role,
-        page_no,
-        sort_order,
-        major_no,
-        parent_box_id,
-        subtotal_group
-        `
-      )
-      .eq(
-        "test_id",
-        testId
-      )
-      .order(
-        "page_no",
-        {
-          ascending:true
-        }
-      )
-      .order(
-        "sort_order",
-        {
-          ascending:true
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
-  }
-
+  const data = await fetchAllSummaryRows(() => DB.from("layout_boxes")
+    .select("id,label,points,question_id,box_type,box_role,page_no,sort_order,major_no,parent_box_id,subtotal_group")
+    .eq("test_id", testId)
+    .order("page_no", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true }));
 
   const excluded =
     new Set([

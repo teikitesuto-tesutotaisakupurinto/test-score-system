@@ -81,7 +81,7 @@ async function initializeDashboard() {
 
     setupEvents();
 
-    await loadAcademicYearArchive(auth.profile?.role === "admin");
+    await loadAcademicYearArchive();
     await loadCounts();
 
 
@@ -346,16 +346,18 @@ async function loadPublishedCount() {
    ACADEMIC YEAR ARCHIVE
 ========================================================= */
 
-async function loadAcademicYearArchive(isAdmin) {
+async function loadAcademicYearArchive() {
   const container = document.getElementById("academicYearArchive");
   if (!container) return;
+  const { error: rolloverError } = await DB.rpc("ensure_current_academic_year");
+  if (rolloverError) throw rolloverError;
   const { data, error } = await DB.from("academic_years")
     .select("id,name,start_date,end_date,is_current")
     .order("start_date", { ascending: false });
   if (error) throw error;
   dashboardAcademicYears = data || [];
   if (!dashboardAcademicYears.length) {
-    container.textContent = "年度データがありません。管理者画面から年度を作成してください。";
+    container.textContent = "年度データがありません。";
     return;
   }
   container.innerHTML = dashboardAcademicYears.map(year =>
@@ -364,10 +366,6 @@ async function loadAcademicYearArchive(isAdmin) {
     escapeDashboardText(year.name) + (year.is_current ? "（現年度）" : "（過年度）") +
     '</a>'
   ).join(" ");
-  if (isAdmin) {
-    const note = document.getElementById("academicYearAdminLink");
-    if (note) note.style.display = "inline-flex";
-  }
 }
 
 function escapeDashboardText(value) {

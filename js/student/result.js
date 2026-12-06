@@ -72,12 +72,12 @@
     try {
       const safeName = String(test.name || "成績表").replace(/[\\/:*?"<>|]/g, "_");
       await window.html2pdf().set({
-        margin: [9, 10, 10, 10],
+        margin: 0,
         filename: safeName + "_成績表.pdf",
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: ["css", "legacy"], avoid: [".report-summary", ".report-table tr"] }
+        pagebreak: { mode: [] }
       }).from(report).save();
     } catch (error) {
       console.error("student report pdf:", error);
@@ -94,10 +94,12 @@
   function buildStudentReportElement() {
     const report = document.createElement("article");
     report.className = "formal-student-report";
-    report.style.cssText = "width:794px;padding:42px 48px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
+    report.style.cssText = "width:794px;height:1123px;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:hidden;";
+    const answerBoxes = boxes.filter(box => String(box.box_role || "answer") === "answer");
     const scoreMap = new Map(scores.map(row => [row.layout_box_id, Number(row.score) || 0]));
-    const total = scores.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
-    const max = boxes.reduce((sum, box) => sum + (Number(box.points) || 0), 0);
+    const total = scores.filter(row => answerBoxes.some(box => box.id === row.layout_box_id))
+      .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+    const max = answerBoxes.reduce((sum, box) => sum + (Number(box.points) || 0), 0);
     const rate = max > 0 ? total / max * 100 : 0;
     const date = value => {
       if (!value) return "—";
@@ -106,70 +108,64 @@
     };
     const fmt = value => formatNumber(value);
     const safe = value => escapeHtml(value ?? "—");
-    const questionRows = boxes.map((box, index) => {
+    const school = student.school_name || student.municipality || "—";
+    const rows = answerBoxes.map((box, index) => {
       const score = scoreMap.get(box.id) ?? 0;
-      return `<tr><td>${safe(box.label || `設問 ${index + 1}`)}</td><td class="num">${fmt(score)} 点</td><td class="num">${fmt(box.points)} 点</td><td class="num">${Number(box.points) > 0 ? (score / Number(box.points) * 100).toFixed(1) + "%" : "—"}</td></tr>`;
+      const points = Number(box.points) || 0;
+      const pct = points > 0 ? Math.max(0, Math.min(100, score / points * 100)) : 0;
+      return `<div class="dist-row"><span class="dist-name">${safe(box.label || `問${index + 1}`)}</span><span class="dist-score">${fmt(score)} / ${fmt(points)}</span><span class="dist-bar"><i style="width:${pct}%"></i></span></div>`;
     }).join("");
-    const studentNumber = student.student_no ? `<span>生徒番号：${safe(student.student_no)}</span>` : "";
-    const className = [test.grade, test.class_name].filter(Boolean).join("・");
-    const standardScoreRows = [
-      ["全体偏差値", standardStats?.overall_standard_score],
-      ["市区町村別偏差値", standardStats?.municipality_standard_score],
-      ["学校別偏差値", standardStats?.school_standard_score]
-    ].map(([label, value]) => `<tr><th>${label}</th><td>${value == null ? "—" : fmt(value)}</td></tr>`).join("");
+    const comparison = document.getElementById("previousComparison");
+    const trendText = comparison?.innerText?.trim() || "比較できる過去の公開テストはありません。";
+    const standard = standardStats?.overall_standard_score == null ? "—" : fmt(standardStats.overall_standard_score);
     report.innerHTML = `
       <style>
         .formal-student-report *{box-sizing:border-box}
-        .formal-student-report .report-kicker{font-size:11px;letter-spacing:2px;color:#5d6b78;margin-bottom:8px}
-        .formal-student-report h1{font-size:27px;letter-spacing:3px;text-align:center;margin:0 0 8px;padding-bottom:15px;border-bottom:3px double #263746}
-        .formal-student-report .report-date{text-align:right;font-size:11px;color:#66717b;margin:12px 0 20px}
-        .formal-student-report .report-meta{width:100%;border-collapse:collapse;margin-bottom:18px}
-        .formal-student-report .report-meta th,.formal-student-report .report-meta td{border:1px solid #cbd3da;padding:9px 11px;font-size:12px}
-        .formal-student-report .report-meta th{width:17%;background:#f1f4f7;text-align:left;font-weight:600}
-        .formal-student-report .report-summary{display:flex;gap:12px;margin:18px 0 24px}
-        .formal-student-report .report-score{flex:1;border:1px solid #aebbc6;padding:15px;text-align:center;background:#f7fafc}
-        .formal-student-report .report-score.primary{background:#edf5fb;border:2px solid #2d6d9f}
-        .formal-student-report .report-label{font-size:11px;color:#52616d}
-        .formal-student-report .report-value{font-size:28px;font-weight:800;margin-top:5px;color:#1e3445}
-        .formal-student-report .report-value small{font-size:12px;font-weight:500}
-        .formal-student-report h2{font-size:15px;margin:22px 0 9px;padding:8px 10px;background:#eaf0f5;border-left:4px solid #476b86}
-        .formal-student-report .report-table{width:100%;border-collapse:collapse}
-        .formal-student-report .report-table th,.formal-student-report .report-table td{border:1px solid #cbd3da;padding:7px 9px;font-size:11px}
-        .formal-student-report .report-table th{background:#f1f4f7}
-        .formal-student-report .report-table .num{text-align:right;white-space:nowrap}
-        .formal-student-report .report-note{font-size:10px;color:#687580;line-height:1.7;margin-top:20px;border-top:1px solid #d7dee4;padding-top:10px}
-        .formal-student-report .report-footer{text-align:center;font-size:10px;color:#77828c;margin-top:25px}
+        .formal-student-report{font-family:"Noto Sans JP",sans-serif}
+        .formal-student-report .date{text-align:right;font-size:10px;margin-bottom:4px}
+        .formal-student-report .brand{text-align:right;color:#164c75;font-size:18px;font-weight:800;margin-top:-23px;margin-bottom:12px}
+        .formal-student-report .meta{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:12px}
+        .formal-student-report .meta th,.formal-student-report .meta td{border:1px solid #111;padding:7px 5px;text-align:center;font-size:11px}
+        .formal-student-report .meta th{background:#56b8d6;font-weight:700}
+        .formal-student-report .testline{font-size:12px;margin:8px 8px 3px;font-weight:700}
+        .formal-student-report .testdate{font-size:11px;margin:0 8px 12px;border-bottom:3px double #111;padding-bottom:4px}
+        .formal-student-report h2{font-size:14px;margin:10px 0 6px;font-weight:800}
+        .formal-student-report .scoretable{width:100%;border-collapse:collapse;margin:0 auto 12px}
+        .formal-student-report .scoretable th,.formal-student-report .scoretable td{border:1px solid #111;padding:5px 6px;font-size:11px;text-align:center}
+        .formal-student-report .scoretable th{background:#56b8d6}
+        .formal-student-report .scoretable td:first-child{text-align:left}
+        .formal-student-report .scoretable .total{font-weight:800;background:#f2f7fa}
+        .formal-student-report .distribution{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px}
+        .formal-student-report .dist-row{display:grid;grid-template-columns:74px 62px 1fr;align-items:center;gap:4px;border:1px solid #c5cbd0;padding:4px 5px;min-height:24px;font-size:9px}
+        .formal-student-report .dist-score{text-align:right;white-space:nowrap}
+        .formal-student-report .dist-bar{height:9px;border:1px solid #777;background:repeating-linear-gradient(90deg,#fff 0,#fff 24%,#ddd 25%,#fff 26%)}
+        .formal-student-report .dist-bar i{display:block;height:100%;background:#1457c5}
+        .formal-student-report .trend{width:100%;border-collapse:collapse;margin-top:8px}
+        .formal-student-report .trend th,.formal-student-report .trend td{border:1px solid #111;padding:5px 6px;font-size:10px}
+        .formal-student-report .trend th{background:#56b8d6}
+        .formal-student-report .note{font-size:9px;margin-top:10px;color:#444}
       </style>
-      <div class="report-kicker">INDIVIDUAL ACADEMIC RECORD</div>
-      <h1>成 績 表</h1>
-      <div class="report-date">発行日：${date(new Date().toISOString())}</div>
-      <table class="report-meta">
-        <tr><th>氏名</th><td>${safe(student.name || "生徒")}</td><th>生徒情報</th><td>${studentNumber || "—"}</td></tr>
-        <tr><th>テスト名</th><td colspan="3">${safe(test.name)}</td></tr>
-        <tr><th>教科</th><td>${safe(test.subject)}</td><th>実施日</th><td>${date(test.test_date)}</td></tr>
-        <tr><th>学年・クラス</th><td colspan="3">${safe(className || "—")}</td></tr>
+      <div class="date">${date(new Date().toISOString())}</div>
+      <div class="brand">成績表</div>
+      <table class="meta">
+        <tr><th>教場</th><th>学年</th><th>クラス</th><th>氏名</th><th>在学校</th></tr>
+        <tr><td>—</td><td>${safe(student.grade || test.grade)}</td><td>${safe(student.class_name || test.class_name)}</td><td>${safe(student.name || "生徒")}</td><td>${safe(school)}</td></tr>
       </table>
-      <div class="report-summary">
-        <div class="report-score primary"><div class="report-label">総合得点</div><div class="report-value">${fmt(total)}<small> / ${fmt(max)} 点</small></div></div>
-        <div class="report-score"><div class="report-label">得点率</div><div class="report-value">${rate.toFixed(1)}<small> %</small></div></div>
-      </div>
-      <h2>偏差値</h2>
-      <table class="report-table"><tbody>${standardScoreRows}</tbody></table>
-      <h2>設問別成績</h2>
-      <table class="report-table">
-        <thead><tr><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead>
-        <tbody>${questionRows || '<tr><td colspan="4">設問別データはありません。</td></tr>'}</tbody>
-        <tfoot><tr><th>合計</th><th class="num">${fmt(total)} 点</th><th class="num">${fmt(max)} 点</th><th class="num">${rate.toFixed(1)}%</th></tr></tfoot>
+      <div class="testline">テスト名　${safe(test.name)}</div>
+      <div class="testdate">実施日　${date(test.test_date)}</div>
+      <h2>●今回の成績</h2>
+      <table class="scoretable">
+        <thead><tr><th>科目</th><th>配点</th><th>得点</th><th>得点率</th><th>偏差値</th></tr></thead>
+        <tbody><tr><td>${safe(test.subject || "—")}</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${rate.toFixed(1)}%</td><td>${standard}</td></tr><tr class="total"><td>総合計</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${rate.toFixed(1)}%</td><td>${standard}</td></tr></tbody>
       </table>
-      <div class="report-note">本成績表は、公開された採点結果に基づいて作成されています。表示内容に不明点がある場合は、担当の先生に確認してください。</div>
-      <div class="report-footer">— END OF REPORT —</div>
+      <h2>●度数分布表　（設問ごとの得点率）</h2>
+      <div class="distribution">${rows || '<div>設問別データはありません。</div>'}</div>
+      <h2 style="margin-top:14px">◆あなたの過去の成績推移</h2>
+      <table class="trend"><thead><tr><th>テスト名称</th><th>実施日</th><th>得点</th><th>偏差値</th></tr></thead><tbody><tr><td>${safe(test.name)}</td><td>${date(test.test_date)}</td><td>${fmt(total)} / ${fmt(max)}</td><td>${standard}</td></tr><tr><td colspan="4">${safe(trendText)}</td></tr></tbody></table>
+      <div class="note">※答案の採点記号は成績表に表示していません。点数は採点結果に基づいています。</div>
     `;
     return report;
   }
-
-  /* =======================================================
-     INIT
-  ======================================================= */
 
   async function initialize() {
 

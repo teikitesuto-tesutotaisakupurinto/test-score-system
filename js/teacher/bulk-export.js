@@ -233,6 +233,8 @@
   async function htmlPdf(element, orientation, pageMargin) {
     document.body.appendChild(element);
     try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      await Promise.all(Array.from(element.querySelectorAll("img")).map(img => img.complete ? Promise.resolve() : new Promise(resolve => { img.onload = resolve; img.onerror = resolve; })));
       const worker = window.html2pdf().set({
         margin: pageMargin === 0 ? 0 : [8, 8, 9, 8],
         image: { type: "jpeg", quality: 0.97 },
@@ -317,12 +319,12 @@
       return '<tr><td class="left">'+esc(box.label||("設問"+(i+1)))+'</td><td class="num">'+fmt(max)+'</td><td class="num">'+fmt(score)+'</td><td class="num">'+(max>0?(score/max*100).toFixed(1)+"%":"—")+'</td></tr>';
     }).join("");
     const body = `
-      <div class="topline"><span>${issued} 発行</span>${logo}</div>
+      <div class="topline"><span class="issued">${issued} 発行</span><div class="brand-stack">${logo}<div class="test-name-under-logo">${esc(currentTest.name||"—")}</div></div></div>
       <table class="student-head"><colgroup><col style="width:19%"><col style="width:16%"><col style="width:12%"><col style="width:27%"><col style="width:9%"><col style="width:17%"></colgroup>
         <tr><th>教場</th><th>学年</th><th>クラス</th><th>氏名</th><th>性別</th><th>在学校</th></tr>
         <tr><td>${esc(student.branch_name||student.school_branch||"—")}</td><td>${esc(student.grade||currentTest.grade||"—")}</td><td>${esc(student.class_name||currentTest.class_name||"—")}</td><td class="student-name">${esc(student.name||"—")}さん</td><td>${esc(student.gender||"—")}</td><td>${esc(student.school_name||"—")}</td></tr>
       </table>
-      <table class="test-info"><tr><th>テスト名</th><td>${esc(currentTest.name||"—")}　${esc(currentTest.grade||"")} ${esc(currentTest.class_name||"")}</td></tr><tr><th>実施日</th><td>${esc(dateText)}</td></tr></table>
+      <table class="test-info"><tr><th>実施日</th><td>${esc(dateText)}</td><th>学年・クラス</th><td>${esc(currentTest.grade||"—")}　${esc(currentTest.class_name||"")}</td></tr></table>
       <div class="section-title">●今回の成績</div>
       <table class="score-table"><thead><tr><th>科目</th><th>配点</th><th>得点</th><th>受験者平均点</th><th>偏差値</th><th>順位／受験者数</th></tr></thead>
       <tbody><tr><td>${esc(currentTest.subject||"—")}</td><td>${fmt(row.maxScore)}</td><td>${fmt(row.total)}</td><td>${fmt(average)}</td><td>${row.standardScoreOverall==null?"—":fmt(row.standardScoreOverall)}</td><td>${rank||row.rank}／${rows.length}</td></tr>
@@ -336,12 +338,15 @@
     `;
     const node = document.createElement("article");
     node.className = "school-report";
-    node.style.cssText = "width:794px;padding:8px 18px 10px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',sans-serif;box-sizing:border-box;";
+    node.style.cssText = "width:794px;padding:0 18px 8px;background:#fff;color:#111;font-family:'Noto Sans JP','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif;box-sizing:border-box;";
     node.innerHTML = `<style>
-      .school-report *{box-sizing:border-box}
-      .school-report .topline{height:38px;display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:0 0 4px;font-size:10px}
-      .school-report .school-logo{display:block;width:120px;height:32px;object-fit:contain;object-position:right center}
-      .school-report .school-logo-empty{width:120px;height:32px}
+      .school-report *{box-sizing:border-box;font-family:"Noto Sans JP","Noto Sans CJK JP","Yu Gothic","Meiryo",sans-serif!important}
+      .school-report .topline{min-height:54px;display:flex;justify-content:space-between;align-items:flex-start;margin:0 0 3px;font-size:10px}
+      .school-report .issued{padding-top:2px}
+      .school-report .brand-stack{width:190px;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+      .school-report .school-logo{display:block;width:120px;height:30px;object-fit:contain;object-position:right top}
+      .school-report .school-logo-empty{width:120px;height:30px}
+      .school-report .test-name-under-logo{width:100%;text-align:right;font-size:10px;font-weight:700;line-height:1.15;color:#111}
       .school-report table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 7px}
       .school-report th,.school-report td{border:1px solid #222;padding:3px 4px;font-size:9.2px;line-height:1.25;vertical-align:middle}
       .school-report th{background:#55b8d4;text-align:center;font-weight:700;white-space:nowrap}
@@ -369,6 +374,7 @@
       .school-report .history-title{text-align:center;font-weight:800;font-size:11px;margin:7px 0 3px}
       .school-report .history th{font-size:8.5px}
       .school-report .history td{text-align:center;height:18px}
+      .school-report,.school-report table,.school-report th,.school-report td,.school-report div,.school-report span{font-family:"Noto Sans JP","Noto Sans CJK JP","Yu Gothic","Meiryo",sans-serif!important}
     </style>${body}`;
     return node;
   }

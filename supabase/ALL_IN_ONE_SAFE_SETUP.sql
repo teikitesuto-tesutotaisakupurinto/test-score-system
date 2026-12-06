@@ -2727,11 +2727,7 @@ BEGIN
   FOREACH v_table IN ARRAY v_tables LOOP
     IF to_regclass('public.' || v_table) IS NOT NULL THEN
       EXECUTE format('DROP POLICY IF EXISTS teacher_only_data_access ON public.%I', v_table);
-      EXECUTE format(
-        'DROP POLICY IF EXISTS teacher_only_data_access ON public.;
-CREATE POLICY teacher_only_data_access ON public.%I FOR ALL TO authenticated USING (public.is_teacher_or_admin()) WITH CHECK (public.is_teacher_or_admin())',
-        v_table
-      );
+      EXECUTE format('CREATE POLICY teacher_only_data_access ON public.%I FOR ALL TO authenticated USING (public.is_teacher_or_admin()) WITH CHECK (public.is_teacher_or_admin())',v_table);
     END IF;
   END LOOP;
 END $$;
@@ -3225,43 +3221,19 @@ GRANT EXECUTE ON FUNCTION public.set_current_academic_year(uuid) TO authenticate
 
 -- Return the private Storage object paths before relational rows are reset.
 CREATE OR REPLACE FUNCTION public.get_test_storage_paths(p_test_id uuid)
-RETURNS TABLE(bucket_id text, object_path text)
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, storage, pg_temp
-AS $function$
+RETURNS TABLE(bucket_id text,object_path text)
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,storage AS $$
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
-    RAISE EXCEPTION '管理者権限が必要です。';
-  END IF;
-  IF to_regclass('public.answer_sheets') IS NOT NULL THEN
-    RETURN QUERY EXECUTE
-      'SELECT ''test-files''::text, a.original_file_path::text FROM public.answer_sheets a WHERE a.test_id = $1 AND a.original_file_path IS NOT NULL'
-      USING p_test_id;
-  END IF;
-  IF to_regclass('public.answer_sheet_pages') IS NOT NULL THEN
-    RETURN QUERY EXECUTE
-      'SELECT ''test-files''::text, p.file_path::text FROM public.answer_sheet_pages p JOIN public.answer_sheets a ON a.id = p.answer_sheet_id WHERE a.test_id = $1 AND p.file_path IS NOT NULL'
-      USING p_test_id;
-  END IF;
-  IF to_regclass('public.answer_regions') IS NOT NULL THEN
-    RETURN QUERY EXECUTE
-      'SELECT ''student-answers''::text, r.image_path::text FROM public.answer_regions r JOIN public.answer_sheets a ON a.id = r.answer_sheet_id WHERE a.test_id = $1 AND r.image_path IS NOT NULL'
-      USING p_test_id;
-  END IF;
-  IF to_regclass('public.test_pages') IS NOT NULL THEN
-    RETURN QUERY EXECUTE
-      'SELECT ''test-files''::text, p.file_path::text FROM public.test_pages p WHERE p.test_id = $1 AND p.file_path IS NOT NULL'
-      USING p_test_id;
-  END IF;
-  IF to_regclass('public.test_model_pages') IS NOT NULL THEN
-    RETURN QUERY EXECUTE
-      'SELECT ''test-files''::text, p.file_path::text FROM public.test_model_pages p WHERE p.test_id = $1 AND p.file_path IS NOT NULL'
-      USING p_test_id;
-  END IF;
-END;
-$function$;
-
+ IF auth.uid() IS NULL OR COALESCE(public.my_role()::text,'')<>'teacher' THEN RAISE EXCEPTION '先生権限が必要です。'; END IF;
+ RETURN QUERY SELECT o.bucket_id,a.original_file_path FROM public.answer_sheets a JOIN storage.objects o ON o.name=a.original_file_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,a.rendered_file_path FROM public.answer_sheets a JOIN storage.objects o ON o.name=a.rendered_file_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.answer_sheet_pages p JOIN public.answer_sheets a ON a.id=p.answer_sheet_id JOIN storage.objects o ON o.name=p.file_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,r.image_path FROM public.answer_regions r JOIN public.answer_sheets a ON a.id=r.answer_sheet_id JOIN storage.objects o ON o.name=r.image_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.image_path FROM public.test_pages p JOIN storage.objects o ON o.name=p.image_path WHERE p.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.test_pages p JOIN storage.objects o ON o.name=p.file_path WHERE p.test_id=p_test_id AND p.file_path IS NOT NULL;
+ RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.test_model_pages p JOIN storage.objects o ON o.name=p.file_path WHERE p.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.image_path FROM public.model_answer_pages p JOIN storage.objects o ON o.name=p.image_path WHERE p.test_id=p_test_id;
+END; $$;
 REVOKE ALL ON FUNCTION public.get_test_storage_paths(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_test_storage_paths(uuid) TO authenticated;
 
@@ -4022,7 +3994,7 @@ GRANT EXECUTE ON FUNCTION public.get_test_storage_paths(uuid) TO authenticated;
 CREATE OR REPLACE FUNCTION public.reset_test_data(p_test_id uuid,p_confirmation text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
 DECLARE v_table text; v_deleted integer:=0; v_rows integer;
-v_child_tables text[]:=ARRAY['answer_regions','answer_sheet_pages','mark_objects','scores'];
+v_child_tables text[]:=ARRAY['answer_regions','answer_sheet_pages','mark_objects','scores','mark_objects_legacy_backup'];
 v_test_tables text[]:=ARRAY['test_publications','test_statistics','item_statistics','student_test_results','viewpoint_results','test_model_pages','model_answer_pages','test_pages','layout_boxes','questions','qr_stickers','qr_sticker_batches','answer_sheets'];
 BEGIN
  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text,'')<>'teacher' THEN RAISE EXCEPTION '先生権限が必要です。'; END IF;

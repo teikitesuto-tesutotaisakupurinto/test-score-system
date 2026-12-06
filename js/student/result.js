@@ -718,19 +718,8 @@
 
 
     const max =
-      boxes.reduce(
-        (
-          sum,
-          box
-        ) =>
-          sum +
-          (
-            Number(
-              box.points
-            ) || 0
-          ),
-        0
-      );
+      boxes.filter(box => String(box.box_role || "answer") === "answer")
+        .reduce((sum, box) => sum + (Number(box.points) || 0), 0);
 
 
     const percentage =
@@ -773,11 +762,13 @@
 
   function renderQuestionResults() {
 
-    const container =
-      document.getElementById(
-        "questionResults"
-      );
-
+    // 個別解答欄ごとの得点一覧は生徒画面に出さない。
+    // 得点の画像表示は小計枠・総点枠の内側だけに限定する。
+    const container = document.getElementById("questionResults");
+    if (container) container.replaceChildren();
+    const card = document.getElementById("questionResultsCard");
+    if (card) card.style.display = "none";
+    return;
 
     if (!container) {
 

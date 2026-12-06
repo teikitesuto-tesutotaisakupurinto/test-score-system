@@ -36,3 +36,9 @@ DROP INDEX IF EXISTS public.students_municipality_idx;
 DROP INDEX IF EXISTS public.students_school_name_idx;
 DROP INDEX IF EXISTS public.ux_students_student_no;
 COMMIT;
+
+ALTER FUNCTION public.is_teacher_or_admin() SECURITY INVOKER;
+ALTER FUNCTION public.ensure_current_academic_year() SECURITY INVOKER;
+ALTER FUNCTION public.get_test_storage_paths(uuid) SECURITY INVOKER;
+ALTER FUNCTION public.reset_test_data(uuid,text) SECURITY INVOKER;
+ALTER FUNCTION public.reset_all_test_data(text) SECURITY INVOKER;

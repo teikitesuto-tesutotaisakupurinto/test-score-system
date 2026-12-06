@@ -2,7 +2,7 @@
 -- Source: supabase/migrations/20261126_complete_workflow_fix.sql
 
 -- Complete workflow correction for the existing test-score-system schema.
--- Safe to run repeatedly. Does not drop tables, rows, or existing RLS policies.
+-- Safe to run repeatedly. Does not drop application tables or existing records; it replaces only named access policies and adds the guarded reset RPCs.
 -- Requires the existing public.my_role(), public.my_student_id() and auth.uid().
 
 BEGIN;

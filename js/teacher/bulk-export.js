@@ -90,9 +90,15 @@
       }
 
       setProgress("7/8 採点済み答案PDFを作成しています... 0 / " + rows.length + "名");
+      const layoutResult = await DB.from("layout_boxes").select("id,page_no,x,y,width,height,box_type,box_role,label").eq("test_id", currentTest.id);
+      const templateResult = await DB.from("test_pages").select("page_no,width_px,height_px").eq("test_id", currentTest.id);
+      if (layoutResult.error) throw layoutResult.error;
+      if (templateResult.error) throw templateResult.error;
+      const exportLayoutBoxes = layoutResult.data || [];
+      const exportTemplates = new Map((templateResult.data || []).map(item => [Number(item.page_no), item]));
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
-        const pdfBlob = await buildMarkedAnswerPdf(row);
+        const pdfBlob = await buildMarkedAnswerPdf(row, exportLayoutBoxes, exportTemplates);
         const stem = safeName((row.student.student_no || "") + "_" + (row.student.name || "生徒"));
         answerFolder.file(stem + "_採点済み答案.pdf", pdfBlob);
         setProgress("採点済み答案PDFを作成しています... " + (i + 1) + " / " + rows.length + "名");
@@ -268,7 +274,7 @@
     return reportShell(title, "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || ""), body, 794);
   }
 
-  async function buildMarkedAnswerPdf(row) {
+  async function buildMarkedAnswerPdf(row, layoutBoxes, templatePages) {
     const answerId = row.answer.id;
     const [pageResult, regionResult, markResult, scoreResult] = await Promise.all([
       DB.from("answer_sheet_pages").select("id,answer_sheet_id,page_no,file_path,file_type,original_name,width_px,height_px").eq("answer_sheet_id", answerId).order("page_no", { ascending: true }),
@@ -294,7 +300,16 @@
       const ctx = canvas.getContext("2d");
       ctx.drawImage(image, 0, 0);
       const pageRegions = regions.filter(region => Number(region.page_no) === Number(page.page_no));
-      pageRegions.forEach(region => {
+      const regionByBox = new Map(pageRegions.map(region => [region.layout_box_id, region]));
+      const template = templatePages.get(Number(page.page_no));
+      (layoutBoxes || []).filter(box => Number(box.page_no) === Number(page.page_no)).forEach(box => {
+        if (regionByBox.has(box.id)) return;
+        const tw = Number(template?.width_px) || Number(page.width_px) || image.naturalWidth;
+        const th = Number(template?.height_px) || Number(page.height_px) || image.naturalHeight;
+        const rect = mapRectToImage(box, tw, th, image.naturalWidth, image.naturalHeight);
+        regionByBox.set(box.id, { layout_box_id: box.id, page_no: page.page_no, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+      });
+      regionByBox.forEach(region => {
         marks.filter(mark => mark.layout_box_id === region.layout_box_id).forEach(mark => drawMark(ctx, mark, region));
         const score = answerScores.find(item => item.layout_box_id === region.layout_box_id);
         if (score) drawScore(ctx, score, region);
@@ -305,6 +320,21 @@
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, canvas.width, canvas.height, undefined, "FAST");
     }
     return pdf.output("blob");
+  }
+
+  function mapRectToImage(rect, templateWidth, templateHeight, imageWidth, imageHeight) {
+    const x = Number(rect.x), y = Number(rect.y), width = Number(rect.width), height = Number(rect.height);
+    if (![x, y, width, height, templateWidth, templateHeight, imageWidth, imageHeight].every(Number.isFinite) || templateWidth <= 0 || templateHeight <= 0) {
+      throw new Error("答案枠の座標またはページ寸法が不正です。");
+    }
+    const direct = Math.abs(Math.log((imageWidth / imageHeight) / (templateWidth / templateHeight)));
+    const rotated = Math.abs(Math.log((imageWidth / imageHeight) / (templateHeight / templateWidth)));
+    if (rotated + 0.015 < direct) {
+      const sx = imageWidth / templateHeight, sy = imageHeight / templateWidth;
+      return { x: (templateHeight - y - height) * sx, y: x * sy, width: height * sx, height: width * sy };
+    }
+    const sx = imageWidth / templateWidth, sy = imageHeight / templateHeight;
+    return { x: x * sx, y: y * sy, width: width * sx, height: height * sy };
   }
 
   function loadImage(src) {

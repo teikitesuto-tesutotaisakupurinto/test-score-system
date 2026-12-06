@@ -13,6 +13,7 @@
 ========================================================= */
 
 let DB = null;
+const REPORT_LOGO_DATA = "data:image/jpeg;base64,B64";
 
 let testId = null;
 
@@ -266,26 +267,32 @@ function buildTeacherSummaryReport() {
   const issued = new Date().toLocaleDateString("ja-JP");
   report.innerHTML = `
     <style>
+
       .formal-summary *{box-sizing:border-box}
-      .formal-summary .eyebrow{font-size:10px;letter-spacing:2px;color:#62717e}
-      .formal-summary h1{font-size:25px;text-align:center;margin:4px 0 5px;padding-bottom:12px;border-bottom:3px double #263746}
-      .formal-summary .meta{display:flex;justify-content:space-between;font-size:11px;color:#586672;margin:10px 0 16px}
-      .formal-summary .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:14px 0 18px}
-      .formal-summary .stat{border:1px solid #cbd4dc;padding:10px;text-align:center;background:#f7f9fb}
-      .formal-summary .stat.best{background:#eaf4fc;border:2px solid #2875a8}
-      .formal-summary .stat-label{font-size:10px;color:#5e6b75}
-      .formal-summary .stat-value{font-size:20px;font-weight:800;margin-top:4px}
-      .formal-summary .best-word{font-size:10px;font-weight:900;letter-spacing:2px;color:#1769aa}
+      .formal-summary .report-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+      .formal-summary .report-logo{width:155px;height:38px;object-fit:contain;object-position:right top}
+      .formal-summary .issued{flex:1;text-align:right;font-size:10px;padding-top:3px}
+      .formal-summary .eyebrow{font-size:10px;letter-spacing:1px;color:#334b5c;text-align:center}
+      .formal-summary h1{font-size:23px;text-align:center;margin:5px 0 9px;padding:7px 0;border-top:1px solid #222;border-bottom:2px solid #222;letter-spacing:2px}
+      .formal-summary .meta{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#111;margin:10px 0 14px}
+      .formal-summary .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:12px 0 16px;border:1px solid #333}
+      .formal-summary .stat{border-right:1px solid #333;padding:9px 6px;text-align:center;background:#fff}
+      .formal-summary .stat:last-child{border-right:0}
+      .formal-summary .stat.best{background:#edf6f9}
+      .formal-summary .stat-label{font-size:10px;color:#333}
+      .formal-summary .stat-value{font-size:19px;font-weight:800;margin-top:4px}
+      .formal-summary .best-word{display:none}
       .formal-summary table{width:100%;border-collapse:collapse}
-      .formal-summary th,.formal-summary td{border:1px solid #cbd4dc;padding:5px 6px;font-size:9px}
-      .formal-summary th{background:#edf1f5;text-align:center}
-      .formal-summary td.num{text-align:right;white-space:nowrap}
+      .formal-summary th,.formal-summary td{border:1px solid #333;padding:5px 6px;font-size:9px}
+      .formal-summary th{background:#dceef4;text-align:center}
+      .formal-summary td.num{text-align:center;white-space:nowrap}
       .formal-summary td.name{text-align:left;white-space:nowrap}
       .formal-summary td.strong{font-weight:800}
-      .formal-summary .foot{font-size:9px;color:#6b7780;margin-top:12px;text-align:right}
+      .formal-summary .foot{font-size:9px;color:#333;margin-top:12px;text-align:right}
     </style>
     <div class="formal-summary">
-      <div class="eyebrow">ACADEMIC PERFORMANCE SUMMARY</div>
+      <div class="report-head"><div class="issued">発行日　${issued}</div><img class="report-logo" src="${REPORT_LOGO_DATA}" alt="塾ロゴ"></div>
+      <div class="eyebrow">成績資料</div>
       <h1>テスト結果総括表</h1>
       <div class="meta"><span>テスト：${safe(currentTest.name)}</span><span>教科：${safe(currentTest.subject)}　学年：${safe(currentTest.grade)}　クラス：${safe(currentTest.class_name)}</span><span>発行日：${issued}</span></div>
       <div class="stats">

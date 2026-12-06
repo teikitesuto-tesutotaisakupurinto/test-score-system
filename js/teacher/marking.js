@@ -1299,7 +1299,7 @@ async function createAnswerCard(
       object_type: "pen",
       text_value: null,
       color: $("markColor")?.value || "#d00000",
-      font_size: Number($("markFontSize")?.value) || 32,
+      font_size: markFontSize,
       font_family: $("markFontFamily")?.value || "sans-serif",
       stroke_width: Number($("markStrokeWidth")?.value) || 3,
       x: point.x,
@@ -1982,6 +1982,9 @@ async function placeMark(event, target, answer, question, type) {
   const rect = target.getBoundingClientRect();
   const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
   const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / Math.max(1, rect.height)));
+  const markFontSize = Number($("markFontSize")?.value) || 32;
+  const widthRatio = Math.max(0.04, Math.min(0.3, markFontSize / Math.max(1, rect.width)));
+  const heightRatio = Math.max(0.04, Math.min(0.3, markFontSize / Math.max(1, rect.height)));
   const mark = {
     id: crypto.randomUUID(),
     answer_sheet_id: answer.id,
@@ -1993,7 +1996,7 @@ async function placeMark(event, target, answer, question, type) {
     font_size: Number($("markFontSize")?.value) || 32,
     font_family: $("markFontFamily")?.value || "sans-serif",
     stroke_width: Number($("markStrokeWidth")?.value) || 3,
-    x, y, width: 0.12, height: 0.12, points: null
+    x, y, width: widthRatio, height: heightRatio, points: null
   };
   marks = marks.filter(item => !(item.answer_sheet_id === answer.id && item.layout_box_id === question.id && type !== "pen"));
   marks.push(mark);

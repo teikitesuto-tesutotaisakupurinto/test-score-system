@@ -1,0 +1,360 @@
+"use strict";
+
+/*
+ * 全資料一括出力
+ * 結果総括画面で読み込まれた確定答案を元に、
+ * CSV 2種・グラフ付きExcel・PDF資料・採点済み答案PDFをZIP化する。
+ */
+(function () {
+  const byId = id => document.getElementById(id);
+  const safeName = value => String(value || "資料").replace(/[\\/:*?"<>|]/g, "_").replace(/\s+/g, "_");
+  const esc = value => String(value == null ? "" : value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  const n = value => {
+    if (value && typeof value === "object") value = value.value ?? value.points ?? value.score ?? value.max_points;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  };
+  const fmt = value => Number.isInteger(Number(value)) ? String(Number(value)) : Number(value || 0).toFixed(1);
+  const csvCell = value => '"' + String(value == null ? "" : value).replaceAll('"', '""') + '"';
+  const csvBlob = lines => new Blob(["\uFEFF" + lines.map(row => row.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const actions = document.querySelector(".results-actions");
+    if (!actions || byId("downloadAllZipButton")) return;
+    const button = document.createElement("button");
+    button.id = "downloadAllZipButton";
+    button.type = "button";
+    button.className = "btn btn-primary";
+    button.textContent = "全資料一括ダウンロード（ZIP）";
+    button.addEventListener("click", exportAll);
+    actions.appendChild(button);
+  });
+
+  function setProgress(message, isError) {
+    const status = byId("status");
+    if (!status) return;
+    status.textContent = message;
+    status.className = isError ? "status error" : "status";
+  }
+
+  async function exportAll() {
+    const button = byId("downloadAllZipButton");
+    if (!window.DB || !window.ExcelJS || !window.JSZip || !window.html2pdf || !window.jspdf || !window.jspdf.jsPDF) {
+      setProgress("一括出力に必要なライブラリが読み込まれていません。ページを再読み込みしてください。", true);
+      return;
+    }
+    if (!currentTest || !rows || !rows.length || !boxes || !boxes.length) {
+      setProgress("出力対象のテスト・採点済み答案・解答欄がありません。", true);
+      return;
+    }
+    const incomplete = rows.filter(row => !["marked", "published"].includes(row.answer.status));
+    if (incomplete.length) {
+      setProgress("未確定答案があるため一括出力できません。先に全員の採点を完了してください。", true);
+      return;
+    }
+    button.disabled = true;
+    const original = button.textContent;
+    const zip = new JSZip();
+    const base = safeName(currentTest.name || "テスト");
+    const csvFolder = zip.folder("01_CSV");
+    const excelFolder = zip.folder("02_Excel");
+    const pdfFolder = zip.folder("03_PDF");
+    const scoreFolder = pdfFolder.folder("成績表");
+    const noticeFolder = pdfFolder.folder("成績通知書");
+    const answerFolder = zip.folder("04_採点済み答案PDF");
+    try {
+      setProgress("1/8 集計CSV・詳細CSVを作成しています...");
+      csvFolder.file(base + "_集計CSV.csv", buildAggregateCsv());
+      csvFolder.file(base + "_詳細CSV.csv", buildDetailCsv());
+
+      setProgress("2/8 グラフ付き結果総括表Excelを作成しています...");
+      excelFolder.file(base + "_結果総括表.xlsx", await buildWorkbook());
+
+      setProgress("3/8 結果総括レポートPDFを作成しています...");
+      pdfFolder.file(base + "_結果総括レポート.pdf", await htmlPdf(buildSummaryReport(), "landscape"));
+
+      setProgress("4/8 問題別分析PDFを作成しています...");
+      pdfFolder.file(base + "_問題別分析.pdf", await htmlPdf(buildQuestionAnalysis(), "landscape"));
+
+      setProgress("5/8 採点結果一覧PDFを作成しています...");
+      pdfFolder.file(base + "_採点結果一覧.pdf", await htmlPdf(buildMarkingList(), "landscape"));
+
+      setProgress("6/8 生徒別成績表・成績通知書を作成しています...");
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const stem = safeName((row.student.student_no || "") + "_" + (row.student.name || "生徒"));
+        scoreFolder.file(stem + "_成績表.pdf", await htmlPdf(buildStudentReport(row, false), "portrait"));
+        noticeFolder.file(stem + "_成績通知書.pdf", await htmlPdf(buildStudentReport(row, true), "portrait"));
+        setProgress("生徒別資料を作成しています... " + (i + 1) + " / " + rows.length + "名");
+      }
+
+      setProgress("7/8 採点済み答案PDFを作成しています... 0 / " + rows.length + "名");
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const pdfBlob = await buildMarkedAnswerPdf(row);
+        const stem = safeName((row.student.student_no || "") + "_" + (row.student.name || "生徒"));
+        answerFolder.file(stem + "_採点済み答案.pdf", pdfBlob);
+        setProgress("採点済み答案PDFを作成しています... " + (i + 1) + " / " + rows.length + "名");
+      }
+
+      setProgress("8/8 ZIPファイルを圧縮しています...");
+      zip.file("README_収録資料.txt", [
+        "テスト名：" + (currentTest.name || ""),
+        "教科：" + (currentTest.subject || ""),
+        "対象生徒：" + rows.length + "名",
+        "作成日：" + new Date().toLocaleString("ja-JP"),
+        "",
+        "収録資料",
+        "01_CSV：集計CSV（度数分布・大問別正答率）、詳細CSV（生徒別正答率）",
+        "02_Excel：グラフ付き結果総括表・個人成績一覧",
+        "03_PDF：結果総括レポート、問題別分析、採点結果一覧、成績表、成績通知書",
+        "04_採点済み答案PDF：答案画像に採点記号・得点を反映した生徒別PDF",
+        "",
+        "注：採点済み答案PDFは登録済み答案ページ画像と保存済み採点データを使用しています。"
+      ].join("\r\n"));
+      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } }, meta => {
+        setProgress("ZIP圧縮中... " + Math.round(meta.percent) + "%");
+      });
+      downloadBlob(blob, base + "_全資料一括.zip");
+      setProgress("一括出力が完了しました。全" + rows.length + "名分の資料をZIPにまとめました。");
+    } catch (error) {
+      console.error("bulk export:", error);
+      setProgress("一括出力に失敗しました：" + (error.message || "不明なエラー"), true);
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  function buildAggregateCsv() {
+    const totals = rows.map(row => Number(row.total) || 0);
+    const maxScore = Number(rows[0].maxScore) || 0;
+    const binCount = 10;
+    const binWidth = maxScore > 0 ? maxScore / binCount : 1;
+    const bins = Array.from({ length: binCount }, (_, i) => ({ low: i * binWidth, high: (i + 1) * binWidth, count: 0 }));
+    totals.forEach(score => bins[Math.min(binCount - 1, Math.max(0, Math.floor(score / binWidth)))].count++);
+    const lines = [["区分", "項目", "人数", "割合", "平均点", "配点", "正答率"]];
+    bins.slice().reverse().forEach(bin => lines.push(["度数分布", fmt(bin.low) + "～" + fmt(bin.high) + "点", bin.count, rows.length ? (bin.count / rows.length * 100).toFixed(1) + "%" : "0%", "", "", ""]));
+    boxes.forEach((box, index) => {
+      const max = n(box.points);
+      const vals = rows.map(row => Number(row.questionScores[index]) || 0);
+      const sum = vals.reduce((a, b) => a + b, 0);
+      const full = vals.filter(v => max > 0 && v >= max).length;
+      const zero = vals.filter(v => v === 0).length;
+      lines.push(["大問別正答率", box.label || ("設問" + (index + 1)), rows.length, "", rows.length ? (sum / rows.length).toFixed(2) : "0", max, max > 0 && rows.length ? (sum / (max * rows.length) * 100).toFixed(1) + "%" : ""]);
+      lines.push(["設問補足", box.label || ("設問" + (index + 1)), "満点者 " + full, "0点者 " + zero, "最高 " + (vals.length ? Math.max(...vals) : 0), "最低 " + (vals.length ? Math.min(...vals) : 0), ""]);
+    });
+    lines.push(["全体", "受験者数", rows.length, "", "平均点", rows.length ? (totals.reduce((a, b) => a + b, 0) / rows.length).toFixed(2) : "0", maxScore, ""]);
+    return csvBlob(lines);
+  }
+
+  function buildDetailCsv() {
+    const headers = ["生徒番号", "氏名", "学年", "クラス"].concat(boxes.map((box, i) => box.label || ("設問" + (i + 1)))).concat(["合計点", "満点", "得点率", "全体偏差値", "市区町村偏差値", "学校偏差値", "順位", "答案状態"]);
+    const lines = [headers];
+    rows.forEach(row => lines.push([
+      row.student.student_no, row.student.name, row.student.grade, row.student.class_name,
+      ...row.questionScores, row.total, row.maxScore, Number(row.percentage).toFixed(1) + "%",
+      row.standardScoreOverall, row.standardScoreMunicipality, row.standardScoreSchool, row.rank, row.answer.status
+    ]));
+    return csvBlob(lines);
+  }
+
+  async function buildWorkbook() {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "テスト成績システム";
+    workbook.created = new Date();
+    const maxScore = Number(rows[0].maxScore) || 0;
+    const totals = rows.map(row => Number(row.total) || 0);
+    const average = totals.reduce((a, b) => a + b, 0) / Math.max(1, totals.length);
+    const variance = totals.reduce((sum, value) => sum + Math.pow(value - average, 2), 0) / Math.max(1, totals.length);
+    const sd = Math.sqrt(variance);
+    const binCount = 10;
+    const binWidth = maxScore > 0 ? maxScore / binCount : 1;
+    const bins = Array.from({ length: binCount }, (_, i) => ({ low: i * binWidth, high: (i + 1) * binWidth, count: 0 }));
+    totals.forEach(score => bins[Math.min(binCount - 1, Math.max(0, Math.floor(score / binWidth)))].count++);
+    const questionStats = boxes.map((box, i) => {
+      const vals = rows.map(row => Number(row.questionScores[i]) || 0);
+      const max = n(box.points);
+      const sum = vals.reduce((a, b) => a + b, 0);
+      return { label: box.label || ("設問" + (i + 1)), max, average: sum / Math.max(1, vals.length), rate: max > 0 ? sum / Math.max(1, vals.length) / max * 100 : 0, high: vals.length ? Math.max(...vals) : 0, low: vals.length ? Math.min(...vals) : 0, full: vals.filter(v => max > 0 && v >= max).length, zero: vals.filter(v => v === 0).length };
+    });
+    const ws = workbook.addWorksheet("結果総括表", { views: [{ state: "frozen", ySplit: 4 }] });
+    ws.columns = [{ width: 22 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
+    ws.mergeCells("A1:H1"); ws.getCell("A1").value = "テスト結果総括表"; ws.getCell("A1").font = { bold: true, size: 20, color: { argb: "FFFFFFFF" } }; ws.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } }; ws.getCell("A1").alignment = { horizontal: "center" }; ws.getRow(1).height = 34;
+    ws.mergeCells("A2:H2"); ws.getCell("A2").value = "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || "") + "　学年：" + (currentTest.grade || "") + "　クラス：" + (currentTest.class_name || "");
+    ws.mergeCells("A3:H3"); ws.getCell("A3").value = "受験者数：" + rows.length + "名　満点：" + maxScore + "点　作成日：" + new Date().toLocaleDateString("ja-JP");
+    const metrics = [["受験者数", rows.length], ["平均点", Number(average.toFixed(2))], ["最高点", Math.max(...totals)], ["最低点", Math.min(...totals)], ["標準偏差", Number(sd.toFixed(2))]];
+    metrics.forEach((m, i) => { const h = ws.getCell(5, i + 1); h.value = m[0]; h.font = { bold: true, color: { argb: "FFFFFFFF" } }; h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4A91BD" } }; ws.getCell(6, i + 1).value = m[1]; ws.getCell(6, i + 1).font = { bold: true, size: 14 }; });
+    ws.getCell("A8").value = "得点分布"; ws.getRow(9).values = ["得点範囲", "人数", "構成比"];
+    bins.slice().reverse().forEach((bin, i) => { const r = 10 + i; ws.getCell(r, 1).value = fmt(bin.low) + "～" + fmt(bin.high); ws.getCell(r, 2).value = bin.count; ws.getCell(r, 3).value = bin.count / rows.length; ws.getCell(r, 3).numFmt = "0.0%"; });
+    ws.getCell("A22").value = "設問別分析"; ws.getRow(23).values = ["設問", "配点", "平均点", "平均正答率", "最高点", "最低点", "満点者", "0点者"];
+    questionStats.forEach((q, i) => { const r = 24 + i; [q.label, q.max, Number(q.average.toFixed(2)), q.rate / 100, q.high, q.low, q.full, q.zero].forEach((v, c) => ws.getCell(r, c + 1).value = v); ws.getCell(r, 4).numFmt = "0.0%"; });
+    function chart(title, labels, values, max) {
+      const canvas = document.createElement("canvas"); canvas.width = 1100; canvas.height = 430;
+      const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#20364a"; ctx.font = "bold 28px sans-serif"; ctx.fillText(title, 32, 42);
+      const left = 80, top = 85, width = 970, height = 270, cap = Math.max(1, max || Math.max(...values, 1)) * 1.12;
+      ctx.strokeStyle = "#d5dde5"; ctx.lineWidth = 2;
+      for (let t = 0; t <= 4; t++) { const y = top + height - height * t / 4; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + width, y); ctx.stroke(); ctx.fillStyle = "#526273"; ctx.font = "15px sans-serif"; ctx.textAlign = "right"; ctx.fillText(String(Math.round(cap * t / 4)), left - 10, y + 5); }
+      const slot = width / Math.max(1, values.length), bar = Math.max(4, slot * .65);
+      values.forEach((v, i) => { const h = (Number(v) || 0) / cap * height, x = left + slot * i + (slot - bar) / 2; ctx.fillStyle = "#1769aa"; ctx.fillRect(x, top + height - h, bar, h); ctx.fillStyle = "#334155"; ctx.font = "13px sans-serif"; ctx.textAlign = "center"; const label = String(labels[i] || ""); ctx.fillText(label.length > 10 ? label.slice(0, 9) + "…" : label, x + bar / 2, top + height + 23); });
+      const b64 = canvas.toDataURL("image/png").split(",")[1], raw = atob(b64), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i); return bytes;
+    }
+    const img1 = workbook.addImage({ buffer: chart("得点分布", bins.map(b => fmt(b.low) + "～" + fmt(b.high)), bins.map(b => b.count), Math.max(...bins.map(b => b.count), 1)), extension: "png" });
+    ws.addImage(img1, { tl: { col: 4, row: 3 }, ext: { width: 560, height: 220 } });
+    const img2 = workbook.addImage({ buffer: chart("設問別平均正答率", questionStats.map(q => q.label), questionStats.map(q => q.rate), 100), extension: "png" });
+    ws.addImage(img2, { tl: { col: 4, row: 21 }, ext: { width: 560, height: 220 } });
+    const roster = workbook.addWorksheet("個人成績一覧", { views: [{ state: "frozen", ySplit: 1, xSplit: 2 }] });
+    const headers = ["順位", "生徒番号", "氏名"].concat(boxes.map((b, i) => b.label || ("設問" + (i + 1)))).concat(["合計点", "満点", "得点率", "全体偏差値", "市区町村偏差値", "学校偏差値"]);
+    roster.addRow(headers);
+    rows.forEach(row => roster.addRow([row.rank, row.student.student_no, row.student.name].concat(row.questionScores).concat([row.total, row.maxScore, row.percentage / 100, row.standardScoreOverall, row.standardScoreMunicipality, row.standardScoreSchool])));
+    roster.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } }; roster.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    roster.columns = headers.map((h, i) => ({ width: i < 3 ? 18 : 14 }));
+    roster.eachRow(row => row.eachCell(cell => { cell.alignment = { vertical: "middle" }; }));
+    roster.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+    const buffer = await workbook.xlsx.writeBuffer();
+    return new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  async function htmlPdf(element, orientation) {
+    document.body.appendChild(element);
+    try {
+      const worker = window.html2pdf().set({
+        margin: [8, 8, 9, 8],
+        image: { type: "jpeg", quality: 0.97 },
+        html2canvas: { scale: 1.6, useCORS: true, backgroundColor: "#ffffff", logging: false },
+        jsPDF: { unit: "mm", format: "a4", orientation: orientation || "portrait" },
+        pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".keep-together"] }
+      }).from(element);
+      return await worker.outputPdf("blob");
+    } finally {
+      element.remove();
+    }
+  }
+
+  function reportShell(title, subtitle, body, width) {
+    const node = document.createElement("article");
+    node.style.cssText = "width:" + (width || 1050) + "px;padding:34px 42px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
+    node.innerHTML = '<style>*{box-sizing:border-box}.report h1{text-align:center;font-size:25px;margin:0 0 12px;padding-bottom:12px;border-bottom:3px double #263746}.report .meta{font-size:11px;color:#5c6873;margin:10px 0 18px}.report table{width:100%;border-collapse:collapse;margin:12px 0}.report th,.report td{border:1px solid #cbd4dc;padding:7px 8px;font-size:11px}.report th{background:#edf1f5;text-align:center}.report td.num{text-align:right;white-space:nowrap}.report .total{font-size:20px;font-weight:800;text-align:center;background:#edf5fb}.report .section{font-size:15px;margin:22px 0 8px;padding:7px 10px;background:#eaf0f5;border-left:4px solid #476b86}.report .footer{font-size:9px;color:#77828c;text-align:right;margin-top:22px}</style><div class="report"><h1>' + esc(title) + '</h1><div class="meta">' + esc(subtitle) + '　／　作成日：' + new Date().toLocaleDateString("ja-JP") + '</div>' + body + '<div class="footer">テスト成績システム</div></div>';
+    return node;
+  }
+
+  function buildSummaryReport() {
+    return buildTeacherSummaryReport();
+  }
+
+  function buildQuestionAnalysis() {
+    const body = '<h2 class="section">設問別正答率</h2><table><thead><tr><th>設問</th><th>配点</th><th>平均点</th><th>正答率</th><th>最高点</th><th>最低点</th><th>満点者</th><th>0点者</th></tr></thead><tbody>' + boxes.map((box, i) => {
+      const values = rows.map(row => Number(row.questionScores[i]) || 0), max = n(box.points), sum = values.reduce((a, b) => a + b, 0);
+      return '<tr><td>' + esc(box.label || ("設問" + (i + 1))) + '</td><td class="num">' + fmt(max) + '</td><td class="num">' + (sum / Math.max(1, rows.length)).toFixed(2) + '</td><td class="num">' + (max > 0 ? (sum / (max * Math.max(1, rows.length)) * 100).toFixed(1) + "%" : "—") + '</td><td class="num">' + (values.length ? fmt(Math.max(...values)) : "0") + '</td><td class="num">' + (values.length ? fmt(Math.min(...values)) : "0") + '</td><td class="num">' + values.filter(v => max > 0 && v >= max).length + '</td><td class="num">' + values.filter(v => v === 0).length + '</td></tr>';
+    }).join("") + '</tbody></table>';
+    return reportShell("問題別分析", "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || ""), body, 1120);
+  }
+
+  function buildMarkingList() {
+    const body = '<table><thead><tr><th>順位</th><th>生徒番号</th><th>氏名</th><th>合計点</th><th>満点</th><th>得点率</th><th>偏差値</th><th>答案状態</th></tr></thead><tbody>' + rows.map(row => '<tr><td class="num">' + row.rank + '</td><td>' + esc(row.student.student_no) + '</td><td>' + esc(row.student.name) + '</td><td class="num">' + fmt(row.total) + '</td><td class="num">' + fmt(row.maxScore) + '</td><td class="num">' + Number(row.percentage).toFixed(1) + '%</td><td class="num">' + (row.standardScoreOverall == null ? "—" : fmt(row.standardScoreOverall)) + '</td><td>' + esc(row.answer.status) + '</td></tr>').join("") + '</tbody></table>';
+    return reportShell("採点結果一覧", "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || "") + "　対象：" + rows.length + "名", body, 1120);
+  }
+
+  function buildStudentReport(row, notification) {
+    const questionRows = boxes.map((box, i) => {
+      const score = Number(row.questionScores[i]) || 0, max = n(box.points);
+      return '<tr><td>' + esc(box.label || ("設問" + (i + 1))) + '</td><td class="num">' + fmt(score) + '</td><td class="num">' + fmt(max) + '</td><td class="num">' + (max > 0 ? (score / max * 100).toFixed(1) + "%" : "—") + '</td></tr>';
+    }).join("");
+    const title = notification ? "成績通知書" : "成績表";
+    const top = notification ? '<p style="text-align:right">保護者様</p><p>平素より本校の教育活動にご理解とご協力を賜り、ありがとうございます。</p><p>下記のとおり、定期試験の成績をお知らせいたします。</p>' : "";
+    const body = top + '<table><tr><th>氏名</th><td>' + esc(row.student.name) + '</td><th>生徒番号</th><td>' + esc(row.student.student_no) + '</td></tr><tr><th>テスト名</th><td colspan="3">' + esc(currentTest.name) + '</td></tr><tr><th>教科</th><td>' + esc(currentTest.subject) + '</td><th>学年・クラス</th><td>' + esc([currentTest.grade, currentTest.class_name].filter(Boolean).join("・")) + '</td></tr></table><table><tr><th>総合得点</th><td class="total">' + fmt(row.total) + " / " + fmt(row.maxScore) + ' 点</td><th>順位</th><td class="total">' + row.rank + ' 位</td></tr><tr><th>得点率</th><td>' + Number(row.percentage).toFixed(1) + '%</td><th>平均点</th><td>' + fmt(row.average) + ' 点</td></tr></table><h2 class="section">設問別成績</h2><table><thead><tr><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead><tbody>' + questionRows + '</tbody><tfoot><tr><th>合計</th><th>' + fmt(row.total) + '</th><th>' + fmt(row.maxScore) + '</th><th>' + Number(row.percentage).toFixed(1) + '%</th></tr></tfoot></table>' + (notification ? '<p style="margin-top:28px">今後とも、学習へのご支援をよろしくお願いいたします。</p><p style="text-align:right;margin-top:30px">テスト成績システム</p>' : '<h2 class="section">偏差値</h2><table><tr><th>全体</th><td>' + (row.standardScoreOverall == null ? "—" : fmt(row.standardScoreOverall)) + '</td><th>市区町村</th><td>' + (row.standardScoreMunicipality == null ? "—" : fmt(row.standardScoreMunicipality)) + '</td><th>学校</th><td>' + (row.standardScoreSchool == null ? "—" : fmt(row.standardScoreSchool)) + '</td></tr></table>');
+    return reportShell(title, "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || ""), body, 794);
+  }
+
+  async function buildMarkedAnswerPdf(row) {
+    const answerId = row.answer.id;
+    const [pageResult, regionResult, markResult, scoreResult] = await Promise.all([
+      DB.from("answer_sheet_pages").select("id,answer_sheet_id,page_no,file_path,file_type,original_name,width_px,height_px").eq("answer_sheet_id", answerId).order("page_no", { ascending: true }),
+      DB.from("answer_regions").select("id,answer_sheet_id,layout_box_id,page_no,image_path,x,y,width,height").eq("answer_sheet_id", answerId),
+      DB.from("mark_objects").select("id,answer_sheet_id,layout_box_id,question_id,object_type,text_value,color,font_size,font_family,stroke_width,x,y,width,height,points,created_at").eq("answer_sheet_id", answerId).order("created_at", { ascending: true }),
+      DB.from("scores").select("id,answer_sheet_id,layout_box_id,question_id,score,status").eq("answer_sheet_id", answerId).eq("status", "marked")
+    ]);
+    for (const result of [pageResult, regionResult, markResult, scoreResult]) if (result.error) throw result.error;
+    const pages = pageResult.data || [], regions = regionResult.data || [], marks = markResult.data || [], answerScores = scoreResult.data || [];
+    if (!pages.length) throw new Error((row.student.name || "生徒") + "の答案ページがありません。");
+    const JsPDF = window.jspdf.jsPDF;
+    let pdf = null;
+    for (let i = 0; i < pages.length; i++) {
+      const page = pages[i];
+      if (!page.file_path) throw new Error("答案ページの保存先がありません：" + page.page_no);
+      const downloaded = await DB.storage.from("test-files").download(page.file_path);
+      if (downloaded.error || !downloaded.data) throw new Error("答案画像を取得できません：" + (downloaded.error?.message || page.page_no));
+      const objectUrl = URL.createObjectURL(downloaded.data);
+      let image;
+      try { image = await loadImage(objectUrl); } finally { URL.revokeObjectURL(objectUrl); }
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const pageRegions = regions.filter(region => Number(region.page_no) === Number(page.page_no));
+      pageRegions.forEach(region => {
+        marks.filter(mark => mark.layout_box_id === region.layout_box_id).forEach(mark => drawMark(ctx, mark, region));
+        const score = answerScores.find(item => item.layout_box_id === region.layout_box_id);
+        if (score) drawScore(ctx, score, region);
+      });
+      const orientation = canvas.width >= canvas.height ? "landscape" : "portrait";
+      if (!pdf) pdf = new JsPDF({ orientation, unit: "px", format: [canvas.width, canvas.height], compress: true });
+      else pdf.addPage([canvas.width, canvas.height], orientation);
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, canvas.width, canvas.height, undefined, "FAST");
+    }
+    return pdf.output("blob");
+  }
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("答案画像を読み込めませんでした。"));
+      image.src = src;
+    });
+  }
+
+  function drawMark(ctx, mark, region) {
+    const x = (Number(region.x) || 0) + (Number(mark.x) || 0);
+    const y = (Number(region.y) || 0) + (Number(mark.y) || 0);
+    const width = Number(mark.width) || Number(mark.font_size) || 50;
+    const height = Number(mark.height) || width;
+    const color = mark.color || "#d00000";
+    ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = Number(mark.stroke_width) || 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if (mark.object_type === "circle") {
+      ctx.beginPath(); ctx.arc(x, y, Math.max(5, width / 2), 0, Math.PI * 2); ctx.stroke();
+    } else if (mark.object_type === "x") {
+      ctx.beginPath(); ctx.moveTo(x - width / 2, y - height / 2); ctx.lineTo(x + width / 2, y + height / 2); ctx.moveTo(x + width / 2, y - height / 2); ctx.lineTo(x - width / 2, y + height / 2); ctx.stroke();
+    } else if (mark.object_type === "triangle") {
+      ctx.beginPath(); ctx.moveTo(x, y - height / 2); ctx.lineTo(x - width / 2, y + height / 2); ctx.lineTo(x + width / 2, y + height / 2); ctx.closePath(); ctx.stroke();
+    } else if (mark.object_type === "double_circle" || mark.object_type === "text") {
+      ctx.font = "bold " + (Number(mark.font_size) || 42) + "px " + (mark.font_family || "sans-serif");
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(mark.object_type === "double_circle" ? "◎" : (mark.text_value || ""), x, y);
+    } else if (mark.object_type === "pen") {
+      let points = mark.points;
+      if (typeof points === "string") { try { points = JSON.parse(points); } catch (_) { points = []; } }
+      if (Array.isArray(points) && points.length > 1) {
+        ctx.beginPath();
+        points.forEach((point, index) => { const px = (Number(region.x) || 0) + (Number(point.x) || 0), py = (Number(region.y) || 0) + (Number(point.y) || 0); if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawScore(ctx, score, region) {
+    const x = (Number(region.x) || 0) + (Number(region.width) || 100) + 10;
+    const y = (Number(region.y) || 0) + (Number(region.height) || 50) / 2;
+    const size = Math.max(18, Math.min(42, (Number(region.height) || 50) * 0.25));
+    ctx.save(); ctx.fillStyle = "#d00000"; ctx.font = "bold " + size + "px sans-serif"; ctx.textBaseline = "middle"; ctx.fillText(String(Number(score.score) || 0) + "点", x, y); ctx.restore();
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob), link = document.createElement("a");
+    link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+})();

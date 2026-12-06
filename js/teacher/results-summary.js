@@ -601,7 +601,10 @@ async function loadBoxes() {
         box_type,
         box_role,
         page_no,
-        sort_order
+        sort_order,
+        major_no,
+        parent_box_id,
+        subtotal_group
         `
       )
       .eq(
@@ -718,7 +721,7 @@ async function loadStudents(
   students = [];
   for (let start = 0; start < ids.length; start += 300) {
     const { data, error } = await DB.from("students")
-      .select("id,student_no,name,municipality,school_name")
+      .select("id,student_no,name,grade,class_name,municipality,school_name")
       .in("id", ids.slice(start, start + 300));
     if (error) throw error;
     students.push(...(data || []));

@@ -18,6 +18,7 @@
   const csvCell = value => '"' + String(value == null ? "" : value).replaceAll('"', '""') + '"';
   const csvBlob = lines => new Blob(["\uFEFF" + lines.map(row => row.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const REPORT_LOGO_DATA = "data:image/jpeg;base64,${B64}";
 
   document.addEventListener("DOMContentLoaded", function () {
     const actions = document.querySelector(".results-actions");
@@ -247,8 +248,31 @@
 
   function reportShell(title, subtitle, body, width) {
     const node = document.createElement("article");
-    node.style.cssText = "width:" + (width || 1050) + "px;padding:34px 42px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
-    node.innerHTML = '<style>*{box-sizing:border-box}.report h1{text-align:center;font-size:25px;margin:0 0 12px;padding-bottom:12px;border-bottom:3px double #263746}.report .meta{font-size:11px;color:#5c6873;margin:10px 0 18px}.report table{width:100%;border-collapse:collapse;margin:12px 0}.report th,.report td{border:1px solid #cbd4dc;padding:7px 8px;font-size:11px}.report th{background:#edf1f5;text-align:center}.report td.num{text-align:right;white-space:nowrap}.report .total{font-size:20px;font-weight:800;text-align:center;background:#edf5fb}.report .section{font-size:15px;margin:22px 0 8px;padding:7px 10px;background:#eaf0f5;border-left:4px solid #476b86}.report .footer{font-size:9px;color:#77828c;text-align:right;margin-top:22px}</style><div class="report"><h1>' + esc(title) + '</h1><div class="meta">' + esc(subtitle) + '　／　作成日：' + new Date().toLocaleDateString("ja-JP") + '</div>' + body + '<div class="footer">テスト成績システム</div></div>';
+    node.className = "formal-report";
+    node.style.cssText = "width:" + (width || 794) + "px;min-height:1120px;padding:34px 38px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',sans-serif;box-sizing:border-box;";
+    node.innerHTML = '<style>
+      .formal-report *{box-sizing:border-box}
+      .formal-report .report-head{display:flex;justify-content:space-between;align-items:flex-start;min-height:48px;margin-bottom:8px}
+      .formal-report .report-date{font-size:10px;text-align:right;flex:1;padding-top:2px}
+      .formal-report .report-logo{width:150px;height:38px;object-fit:contain;object-position:right top;margin-left:12px}
+      .formal-report h1{text-align:center;font-size:21px;font-weight:800;letter-spacing:2px;margin:8px 0 12px;padding:7px 0;border-bottom:2px solid #222;border-top:1px solid #222}
+      .formal-report .meta{font-size:11px;color:#111;margin:8px 0 14px}
+      .formal-report table{width:100%;border-collapse:collapse;margin:9px 0 14px;table-layout:auto}
+      .formal-report th,.formal-report td{border:1px solid #333;padding:6px 7px;font-size:10.5px;vertical-align:middle}
+      .formal-report th{background:#e5f2f7;text-align:center;font-weight:700;white-space:nowrap}
+      .formal-report td.num{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+      .formal-report .total{font-size:18px;font-weight:800;text-align:center;background:#edf5f8}
+      .formal-report .section{font-size:14px;font-weight:800;margin:18px 0 7px;padding:4px 7px;border-left:4px solid #2786a8;border-bottom:1px solid #9aaeb7}
+      .formal-report .footer{font-size:9px;color:#555;text-align:right;margin-top:24px;border-top:1px solid #999;padding-top:6px}
+      .formal-report .student-info th{width:16%}
+      .formal-report .score-table th{background:#d8edf5}
+      .formal-report .note{font-size:9px;color:#555;margin:5px 0}
+      .formal-report .recipient{text-align:right;font-size:11px;margin:0 0 12px}
+    </style>
+    <div class="report-head"><div style="flex:1"></div><div class="report-date">発行日　' + new Date().toLocaleDateString("ja-JP") + '</div><img class="report-logo" src="' + REPORT_LOGO_DATA + '" alt="塾ロゴ"></div>
+    <h1>' + esc(title) + '</h1>
+    <div class="meta">' + esc(subtitle) + '</div>' + body +
+    '<div class="footer">成績資料　／　発行日：' + new Date().toLocaleDateString("ja-JP") + '</div>';
     return node;
   }
 
@@ -267,14 +291,29 @@
   }
 
   function buildStudentReport(row, notification) {
+    const student = row.student || {};
+    const issued = new Date().toLocaleDateString("ja-JP");
     const questionRows = boxes.map((box, i) => {
       const score = Number(row.questionScores[i]) || 0, max = n(box.points);
       return '<tr><td>' + esc(box.label || ("設問" + (i + 1))) + '</td><td class="num">' + fmt(score) + '</td><td class="num">' + fmt(max) + '</td><td class="num">' + (max > 0 ? (score / max * 100).toFixed(1) + "%" : "—") + '</td></tr>';
     }).join("");
     const title = notification ? "成績通知書" : "成績表";
-    const top = notification ? '<p style="text-align:right">保護者様</p><p>平素より本校の教育活動にご理解とご協力を賜り、ありがとうございます。</p><p>下記のとおり、定期試験の成績をお知らせいたします。</p>' : "";
-    const body = top + '<table><tr><th>氏名</th><td>' + esc(row.student.name) + '</td><th>生徒番号</th><td>' + esc(row.student.student_no) + '</td></tr><tr><th>テスト名</th><td colspan="3">' + esc(currentTest.name) + '</td></tr><tr><th>教科</th><td>' + esc(currentTest.subject) + '</td><th>学年・クラス</th><td>' + esc([currentTest.grade, currentTest.class_name].filter(Boolean).join("・")) + '</td></tr></table><table><tr><th>総合得点</th><td class="total">' + fmt(row.total) + " / " + fmt(row.maxScore) + ' 点</td><th>順位</th><td class="total">' + row.rank + ' 位</td></tr><tr><th>得点率</th><td>' + Number(row.percentage).toFixed(1) + '%</td><th>平均点</th><td>' + fmt(row.average) + ' 点</td></tr></table><h2 class="section">設問別成績</h2><table><thead><tr><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead><tbody>' + questionRows + '</tbody><tfoot><tr><th>合計</th><th>' + fmt(row.total) + '</th><th>' + fmt(row.maxScore) + '</th><th>' + Number(row.percentage).toFixed(1) + '%</th></tr></tfoot></table>' + (notification ? '<p style="margin-top:28px">今後とも、学習へのご支援をよろしくお願いいたします。</p><p style="text-align:right;margin-top:30px">テスト成績システム</p>' : '<h2 class="section">偏差値</h2><table><tr><th>全体</th><td>' + (row.standardScoreOverall == null ? "—" : fmt(row.standardScoreOverall)) + '</td><th>市区町村</th><td>' + (row.standardScoreMunicipality == null ? "—" : fmt(row.standardScoreMunicipality)) + '</td><th>学校</th><td>' + (row.standardScoreSchool == null ? "—" : fmt(row.standardScoreSchool)) + '</td></tr></table>');
-    return reportShell(title, "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || ""), body, 794);
+    const body =
+      (notification ? '<p class="recipient">保護者様</p>' : '') +
+      '<table class="student-info"><tr><th>教場</th><th>学年</th><th>クラス</th><th>氏名</th><th>在学校</th></tr><tr><td>' + esc(student.branch_name || student.school_branch || "—") +
+      '</td><td>' + esc(student.grade || currentTest.grade || "—") + '</td><td>' + esc(student.class_name || currentTest.class_name || "—") +
+      '</td><td style="text-align:center;font-weight:700">' + esc(student.name || "—") + '</td><td>' + esc(student.school_name || "—") + '</td></tr></table>' +
+      '<table><tr><th>テスト名</th><td colspan="3">' + esc(currentTest.name) + '</td></tr><tr><th>教科</th><td>' + esc(currentTest.subject || "—") +
+      '</td><th>実施日</th><td>' + esc(currentTest.test_date || "—") + '</td></tr></table>' +
+      '<h2 class="section">今回の成績</h2>' +
+      '<table class="score-table"><thead><tr><th>科目・設問</th><th>配点</th><th>得点</th><th>得点率</th></tr></thead><tbody>' +
+      questionRows + '</tbody><tfoot><tr><th>総合計</th><th class="num">' + fmt(row.maxScore) + '</th><th class="num">' + fmt(row.total) +
+      '</th><th class="num">' + Number(row.percentage).toFixed(1) + '%</th></tr></tfoot></table>' +
+      '<table><tr><th>受験者平均点</th><td class="num">' + fmt(row.average) + '点</td><th>順位</th><td class="num">' + row.rank + '位</td></tr>' +
+      '<tr><th>偏差値</th><td class="num">' + (row.standardScoreOverall == null ? "—" : fmt(row.standardScoreOverall)) +
+      '</td><th>得点率</th><td class="num">' + Number(row.percentage).toFixed(1) + '%</td></tr></table>' +
+      (notification ? '<p style="font-size:11px;margin-top:24px">今後とも、学習へのご支援をよろしくお願いいたします。</p>' : '');
+    return reportShell(title, "実施日：" + (currentTest.test_date || "—") + "　／　" + (currentTest.subject || "") + "　／　" + (currentTest.grade || "") + " " + (currentTest.class_name || ""), body, 794);
   }
 
   async function buildMarkedAnswerPdf(row, layoutBoxes, templatePages) {

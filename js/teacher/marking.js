@@ -2052,7 +2052,7 @@ function createMarkElement(mark, target) {
     element.style.width = "100%";
     element.style.height = "100%";
     element.style.transform = "none";
-    element.style.pointerEvents = "auto";
+    element.style.pointerEvents = "none";
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 1000 1000");

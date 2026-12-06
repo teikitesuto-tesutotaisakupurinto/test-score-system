@@ -634,16 +634,14 @@
           height,
           box_type,
           box_role,
+          parent_box_id,
+          subtotal_group,
           sort_order
           `
         )
         .eq(
           "test_id",
           testId
-        )
-        .eq(
-          "box_type",
-          "answer"
         )
         .order(
           "page_no",
@@ -667,14 +665,10 @@
 
 
     boxes =
-      (data || [])
-        .filter(box => {
-          const role = String(box.box_role || "").trim();
-          const label = String(box.label || "").trim();
-          return (role || "answer") === "answer" &&
-            !["QR", "氏名", "小計", "合計"].includes(label) &&
-            !/^(大問|小問|問[0-9])/.test(label);
-        });
+      (data || []).filter(box => {
+        const role = String(box.box_role || "").trim();
+        return ["answer", "subtotal", "total"].includes(role);
+      });
 
   }
 
@@ -1156,42 +1150,12 @@
     pageBoxes.forEach(
       box => {
 
-        const pageMarks =
-          marks.filter(
-            mark =>
-              mark.layout_box_id ===
-              box.id
-          );
-
-
-        pageMarks.forEach(
-          mark => {
-
-            drawMark(
-              context,
-              mark
-            );
-
-          }
-        );
-
-
-        const score =
-          scores.find(
-            item =>
-              item.layout_box_id ===
-              box.id
-          );
-
-
-        if (score) {
-
-          drawScore(
-            context,
-            box,
-            score.score
-          );
-
+        // 生徒向け答案には採点記号（○・×・△・◎・ペン）を一切描画しない。
+        // 点数は、先生が明示的に設定した小計枠・総点枠の内側だけに表示する。
+        const role = String(box.box_role || "").trim();
+        if (role === "subtotal" || role === "total") {
+          const score = calculateConfiguredBoxScore(box);
+          if (score != null) drawScore(context, box, score);
         }
 
       }
@@ -1336,383 +1300,53 @@
      SCORE
   ======================================================= */
 
-  function drawScore(
-    context,
-    box,
-    score
-  ) {
-
-    const x =
-      (
-        Number(
-          box.x
-        ) || 0
-      ) +
-      (
-        Number(
-          box.width
-        ) || 0
-      ) +
-      8;
-
-
-    const y =
-      (
-        Number(
-          box.y
-        ) || 0
-      ) +
-      (
-        Number(
-          box.height
-        ) || 0
-      ) /
-      2;
-
+  function drawScore(context, box, score) {
+    const x = Number(box.x) || 0;
+    const y = Number(box.y) || 0;
+    const width = Number(box.width) || 0;
+    const height = Number(box.height) || 0;
+    if (width <= 0 || height <= 0) return;
 
     context.save();
-
-
-    context.fillStyle =
-      "#d00000";
-
-
-    context.font =
-      "bold 28px sans-serif";
-
-
-    context.textBaseline =
-      "middle";
-
-
-    context.fillText(
-      `${formatNumber(
-        score
-      )}点`,
-      x,
-      y
-    );
-
-
+    context.beginPath();
+    context.rect(x, y, width, height);
+    context.clip();
+    context.fillStyle = "#d00000";
+    const fontSize = Math.max(12, Math.min(30, height * 0.62, width * 0.22));
+    context.font = `bold ${fontSize}px sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(`${formatNumber(score)}点`, x + width / 2, y + height / 2, Math.max(1, width - 8));
     context.restore();
-
   }
 
+  function calculateConfiguredBoxScore(targetBox) {
+    const role = String(targetBox.box_role || "").trim();
+    if (role === "total") {
+      const answerIds = new Set(boxes.filter(box => String(box.box_role || "answer") === "answer").map(box => box.id));
+      return scores.filter(row => answerIds.has(row.layout_box_id))
+        .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+    }
+    if (role !== "subtotal") return null;
 
-  /* =======================================================
-     IMAGE
-  ======================================================= */
-
-  function loadImage(
-    url
-  ) {
-
-    return new Promise(
-      (
-        resolve,
-        reject
-      ) => {
-
-        const image =
-          new Image();
-
-        image.crossOrigin = "anonymous";
-
-        image.onload =
-          () =>
-            resolve(
-              image
-            );
-
-
-        image.onerror =
-          () =>
-            reject(
-              new Error(
-                "答案画像を読み込めませんでした。"
-              )
-            );
-
-
-        image.src =
-          url;
-
+    let childIds = new Set([targetBox.id]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const box of boxes) {
+        if (box.parent_box_id && childIds.has(box.parent_box_id) && !childIds.has(box.id)) {
+          childIds.add(box.id);
+          changed = true;
+        }
       }
-    );
-
-  }
-
-
-  /* =======================================================
-     EMPTY
-  ======================================================= */
-
-  function showNoResult() {
-
-    const summary =
-      document.getElementById(
-        "resultSummary"
-      );
-
-
-    if (summary) {
-
-      summary.innerHTML = `
-
-        <div class="empty-state">
-
-          採点結果がまだ確定していません。
-
-        </div>
-
-      `;
-
     }
-
-
-    const pages =
-      document.getElementById(
-        "markedPages"
-      );
-
-
-    if (pages) {
-
-      pages.innerHTML =
-        "";
-
+    let subtotalRows = scores.filter(row => childIds.has(row.layout_box_id));
+    if (!subtotalRows.length && targetBox.subtotal_group != null) {
+      const groupIds = new Set(boxes.filter(box =>
+        String(box.box_role || "") === "answer" &&
+        Number(box.subtotal_group) === Number(targetBox.subtotal_group)
+      ).map(box => box.id));
+      subtotalRows = scores.filter(row => groupIds.has(row.layout_box_id));
     }
-
+    return subtotalRows.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
   }
-
-
-  /* =======================================================
-     ERROR
-  ======================================================= */
-
-  function showError(
-    message
-  ) {
-
-    const element =
-      document.getElementById(
-        "resultSummary"
-      );
-
-
-    if (element) {
-
-      element.innerHTML = `
-
-        <div
-          class="empty-state"
-          style="color:#b42318;"
-        >
-
-          ${escapeHtml(
-            message
-          )}
-
-        </div>
-
-      `;
-
-      return;
-
-    }
-
-  }
-
-
-  /* =======================================================
-     HELPERS
-  ======================================================= */
-
-  function setText(
-    id,
-    value
-  ) {
-
-    const element =
-      document.getElementById(
-        id
-      );
-
-
-    if (element) {
-
-      element.textContent =
-        value;
-
-    }
-
-  }
-
-
-  function formatNumber(
-    value
-  ) {
-
-    const n =
-      Number(
-        value
-      );
-
-
-    if (
-      !Number.isFinite(
-        n
-      )
-    ) {
-
-      return "0";
-
-    }
-
-
-    return Number.isInteger(
-      n
-    )
-      ? String(n)
-      : n.toFixed(1);
-
-  }
-
-
-  function formatDate(
-    value
-  ) {
-
-    const date =
-      new Date(
-        value
-      );
-
-
-    if (
-      Number.isNaN(
-        date.getTime()
-      )
-    ) {
-
-      return "";
-
-    }
-
-
-    return date.toLocaleString(
-      "ja-JP"
-    );
-
-  }
-
-
-  function escapeHtml(
-    value
-  ) {
-
-    return String(
-      value ??
-      ""
-    )
-      .replaceAll(
-        "&",
-        "&amp;"
-      )
-      .replaceAll(
-        "<",
-        "&lt;"
-      )
-      .replaceAll(
-        ">",
-        "&gt;"
-      )
-      .replaceAll(
-        '"',
-        "&quot;"
-      )
-      .replaceAll(
-        "'",
-        "&#039;"
-      );
-
-  }
-
-
-
-  /* =======================================================
-     PREVIOUS TEST COMPARISON
-  ======================================================= */
-  async function loadPreviousComparison() {
-    const container = document.getElementById("previousComparison");
-    if (!container || !answer || !test?.test_date || !test?.subject) return;
-
-    const { data: previousTests, error: testsError } = await supabaseClient
-      .from("tests")
-      .select("id,name,test_date,subject,grade")
-      .eq("subject", test.subject)
-      .eq("grade", test.grade)
-      .eq("results_published", true)
-      .lt("test_date", test.test_date)
-      .order("test_date", { ascending: false })
-      .limit(1);
-
-    if (testsError) throw testsError;
-    const previous = previousTests?.[0];
-    if (!previous) return;
-
-    const { data: previousAnswer, error: answerError } = await supabaseClient
-      .from("answer_sheets")
-      .select("id")
-      .eq("test_id", previous.id)
-      .eq("student_id", student.id)
-      .eq("status", "published")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (answerError) throw answerError;
-    if (!previousAnswer) return;
-
-    const { data: previousScores, error: scoresError } = await supabaseClient
-      .from("canonical_answer_scores")
-      .select("score,status")
-      .eq("answer_sheet_id", previousAnswer.id)
-      .eq("status", "marked");
-
-    if (scoresError) throw scoresError;
-
-    const { data: previousBoxes, error: boxesError } = await supabaseClient
-      .from("layout_boxes")
-      .select("points,label,box_role")
-      .eq("test_id", previous.id)
-      .eq("box_type", "answer");
-
-    if (boxesError) throw boxesError;
-
-    const previousTotal = (previousScores || []).reduce((sum, row) => sum + (Number(row.score) || 0), 0);
-    const previousMax = (previousBoxes || []).filter(row => {
-      const role = String(row.box_role || "").trim();
-      const label = String(row.label || "").trim();
-      return (role || "answer") === "answer" &&
-        !["QR","氏名","小計","合計"].includes(label) &&
-        !/^(大問|小問|問[0-9])/.test(label);
-    }).reduce((sum, row) => sum + (Number(row.points) || 0), 0);
-    const currentTotal = scores.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
-    const currentMax = boxes.reduce((sum, row) => sum + (Number(row.points) || 0), 0);
-    const difference = currentTotal - previousTotal;
-    const sign = difference > 0 ? "+" : "";
-    container.style.display = "";
-    container.innerHTML = `
-      <div class="student-result-card-title">前回テストとの比較</div>
-      <p>${escapeHtml(previous.name || "前回テスト")}（${escapeHtml(previous.test_date || "")}）との比較</p>
-      <div class="previous-comparison-grid">
-        <div class="previous-comparison-item"><div class="previous-comparison-label">今回の得点</div><div class="previous-comparison-value">${formatNumber(currentTotal)} / ${formatNumber(currentMax)}点</div></div>
-        <div class="previous-comparison-item"><div class="previous-comparison-label">前回の得点</div><div class="previous-comparison-value">${formatNumber(previousTotal)} / ${formatNumber(previousMax)}点</div></div>
-        <div class="previous-comparison-item"><div class="previous-comparison-label">前回比</div><div class="previous-comparison-value">${sign}${formatNumber(difference)}点</div></div>
-      </div>`;
-  }
-
-  initialize();
-
-})();

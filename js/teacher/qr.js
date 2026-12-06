@@ -177,17 +177,17 @@ async function downloadSelectedQrPdf(){
     const bandY=slot*bandHeight;
     // Header: original left logo/test-name block is preserved.
     if(logo){
-     const maxW=64.8,maxH=12.7,ratio=Math.min(maxW/logo.width,maxH/logo.height);
+     const maxW=35,maxH=12.7,ratio=Math.min(maxW/logo.width,maxH/logo.height);
      const w=logo.width*ratio,h=logo.height*ratio;
-     pdf.addImage(logo.data,"PNG",15,bandY+1.32,w,h,undefined,"NONE");
+     pdf.addImage(logo.data,"PNG",20,bandY+(20-h)/2,w,h,undefined,"NONE");
     }
     pdf.setFont("HeiseiKakuGo-W5","normal");pdf.setFontSize(12);pdf.setTextColor(0,0,0);
-    if(testName)pdf.text(testName.slice(0,55),15,bandY+17,{maxWidth:90});
+    if(testName)pdf.text(testName.slice(0,55),20+(logo?40:0),bandY+13,{maxWidth:75});
     // Only the grade/class/name block is right-aligned, as requested.
     pdf.setFontSize(9.75);
     const gradeClass=[student.grade||"未設定",student.class_name||"未設定"].join("　");
-    pdf.text(gradeClass,195,bandY+10.5,{align:"right",maxWidth:50});
-    pdf.text(String(student.name||""),195,bandY+16.5,{align:"right",maxWidth:50});
+    pdf.text(gradeClass,190,bandY+9.5,{align:"right",maxWidth:50});
+    pdf.text(String(student.name||""),190,bandY+16,{align:"right",maxWidth:50});
     for(let n=0;n<15;n++){
      const col=n%5,row=Math.floor(n/5);
      const sx=gridLeft+col*colStep,sy=bandY+24+row*rowStep;

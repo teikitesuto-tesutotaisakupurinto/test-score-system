@@ -985,10 +985,12 @@ function renderBox(
     sourceHeight
   );
 
-  const x = region ? Number(region.x) : mappedBox.x;
-  const y = region ? Number(region.y) : mappedBox.y;
-  const width = region ? Number(region.width) : mappedBox.width;
-  const height = region ? Number(region.height) : mappedBox.height;
+  // 表示枠は常に「解答用紙・枠設定」で保存したlayout_boxesを基準にする。
+  // 既存クロップの座標で上書きすると、設定枠と表示枠がずれるため使用しない。
+  const x = mappedBox.x;
+  const y = mappedBox.y;
+  const width = mappedBox.width;
+  const height = mappedBox.height;
 
 
   element.style.left =

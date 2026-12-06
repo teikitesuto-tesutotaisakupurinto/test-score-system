@@ -283,7 +283,7 @@ using (
 )
 with check (
   bucket_id in ('answer-files','student-answers','test-files','model-answers')
-  and public.my_role() = 'teacher'::public.user_role
+  and public.my_role()::text IN ('teacher', 'admin')
 );
 
 -- A student can fetch only file objects explicitly referenced by their own

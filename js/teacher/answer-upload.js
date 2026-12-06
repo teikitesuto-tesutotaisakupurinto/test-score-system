@@ -528,7 +528,7 @@ async function scanQrAcrossPages(pages) {
     // まずページ全体を標準条件で確認する。
     try {
       const fullData = baseContext.getImageData(0, 0, base.width, base.height);
-      const fullResult = jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
+      const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
       if (fullResult?.data) addValue(fullResult.data);
     } catch (error) {
       console.warn("QR全体スキャンをスキップしました。", error);

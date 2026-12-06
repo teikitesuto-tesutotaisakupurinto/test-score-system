@@ -202,10 +202,10 @@ async function downloadSelectedQrPdf(){
     pdf.setFont("NotoSansJP","normal");pdf.setFontSize(9);pdf.setTextColor(0,0,0);
     if(testName)pdf.text(testName.slice(0,55),20,bandY+17,{maxWidth:75});
     // Only the grade/class/name block is right-aligned, as requested.
-    pdf.setFontSize(9.75);
+    pdf.setFontSize(5.5);
     const gradeClass=[student.grade||"未設定",student.class_name||"未設定"].join("　");
-    pdf.text(gradeClass,157,bandY+9.5,{align:"right",maxWidth:50});
-    pdf.text(String(student.name||""),157,bandY+16,{align:"right",maxWidth:50});
+    pdf.text(gradeClass,157,bandY+8.5,{align:"right",maxWidth:50});
+    pdf.text(String(student.name||""),157,bandY+12.5,{align:"right",maxWidth:50});
     for(let n=0;n<15;n++){
      const col=n%5,row=Math.floor(n/5);
      const sx=gridLeft+col*colStep,sy=bandY+24+row*rowStep;

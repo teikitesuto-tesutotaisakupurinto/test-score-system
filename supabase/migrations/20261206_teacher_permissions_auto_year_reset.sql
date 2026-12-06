@@ -38,15 +38,18 @@ CREATE TRIGGER trg_assign_current_academic_year_to_test BEFORE INSERT ON public.
 FOR EACH ROW EXECUTE FUNCTION public.assign_current_academic_year_to_test();
 
 CREATE OR REPLACE FUNCTION public.get_test_storage_paths(p_test_id uuid)
-RETURNS TABLE(bucket_id text,object_path text) LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,public,storage AS $$
+RETURNS TABLE(bucket_id text,object_path text)
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,storage AS $$
 BEGIN
  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text,'')<>'teacher' THEN RAISE EXCEPTION '先生権限が必要です。'; END IF;
- RETURN QUERY SELECT 'test-files'::text,a.original_file_path::text FROM public.answer_sheets a WHERE a.test_id=p_test_id AND a.original_file_path IS NOT NULL;
- RETURN QUERY SELECT 'test-files'::text,p.file_path::text FROM public.answer_sheet_pages p JOIN public.answer_sheets a ON a.id=p.answer_sheet_id WHERE a.test_id=p_test_id AND p.file_path IS NOT NULL;
- RETURN QUERY SELECT 'student-answers'::text,r.image_path::text FROM public.answer_regions r JOIN public.answer_sheets a ON a.id=r.answer_sheet_id WHERE a.test_id=p_test_id AND r.image_path IS NOT NULL;
- RETURN QUERY SELECT 'test-files'::text,p.file_path::text FROM public.test_pages p WHERE p.test_id=p_test_id AND p.file_path IS NOT NULL;
- RETURN QUERY SELECT 'test-files'::text,p.file_path::text FROM public.test_model_pages p WHERE p.test_id=p_test_id AND p.file_path IS NOT NULL;
+ RETURN QUERY SELECT o.bucket_id,a.original_file_path FROM public.answer_sheets a JOIN storage.objects o ON o.name=a.original_file_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,a.rendered_file_path FROM public.answer_sheets a JOIN storage.objects o ON o.name=a.rendered_file_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.answer_sheet_pages p JOIN public.answer_sheets a ON a.id=p.answer_sheet_id JOIN storage.objects o ON o.name=p.file_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,r.image_path FROM public.answer_regions r JOIN public.answer_sheets a ON a.id=r.answer_sheet_id JOIN storage.objects o ON o.name=r.image_path WHERE a.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.image_path FROM public.test_pages p JOIN storage.objects o ON o.name=p.image_path WHERE p.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.test_pages p JOIN storage.objects o ON o.name=p.file_path WHERE p.test_id=p_test_id AND p.file_path IS NOT NULL;
+ RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.test_model_pages p JOIN storage.objects o ON o.name=p.file_path WHERE p.test_id=p_test_id;
+ RETURN QUERY SELECT o.bucket_id,p.image_path FROM public.model_answer_pages p JOIN storage.objects o ON o.name=p.image_path WHERE p.test_id=p_test_id;
 END; $$;
 REVOKE ALL ON FUNCTION public.get_test_storage_paths(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.get_test_storage_paths(uuid) TO authenticated;
@@ -58,7 +61,7 @@ GRANT EXECUTE ON FUNCTION public.get_test_storage_paths(uuid) TO authenticated;
 CREATE OR REPLACE FUNCTION public.reset_test_data(p_test_id uuid,p_confirmation text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE v_table text; v_deleted integer:=0; v_rows integer;
-v_child_tables text[]:=ARRAY['answer_regions','answer_sheet_pages','mark_objects','scores'];
+v_child_tables text[]:=ARRAY['answer_regions','answer_sheet_pages','mark_objects','scores','mark_objects_legacy_backup'];
 v_test_tables text[]:=ARRAY['test_publications','test_statistics','item_statistics','student_test_results','viewpoint_results','test_model_pages','model_answer_pages','test_pages','layout_boxes','questions','qr_stickers','qr_sticker_batches','answer_sheets'];
 BEGIN
  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text,'')<>'teacher' THEN RAISE EXCEPTION '先生権限が必要です。'; END IF;

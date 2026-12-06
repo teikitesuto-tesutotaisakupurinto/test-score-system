@@ -138,32 +138,7 @@
       data,
       error
     } =
-      await supabaseClient
-        .from(
-          "student_published_tests"
-        )
-        .select(
-          `
-          id,
-          name,
-          subject,
-          grade,
-          class_name,
-          max_score,
-          results_published,
-          results_published_at
-          `
-        )
-        .eq(
-          "results_published",
-          true
-        )
-        .order(
-          "results_published_at",
-          {
-            ascending:false
-          }
-        );
+      await supabaseClient.rpc("get_student_visible_tests");
 
 
     if (error) {
@@ -286,50 +261,17 @@
         </div>
 
 
-        <div
-          style="
-            margin-top:8px;
-            color:#666;
-            font-size:12px;
-          "
-        >
-
-          公開：
-          ${escapeHtml(
-            publishedAt
-          )}
-
+        <div style="margin-top:8px;color:#666;font-size:12px;">
+          ${test.results_published ? "成績公開：" + escapeHtml(publishedAt) : "答案を受け付けました。採点前の答案を確認できます。"}
         </div>
 
-
-        <div
-          style="
-            display:flex;
-            gap:7px;
-            flex-wrap:wrap;
-            margin-top:12px;
-          "
-        >
-
-          <a
-            href="/student/tests/result?test=${encodeURIComponent(
-              test.id
-            )}"
-            class="btn btn-primary"
-          >
-            成績を見る
-          </a>
-
-
-          <a
-            href="/student/tests/answer?test=${encodeURIComponent(
-              test.id
-            )}"
-            class="btn"
-          >
-            答案画像
-          </a>
-
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;">
+          ${test.results_published ? `
+            <a href="/student/tests/result?test=${encodeURIComponent(test.id)}" class="btn btn-primary">成績を見る</a>
+            <a href="/student/tests/answer?test=${encodeURIComponent(test.id)}" class="btn">答案画像</a>
+          ` : `
+            <a href="/student/tests/answer?test=${encodeURIComponent(test.id)}" class="btn btn-primary">アップロード答案を見る</a>
+          `}
         </div>
 
       </article>

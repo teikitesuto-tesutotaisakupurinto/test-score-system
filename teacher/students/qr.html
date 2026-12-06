@@ -45,13 +45,13 @@
 .status.error{color:#b42318}
 .qr-grid{display:none}
 .qr-print-sheets{position:absolute;left:-20000px;top:0}
-.qr-print-page{box-sizing:border-box;width:794px;height:1123px;margin:0;padding:0;background:#fff;display:grid;grid-template-rows:repeat(3,374.333px);overflow:hidden;break-after:page;page-break-after:always;font-family:Arial,"Noto Sans JP",sans-serif;font-weight:400!important}
+.qr-print-page{box-sizing:border-box;width:794px;height:1123px;margin:0;padding:0;background:#fff;display:grid;grid-template-rows:repeat(3,374.333px);overflow:hidden;break-after:page;page-break-after:always;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:400!important}
 .qr-print-band{box-sizing:border-box;position:relative;width:794px;height:374.333px;min-height:374.333px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden;background:#fff;font-weight:400!important}
 .qr-print-header{box-sizing:border-box;position:relative;width:794px;height:90.72px;flex:0 0 90.72px;margin:0;padding:0;font-weight:400!important}
-.qr-print-header-left{position:absolute;left:75.6px;top:0;width:430px;height:75.6px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:18.9px;font-weight:400!important}
-.qr-print-logo{width:132.3px;height:48px;flex:0 0 132.3px;display:flex;align-items:center;justify-content:flex-start;overflow:hidden}
-.qr-print-logo img{display:block;max-width:132.3px;max-height:48px;width:auto;height:auto;object-fit:contain;object-position:left center}
-.qr-print-test-name{box-sizing:border-box;width:255px;height:22.68px;margin:0;font-size:16px;line-height:22.68px;font-weight:400!important;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#000}
+.qr-print-header-left{position:absolute;left:75.6px;top:0;width:300px;height:75.6px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5mm;font-weight:400!important}
+.qr-print-logo{width:132.3px;height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:flex-start;overflow:hidden}
+.qr-print-logo img{display:block;max-width:132.3px;max-height:40px;width:auto;height:auto;object-fit:contain;object-position:left center}
+.qr-print-test-name{box-sizing:border-box;width:255px;height:18px;margin:0;font-size:13px;line-height:18px;font-weight:400!important;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#000}
 .qr-print-student-meta{box-sizing:border-box;position:absolute;right:75.6px;top:0;width:190px;height:75.6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right;font-size:13px;line-height:1.55;color:#000;font-weight:400!important}
 .qr-print-student-meta div{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400!important}
 .qr-print-label-grid{box-sizing:border-box;width:642.52px;height:264.57px;display:grid;grid-template-columns:repeat(5,113.39px);grid-template-rows:repeat(3,75.59px);column-gap:18.9px;row-gap:18.9px;justify-content:center;align-content:center;margin:0}
@@ -230,7 +230,7 @@
 
 <script src="/js/lib/qrcode.js?v=20261128local1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-<script src="/js/teacher/qr.js?v=20261206-japanesefont4"></script>
+<script src="/js/teacher/qr.js?v=20261206-qr-gothic-underlogo5"></script>
 
 
 <script src="/js/common-sidebar.js?v=20261126layout"></script>

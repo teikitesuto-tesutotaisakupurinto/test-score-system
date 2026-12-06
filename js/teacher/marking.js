@@ -1980,11 +1980,13 @@ function createMarkElement(mark, target) {
 
 async function placeMark(event, target, answer, question, type) {
   const rect = target.getBoundingClientRect();
-  const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
-  const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / Math.max(1, rect.height)));
-  const markFontSize = Number($("markFontSize")?.value) || 32;
-  const widthRatio = Math.max(0.04, Math.min(0.3, markFontSize / Math.max(1, rect.width)));
-  const heightRatio = Math.max(0.04, Math.min(0.3, markFontSize / Math.max(1, rect.height)));
+  // 各カードは登録済みの解答枠を切り出した画像。記号は枠の中心へ配置し、枠寸法に合わせて縮小する。
+  const x = 0.5;
+  const y = 0.5;
+  const requestedSize = Number($("markFontSize")?.value) || 32;
+  const fitSize = Math.max(10, Math.min(requestedSize, rect.width * 0.72, rect.height * 0.72));
+  const widthRatio = fitSize / Math.max(1, rect.width);
+  const heightRatio = fitSize / Math.max(1, rect.height);
   const mark = {
     id: crypto.randomUUID(),
     answer_sheet_id: answer.id,

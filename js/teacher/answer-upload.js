@@ -653,8 +653,8 @@ async function readQrOnlyFromConfiguredRegions(pages) {
     .eq("box_type", "qr");
   if (boxError) throw boxError;
   if (!qrBoxes?.length) {
-    console.warn("このテストにはQR読み取り枠が設定されていません。答案は未紐付けで保存します。");
-    return [];
+    console.warn("このテストにはQR読み取り枠がないため、答案全体からQRを読み取ります。");
+    return await scanQrAcrossPages(pages);
   }
   if (typeof jsQR !== "function") throw new Error("QR読み取りライブラリ(jsQR)を読み込めませんでした。");
 

@@ -388,7 +388,7 @@
           const py = (Number(region.y) || 0) + (pointNormalized ? Number(point.y) * Number(region.height || 0) : Number(point.y || 0));
           if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         });
-        if (pointNormalized) ctx.lineWidth = Math.max(2, Number(region.width || 0) * (Number(mark.stroke_width) || 3) / 150);
+        if (pointNormalized) ctx.lineWidth = Math.max(2, Number(region.width || 0) * (Number(mark.stroke_width) || 3) / 500);
         ctx.stroke();
       }
     }

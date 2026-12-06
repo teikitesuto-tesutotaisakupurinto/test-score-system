@@ -33,7 +33,6 @@
 <div class="page-header"><h1>システム管理</h1></div>
 <section class="admin-card">
 <h2>全機能へのアクセス</h2>
-<p>管理者は先生と同じ採点・答案・テスト・成績機能を利用でき、全クラス・全生徒・全テスト・全答案を横断して管理できます。</p>
 <div class="admin-links">
 <a class="btn btn-primary" href="/teacher/dashboard">業務ダッシュボード</a>
 <a class="btn" href="/teacher/students">全生徒</a>
@@ -49,7 +48,6 @@
 
 <section class="admin-card">
 <h2>年度管理</h2>
-<p>新年度を開始しても、過年度のテスト・答案・成績は削除されません。年度を切り替えると、新しく作成するテストが新年度に登録されます。</p>
 <div id="academicYearList" class="admin-year-list">年度を読み込んでいます...</div>
 <h3>新年度を開始</h3>
 <div class="admin-form">
@@ -63,7 +61,6 @@
 
 <section class="admin-card admin-danger">
 <h2>テスト・答案データの初期化</h2>
-<p>選択したテストの答案・クロップ・採点記号・得点・テスト設定を削除します。生徒・クラス・ログイン情報・年度は保持します。Storage上の原本ファイルも先に削除します。</p>
 <div class="admin-form">
 <div><label for="resetTestSelect">対象テスト</label><select id="resetTestSelect"><option value="">読み込み中...</option></select></div>
 <div><label for="resetTestConfirm">確認文字列（RESET TEST DATA）</label><input id="resetTestConfirm" autocomplete="off"></div>
@@ -71,7 +68,6 @@
 </div>
 <div id="resetTestStatus" class="admin-status" aria-live="polite"></div>
 <hr>
-<p><strong>全テストの初期化</strong>：すべてのテスト・答案・採点データを削除します。生徒・クラス・ログイン情報・年度は残ります。</p>
 <div class="admin-form">
 <div><label for="resetAllConfirm">確認文字列（RESET ALL TEST DATA）</label><input id="resetAllConfirm" autocomplete="off"></div>
 <div><button id="resetAllButton" class="btn" type="button">全テストデータを初期化</button></div>

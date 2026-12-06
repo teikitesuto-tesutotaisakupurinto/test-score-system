@@ -701,20 +701,12 @@
       );
 
 
-    const total =
-      scores.reduce(
-        (
-          sum,
-          score
-        ) =>
-          sum +
-          (
-            Number(
-              score.score
-            ) || 0
-          ),
-        0
-      );
+    const answerBoxIds = new Set(
+      boxes.filter(box => String(box.box_role || "answer") === "answer").map(box => box.id)
+    );
+    const total = scores
+      .filter(score => answerBoxIds.has(score.layout_box_id))
+      .reduce((sum, score) => sum + (Number(score.score) || 0), 0);
 
 
     const max =

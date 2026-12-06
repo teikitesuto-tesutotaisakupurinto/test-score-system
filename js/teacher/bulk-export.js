@@ -250,7 +250,7 @@
     const node = document.createElement("article");
     node.className = "formal-report";
     node.style.cssText = "width:" + (width || 794) + "px;min-height:1120px;padding:34px 38px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',sans-serif;box-sizing:border-box;";
-    node.innerHTML = '<style>
+    node.innerHTML = `<style>
       .formal-report *{box-sizing:border-box}
       .formal-report .report-head{display:flex;justify-content:space-between;align-items:flex-start;min-height:48px;margin-bottom:8px}
       .formal-report .report-date{font-size:10px;text-align:right;flex:1;padding-top:2px}
@@ -269,10 +269,10 @@
       .formal-report .note{font-size:9px;color:#555;margin:5px 0}
       .formal-report .recipient{text-align:right;font-size:11px;margin:0 0 12px}
     </style>
-    <div class="report-head"><div style="flex:1"></div><div class="report-date">発行日　' + new Date().toLocaleDateString("ja-JP") + '</div><img class="report-logo" src="' + REPORT_LOGO_DATA + '" alt="塾ロゴ"></div>
-    <h1>' + esc(title) + '</h1>
-    <div class="meta">' + esc(subtitle) + '</div>' + body +
-    '<div class="footer">成績資料　／　発行日：' + new Date().toLocaleDateString("ja-JP") + '</div>';
+    <div class="report-head"><div style="flex:1"></div><div class="report-date">発行日　${new Date().toLocaleDateString("ja-JP")}</div><img class="report-logo" src="${REPORT_LOGO_DATA}" alt="塾ロゴ"></div>
+    <h1>${esc(title)}</h1>
+    <div class="meta">${esc(subtitle)}</div>${body}
+    <div class="footer">成績資料　／　発行日：${new Date().toLocaleDateString("ja-JP")}</div>`;
     return node;
   }
 

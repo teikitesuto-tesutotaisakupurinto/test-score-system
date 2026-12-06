@@ -8,6 +8,8 @@
 let DB = null;
 
 let allTests = [];
+let academicYears = [];
+let selectedAcademicYearId = "";
 
 
 /* =========================================================
@@ -60,7 +62,7 @@ async function initializeTests() {
 
     setupEvents();
 
-
+    await loadAcademicYears();
     await loadTests();
 
 
@@ -98,6 +100,11 @@ function setupEvents() {
     );
 
 
+  document.getElementById("academicYearFilter")?.addEventListener("change", event => {
+    selectedAcademicYearId = event.target.value;
+    renderTests();
+  });
+
   document
     .getElementById(
       "statusFilter"
@@ -128,51 +135,40 @@ function setupEvents() {
    LOAD
 ========================================================= */
 
+async function loadAcademicYears() {
+  const { data, error } = await DB.from("academic_years")
+    .select("id,name,start_date,end_date,is_current")
+    .order("start_date", { ascending: false })
+    .order("name", { ascending: false });
+  if (error) throw error;
+  academicYears = data || [];
+  const select = document.getElementById("academicYearFilter");
+  if (!select) return;
+  select.innerHTML = '<option value="">すべての年度</option>' +
+    academicYears.map(year => '<option value="' + escapeHtml(year.id) + '">' +
+      escapeHtml(year.name) + (year.is_current ? "（現年度）" : "（過年度）") + '</option>').join("");
+  const requested = new URLSearchParams(location.search).get("year");
+  const current = academicYears.find(year => year.is_current);
+  selectedAcademicYearId = academicYears.some(year => year.id === requested)
+    ? requested
+    : (current?.id || "");
+  select.value = selectedAcademicYearId;
+}
+
 async function loadTests() {
-
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "tests"
-      )
-      .select(
-        `
-        id,
-        name,
-        subject,
-        grade,
-        class_name,
-        test_date,
-        max_score,
-        status,
-        results_published,
-        created_at
-        `
-      )
-      .order(
-        "created_at",
-        {
-          ascending:false
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
+  allTests = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await DB.from("tests")
+      .select("id,name,subject,grade,class_name,test_date,max_score,status,results_published,created_at,academic_year_id")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    allTests.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
-
-
-  allTests =
-    data || [];
-
-
   renderTests();
-
 }
 
 
@@ -216,6 +212,8 @@ function renderTests() {
   const filtered =
     allTests.filter(
       test => {
+
+        if (selectedAcademicYearId && test.academic_year_id !== selectedAcademicYearId) return false;
 
         const target =
           [

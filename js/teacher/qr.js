@@ -120,10 +120,12 @@ async function loadQrLogoDataForPdf(){
  if(!qrLogoUrl)return null;
  const img=new Image();img.crossOrigin="anonymous";
  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("ロゴ画像を読み込めません。"));img.src=qrLogoUrl;});
+ const sourceWidth=img.naturalWidth||img.width,sourceHeight=img.naturalHeight||img.height;
+ if(!sourceWidth||!sourceHeight)throw new Error("ロゴ画像のサイズを取得できません。");
+ const scale=Math.min(3,6000/Math.max(sourceWidth,sourceHeight));
  const canvas=document.createElement("canvas");
- canvas.width=img.naturalWidth||img.width;canvas.height=img.naturalHeight||img.height;
- if(!canvas.width||!canvas.height)throw new Error("ロゴ画像のサイズを取得できません。");
- const ctx=canvas.getContext("2d",{alpha:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ canvas.width=Math.max(1,Math.round(sourceWidth*scale));canvas.height=Math.max(1,Math.round(sourceHeight*scale));
+ const ctx=canvas.getContext("2d",{alpha:true});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(img,0,0,canvas.width,canvas.height);
  return {data:canvas.toDataURL("image/png"),width:canvas.width,height:canvas.height};
 }
 function drawQrCodePdf(pdf,value,x,y,size){
@@ -163,7 +165,6 @@ async function downloadSelectedQrPdf(){
  try{
   setStatus("PDFを作成しています...");
   const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
-  pdf.addFont("HeiseiKakuGo-W5","HeiseiKakuGo-W5","normal");
   pdf.setFont("HeiseiKakuGo-W5","normal");
   const logo=await loadQrLogoDataForPdf();
   const testName=String(document.getElementById("testName")?.value||"").trim();

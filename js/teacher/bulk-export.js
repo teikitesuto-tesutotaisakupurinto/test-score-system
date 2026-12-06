@@ -297,6 +297,16 @@
       const score = Number(row.questionScores[i]) || 0, max = n(box.points);
       return '<tr><td>' + esc(box.label || ("設問" + (i + 1))) + '</td><td class="num">' + fmt(score) + '</td><td class="num">' + fmt(max) + '</td><td class="num">' + (max > 0 ? (score / max * 100).toFixed(1) + "%" : "—") + '</td></tr>';
     }).join("");
+    const maxForDistribution = Math.max(1, Number(row.maxScore) || 1);
+    const distribution = Array.from({length:10},(_,i)=>({low:i*maxForDistribution/10,high:(i+1)*maxForDistribution/10,count:0}));
+    rows.forEach(item=>{const value=Math.max(0,Number(item.total)||0);const index=Math.min(9,Math.max(0,Math.floor(value/maxForDistribution*10)));distribution[index].count++;});
+    const peak=Math.max(1,...distribution.map(item=>item.count));
+    const distributionRows=distribution.slice().reverse().map((item,index)=>{
+      const actualIndex=9-index;
+      const mine=Math.min(9,Math.max(0,Math.floor((Number(row.total)||0)/maxForDistribution*10)));
+      const barWidth=Math.round(item.count/peak*100);
+      return '<tr><td class="num">'+fmt(item.low)+' ～ '+fmt(item.high)+'</td><td class="num">'+item.count+'</td><td><div style="height:8px;background:#e8edf0;width:100%"><div style="height:8px;background:#267fa1;width:'+barWidth+'%"></div></div></td><td class="num" style="color:'+(actualIndex===mine?'#c62828':'#111')+';font-weight:700">'+(actualIndex===mine?'★':'')+'</td></tr>';
+    }).join("");
     const title = notification ? "成績通知書" : "成績表";
     const body =
       (notification ? '<p class="recipient">保護者様</p>' : '') +
@@ -312,6 +322,7 @@
       '<table><tr><th>受験者平均点</th><td class="num">' + fmt(row.average) + '点</td><th>順位</th><td class="num">' + row.rank + '位</td></tr>' +
       '<tr><th>偏差値</th><td class="num">' + (row.standardScoreOverall == null ? "—" : fmt(row.standardScoreOverall)) +
       '</td><th>得点率</th><td class="num">' + Number(row.percentage).toFixed(1) + '%</td></tr></table>' +
+      '<h2 class="section">得点分布</h2><table><thead><tr><th>得点範囲</th><th>人数</th><th>分布</th><th>本人</th></tr></thead><tbody>' + distributionRows + '</tbody></table>' +
       (notification ? '<p style="font-size:11px;margin-top:24px">今後とも、学習へのご支援をよろしくお願いいたします。</p>' : '');
     return reportShell(title, "実施日：" + (currentTest.test_date || "—") + "　／　" + (currentTest.subject || "") + "　／　" + (currentTest.grade || "") + " " + (currentTest.class_name || ""), body, 794);
   }

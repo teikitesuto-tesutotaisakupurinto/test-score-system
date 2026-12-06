@@ -36,9 +36,6 @@ services:
         source: /teacher/answers/upload
         destination: /teacher/answers/upload.html
       - type: rewrite
-        source: /teacher/marking/select
-        destination: /teacher/marking/select.html
-      - type: rewrite
         source: /teacher/results/return
         destination: /teacher/results/return.html
       - type: rewrite

@@ -497,6 +497,8 @@ async function loadEverything() {
 
   await loadPages();
 
+  await loadRegions();
+
   await loadReferencePages();
 
 
@@ -1367,6 +1369,8 @@ async function createAnswerCard(
 
   imageArea.className =
     "answer-image-area";
+  imageArea.style.position = "relative";
+  imageArea.style.padding = "0";
 
 
   imageArea.dataset.answerId =
@@ -1377,33 +1381,65 @@ async function createAnswerCard(
     question.id;
 
 
-  imageArea.addEventListener(
-    "click",
-    event => {
-
-      activeAnswerIndex =
-        index;
-
-
-      updateActiveCard();
-
-
-      if (
-        selectedMarkType
-      ) {
-
-        placeMark(
-          event,
-          imageArea,
-          answer,
-          question,
-          selectedMarkType
-        );
-
-      }
-
+  imageArea.addEventListener("click", async event => {
+    activeAnswerIndex = index;
+    updateActiveCard();
+    if (selectedMarkType && selectedMarkType !== "pen") {
+      await placeMark(event, imageArea, answer, question, selectedMarkType);
     }
-  );
+  });
+
+  let penStroke = null;
+  const pointerRatio = event => {
+    const rect = imageArea.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width))),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / Math.max(1, rect.height)))
+    };
+  };
+  imageArea.addEventListener("pointerdown", event => {
+    if (selectedMarkType !== "pen" || event.button !== 0) return;
+    event.preventDefault();
+    const point = pointerRatio(event);
+    penStroke = {
+      id: crypto.randomUUID(),
+      answer_sheet_id: answer.id,
+      layout_box_id: question.id,
+      question_id: question.questionId || null,
+      object_type: "pen",
+      text_value: null,
+      color: $("markColor")?.value || "#d00000",
+      font_size: Number($("markFontSize")?.value) || 32,
+      font_family: $("markFontFamily")?.value || "sans-serif",
+      stroke_width: Number($("markStrokeWidth")?.value) || 3,
+      x: point.x,
+      y: point.y,
+      width: 0.012,
+      height: 0.012,
+      points: [point]
+    };
+    marks.push(penStroke);
+    imageArea.setPointerCapture(event.pointerId);
+    renderMarksForCard(imageArea, answer, question);
+  });
+  imageArea.addEventListener("pointermove", event => {
+    if (!penStroke) return;
+    const point = pointerRatio(event);
+    const previous = penStroke.points[penStroke.points.length - 1];
+    if (Math.hypot(point.x - previous.x, point.y - previous.y) < 0.002) return;
+    penStroke.points.push(point);
+    renderMarksForCard(imageArea, answer, question);
+  });
+  const finishPenStroke = async () => {
+    if (!penStroke) return;
+    const completed = penStroke;
+    penStroke = null;
+    selectedMarkType = null;
+    document.querySelectorAll("#markToolbar [data-mark]").forEach(button => button.classList.remove("active"));
+    await saveMarkObject(completed);
+  };
+  imageArea.addEventListener("pointerup", finishPenStroke);
+  imageArea.addEventListener("pointercancel", finishPenStroke);
 
 
   await renderAnswerImage(
@@ -1969,39 +2005,13 @@ async function renderModelAnswer(question) {
    MARK RENDER
 ========================================================= */
 
-function renderMarksForCard(
-  target,
-  answer,
-  question
-) {
-
-  const list =
-    marks.filter(
-      mark =>
-        mark.answer_sheet_id ===
-          answer.id &&
-        mark.layout_box_id ===
-          question.id
-    );
-
-
-  list.forEach(
-    mark => {
-
-      const element =
-        createMarkElement(
-          mark,
-          target
-        );
-
-
-      target.appendChild(
-        element
-      );
-
-    }
+function renderMarksForCard(target, answer, question) {
+  target.querySelectorAll(".mark-object").forEach(element => element.remove());
+  const list = marks.filter(mark =>
+    mark.answer_sheet_id === answer.id &&
+    mark.layout_box_id === question.id
   );
-
+  list.forEach(mark => target.appendChild(createMarkElement(mark, target)));
 }
 
 
@@ -2009,165 +2019,68 @@ function renderMarksForCard(
    CREATE MARK
 ========================================================= */
 
-function createMarkElement(
-  mark,
-  target
-) {
+function createMarkElement(mark, target) {
+  const element = document.createElement("div");
+  element.className = "mark-object";
+  element.dataset.markId = mark.id;
+  element.dataset.markType = mark.object_type;
 
-  const element =
-    document.createElement(
-      "div"
-    );
+  const x = Number(mark.x) || 0;
+  const y = Number(mark.y) || 0;
+  const width = Number(mark.width) || 40;
+  const height = Number(mark.height) || width;
+  const normalized = x >= 0 && x <= 1 && y >= 0 && y <= 1 && width > 0 && width <= 1.5;
 
-
-  element.className =
-    "mark-object";
-
-
-  element.dataset.markId =
-    mark.id;
-
-
-  element.dataset.markType =
-    mark.object_type;
-
-
-  const fontSize =
-    Number(
-      mark.font_size
-    ) || 32;
-
-
-  const x =
-    Number(
-      mark.x
-    ) || 0;
-
-
-  const y =
-    Number(
-      mark.y
-    ) || 0;
-
-
-  element.style.left =
-    `${x}px`;
-
-
-  element.style.top =
-    `${y}px`;
-
-
-  element.style.fontSize =
-    `${fontSize}px`;
-
+  element.style.position = "absolute";
+  element.style.color = mark.color || "#d00000";
   element.style.fontFamily = mark.font_family || "sans-serif";
-
-
-  element.style.color =
-    mark.color ||
-    "#d00000";
-
-
-  if (
-    mark.object_type ===
-    "circle"
-  ) {
-
-    element.textContent =
-      "○";
-
-  } else if (
-    mark.object_type ===
-    "x"
-  ) {
-
-    element.textContent =
-      "×";
-
-  } else if (
-    mark.object_type ===
-    "triangle"
-  ) {
-
-    element.textContent =
-      "△";
-
-  } else if (
-    mark.object_type ===
-    "double_circle"
-  ) {
-
-    element.textContent =
-      "◎";
-
-  } else if (
-    mark.object_type ===
-    "text"
-  ) {
-
-    element.textContent =
-      mark.text_value ||
-      "";
-
-  } else if (
-    mark.object_type ===
-    "pen"
-  ) {
-
-    element.textContent =
-      "／";
-
+  if (normalized) {
+    element.style.left = (x * 100) + "%";
+    element.style.top = (y * 100) + "%";
+    element.style.transform = "translate(-50%, -50%)";
+    element.style.fontSize = Math.max(12, target.clientWidth * width) + "px";
+  } else {
+    element.style.left = x + "px";
+    element.style.top = y + "px";
+    element.style.fontSize = (Number(mark.font_size) || 32) + "px";
   }
 
+  if (mark.object_type === "pen" && Array.isArray(mark.points) && mark.points.length > 1 &&
+      mark.points.every(point => Number(point.x) >= 0 && Number(point.x) <= 1 && Number(point.y) >= 0 && Number(point.y) <= 1)) {
+    element.style.left = "0";
+    element.style.top = "0";
+    element.style.width = "100%";
+    element.style.height = "100%";
+    element.style.transform = "none";
+    element.style.pointerEvents = "auto";
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 1000 1000");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none";
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", mark.points.map((point, index) =>
+      (index ? "L" : "M") + (Number(point.x) * 1000) + " " + (Number(point.y) * 1000)
+    ).join(" "));
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", mark.color || "#d00000");
+    path.setAttribute("stroke-width", String(Math.max(5, Number(mark.stroke_width) * 2 || 6)));
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    element.appendChild(svg);
+  } else {
+    const symbols = { circle: "○", x: "×", triangle: "△", double_circle: "◎", pen: "／" };
+    element.textContent = mark.object_type === "text" ? (mark.text_value || "") : (symbols[mark.object_type] || "");
+  }
 
-  element.addEventListener(
-    "click",
-    async event => {
-
-      event.stopPropagation();
-
-
-      const answer =
-        answers.find(
-          item =>
-            marks.some(
-              markItem =>
-                markItem.id ===
-                mark.id &&
-                markItem.answer_sheet_id ===
-                item.id
-            )
-        );
-
-
-      const question =
-        questions.find(
-          item =>
-            item.id ===
-            mark.layout_box_id
-        );
-
-
-      if (
-        answer &&
-        question
-      ) {
-
-        await deleteMark(
-          mark,
-          answer,
-          question
-        );
-
-      }
-
-    }
-  );
-
-
+  element.addEventListener("click", async event => {
+    event.stopPropagation();
+    const answer = answers.find(item => item.id === mark.answer_sheet_id);
+    const question = questions.find(item => item.id === mark.layout_box_id);
+    if (answer && question) await deleteMark(mark, answer, question);
+  });
   return element;
-
 }
 
 
@@ -2175,145 +2088,29 @@ function createMarkElement(
    PLACE MARK
 ========================================================= */
 
-function placeMark(
-  event,
-  target,
-  answer,
-  question,
-  type
-) {
-  const markColor = $("markColor")?.value || "#d00000";
-  const markFontSize = Number($("markFontSize")?.value) || 32;
-  const markStrokeWidth = Number($("markStrokeWidth")?.value) || 3;
-  const markFontFamily = $("markFontFamily")?.value || "sans-serif";
-  const markTextValue = $("markTextValue")?.value?.trim() || "文字";
-
-
-  const rect =
-    target.getBoundingClientRect();
-
-
-  const x =
-    Math.max(
-      0,
-      event.clientX -
-        rect.left -
-        16
-    );
-
-
-  const y =
-    Math.max(
-      0,
-      event.clientY -
-        rect.top -
-        16
-    );
-
-
+async function placeMark(event, target, answer, question, type) {
+  const rect = target.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)));
+  const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / Math.max(1, rect.height)));
   const mark = {
-
-    id:
-      crypto.randomUUID(),
-
-    answer_sheet_id:
-      answer.id,
-
-    layout_box_id:
-      question.id,
-
-    question_id:
-      question.questionId ||
-      null,
-
-    object_type:
-      type,
-
-    text_value:
-      type ===
-        "text"
-        ? markTextValue
-        : null,
-
-    color:
-      markColor,
-
-    font_size:
-      markFontSize,
-
-    font_family:
-      markFontFamily,
-
-    stroke_width:
-      markStrokeWidth,
-
-    x,
-
-    y,
-
-    width:
-      40,
-
-    height:
-      40,
-
-    points:
-      null
-
+    id: crypto.randomUUID(),
+    answer_sheet_id: answer.id,
+    layout_box_id: question.id,
+    question_id: question.questionId || null,
+    object_type: type,
+    text_value: type === "text" ? ($("markTextValue")?.value?.trim() || "文字") : null,
+    color: $("markColor")?.value || "#d00000",
+    font_size: Number($("markFontSize")?.value) || 32,
+    font_family: $("markFontFamily")?.value || "sans-serif",
+    stroke_width: Number($("markStrokeWidth")?.value) || 3,
+    x, y, width: 0.12, height: 0.12, points: null
   };
-
-
-  marks =
-    marks.filter(
-      item =>
-        !(
-          item.answer_sheet_id ===
-            answer.id &&
-          item.layout_box_id ===
-            question.id &&
-          type !==
-            "pen"
-        )
-    );
-
-
-  marks.push(
-    mark
-  );
-
-
-  renderMarksForCard(
-    target,
-    answer,
-    question
-  );
-
-
-  /*
-   * 保存は点数保存時だけでなく、
-   * 記号選択直後にも実行。
-   */
-
-  saveMarkObject(
-    mark
-  );
-
-
-  selectedMarkType =
-    null;
-
-
-  document
-    .querySelectorAll(
-      "#markToolbar [data-mark]"
-    )
-    .forEach(
-      button =>
-        button.classList.remove(
-          "active"
-        )
-    );
-
+  marks = marks.filter(item => !(item.answer_sheet_id === answer.id && item.layout_box_id === question.id && type !== "pen"));
+  marks.push(mark);
+  renderMarksForCard(target, answer, question);
+  selectedMarkType = null;
+  document.querySelectorAll("#markToolbar [data-mark]").forEach(button => button.classList.remove("active"));
+  await saveMarkObject(mark);
 }
 
 

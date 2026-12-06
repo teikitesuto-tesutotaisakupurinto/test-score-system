@@ -1,5 +1,5 @@
 -- =========================================================
--- Test Score System: student isolation + teacher-only data operations
+-- Test Score System: student isolation + teacher/admin data operations
 -- Review the policy inventory before applying. This script changes policies only;
 -- it does not delete or rewrite any application data.
 -- Run in Supabase SQL Editor as project owner.
@@ -102,7 +102,7 @@ begin
   foreach t in array tables loop
     execute format('drop policy if exists teacher_only_data_access on public.%I', t);
     execute format(
-      'create policy teacher_only_data_access on public.%I for all to authenticated using (public.my_role()::text = ''teacher'') with check (public.my_role()::text = ''teacher'')',
+      'create policy teacher_only_data_access on public.%I for all to authenticated using (COALESCE(public.my_role()::text, '''') IN (''teacher'', ''admin'')) with check (COALESCE(public.my_role()::text, '''') IN (''teacher'', ''admin''))',
       t
     );
   end loop;
@@ -274,12 +274,12 @@ end $$;
 drop policy if exists teacher_only_application_storage on storage.objects;
 drop policy if exists student_own_published_answer_storage on storage.objects;
 
--- Teachers can operate the application file buckets; administrators cannot.
+-- Teachers and administrators can operate the application file buckets.
 create policy teacher_only_application_storage
 on storage.objects for all to authenticated
 using (
   bucket_id in ('answer-files','student-answers','test-files','model-answers')
-  and public.my_role() = 'teacher'::public.user_role
+  and public.my_role()::text IN ('teacher', 'admin')
 )
 with check (
   bucket_id in ('answer-files','student-answers','test-files','model-answers')
@@ -336,7 +336,7 @@ BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'ログインが必要です。';
     END IF;
-    IF public.my_role()::text IS DISTINCT FROM 'teacher' THEN
+    IF COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin') THEN
         RAISE EXCEPTION '先生権限が必要です。';
     END IF;
     PERFORM 1 FROM public.tests AS t WHERE t.id = p_test_id FOR UPDATE;

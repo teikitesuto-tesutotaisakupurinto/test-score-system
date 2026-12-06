@@ -21,13 +21,10 @@ async function loadTests(){
  const select=document.getElementById("resetTestSelect");select.replaceChildren(new Option("テストを選択してください",""));
  tests.forEach(t=>select.add(new Option([t.name,t.subject,t.grade,t.class_name].filter(Boolean).join(" / "),t.id)));
 }
-async function getStoragePaths(testIds){
- const all=[];
- for(let i=0;i<testIds.length;i++){
-  const {data,error}=await DB.rpc("get_test_storage_paths",{p_test_id:testIds[i]});
-  if(error)throw error;all.push(...(data||[]));
- }
- return all;
+async function getAllStoragePaths(){
+ const {data,error}=await DB.rpc("get_all_test_storage_paths");
+ if(error)throw error;
+ return data||[];
 }
 async function removeStorage(paths){
  const buckets=new Map();
@@ -45,7 +42,7 @@ async function resetOne(){
  const button=document.getElementById("resetTestButton");button.disabled=true;let dbDone=false;
  try{
   status("resetTestStatus","関連ファイルを確認しています...");
-  const paths=await getStoragePaths([id]);
+  const paths=await getAllStoragePaths();
   const {data,error}=await DB.rpc("reset_test_data",{p_test_id:id,p_confirmation:"RESET TEST DATA"});if(error)throw error;dbDone=true;
   status("resetTestStatus","データベースを初期化しました。ファイルを削除しています...");
   await removeStorage(paths);status("resetTestStatus","初期化しました。削除行数："+(data?.deleted_rows??"—"));
@@ -59,7 +56,7 @@ async function resetAll(){
  const button=document.getElementById("resetAllButton");button.disabled=true;let dbDone=false;
  try{
   status("resetAllStatus","関連ファイルを確認しています...");
-  const paths=await getStoragePaths(tests.map(x=>x.id));
+  const paths=await getAllStoragePaths();
   const {data,error}=await DB.rpc("reset_all_test_data",{p_confirmation:"RESET ALL TEST DATA"});if(error)throw error;dbDone=true;
   status("resetAllStatus","データベースを初期化しました。保存ファイルを削除しています...");
   await removeStorage(paths);status("resetAllStatus","全初期化が完了しました。削除テスト数："+data+"件");

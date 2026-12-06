@@ -480,7 +480,7 @@ async function prepareSelectedFiles() {
           ? await readQrOnlyFromConfiguredRegions(parsed)
           : await scanQrAcrossPages(parsed);
         student = findStudentByQr(qrValues);
-        if (!student) errorText = qrValues.length ? "QRの生徒番号が登録されていません。生徒を手動選択してください。" : "QRを読み取れません。生徒を手動選択してください。";
+        if (!student) errorText = qrValues.length ? "QRの生徒番号が登録されていません。必要な場合のみ手動選択してください。" : "QRを読み取れません。必要な場合のみ手動選択してください。";
       } catch (e) {
         errorText = e.message || "答案を解析できませんでした。";
       }
@@ -594,7 +594,7 @@ function renderStagedFiles() {
     note.style.marginTop = "8px";
     note.textContent = item.student
       ? `QR確認済み：${item.student.name}（${item.student.student_no}）。候補 ${candidates.length}件`
-      : item.errorText || "生徒を選択してください。";
+      : item.errorText || "QRを読み取れない場合のみ、生徒を手動選択してください。";
     card.append(note);
     fileList.append(card);
   });

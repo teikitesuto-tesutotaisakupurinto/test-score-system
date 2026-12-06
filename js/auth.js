@@ -6,7 +6,7 @@
 
    teacher
    ---------------------------------------------------------
-   profiles.role = teacher / admin
+   profiles.role = teacher
 
    student
    ---------------------------------------------------------
@@ -350,11 +350,6 @@ function redirectByRole(
     return;
   }
 
-  if (role === "admin") {
-    location.replace("/admin");
-    return;
-  }
-
 
   location.replace(
     "/login"
@@ -435,30 +430,7 @@ async function requireRole(
     "teacher"
   ) {
 
-    if (
-      !["teacher", "admin"].includes(profile.role)
-    ) {
-
-      redirectByRole(
-        profile.role
-      );
-
-      return null;
-
-    }
-
-  }
-
-
-  if (
-    requiredRole ===
-    "admin"
-  ) {
-
-    if (
-      profile.role !==
-      "admin"
-    ) {
+    if (profile.role !== "teacher") {
 
       redirectByRole(
         profile.role

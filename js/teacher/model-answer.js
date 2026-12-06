@@ -123,9 +123,7 @@ async function initialize() {
       );
 
 
-    testId =
-      params.get("test") ||
-      params.get("id");
+    testId = params.get("test");
 
 
     if (!testId) {
@@ -143,7 +141,7 @@ async function initialize() {
 
     await loadModelPages();
 
-    renderPages();
+    await renderPages();
 
 
   } catch (error) {
@@ -183,13 +181,16 @@ function setLinks() {
       `/teacher/tests/pages?test=${id}`,
 
     layoutLink:
-      `/teacher/tests/pages?test=${id}`,
+      `/teacher/tests/layout?test=${id}`,
 
     modelAnswerLink:
       `/teacher/tests/model-answer?test=${id}`,
 
     previewLink:
-      `/teacher/tests/preview?test=${id}`
+      `/teacher/tests/preview?test=${id}`,
+
+    pointsLink:
+      `/teacher/tests/points?test=${id}`
 
   };
 
@@ -563,7 +564,7 @@ async function uploadModelAnswer() {
       "";
 
 
-    renderPages();
+    await renderPages();
 
 
     showMessage(
@@ -679,7 +680,7 @@ async function clearModelAnswer() {
       [];
 
 
-    renderPages();
+    await renderPages();
 
 
     showMessage(
@@ -715,82 +716,42 @@ async function clearModelAnswer() {
    RENDER
 ========================================================= */
 
-function renderPages() {
-
-  if (pageCount) {
-
-    pageCount.textContent =
-      `${modelPages.length}ページ`;
-
-  }
-
-
-  if (!pageList) {
-
-    return;
-
-  }
-
-
+async function renderPages() {
+  if (pageCount) pageCount.textContent = `${modelPages.length}ページ`;
+  if (!pageList) return;
+  pageList.innerHTML = "";
   if (!modelPages.length) {
-
-    pageList.innerHTML = `
-
-      <div class="empty">
-        模範解答は登録されていません。
-      </div>
-
-    `;
-
+    pageList.innerHTML = '<div class="empty">模範解答は登録されていません。</div>';
     return;
-
   }
-
-
-  pageList.innerHTML =
-    "";
-
-
-  modelPages.forEach(
-    page => {
-
-      const item =
-        document.createElement(
-          "div"
-        );
-
-
-      item.className =
-        "model-page";
-
-
-      item.innerHTML = `
-
-        <div
-          class="model-page-title"
-        >
-          模範解答 ${page.page_no}ページ
-        </div>
-
-        <div
-          class="model-page-name"
-        >
-          ${escapeHtml(
-            page.original_name ||
-            ""
-          )}
-        </div>
-
-      `;
-
-
-      pageList.appendChild(
-        item
-      );
-
+  for (const page of modelPages) {
+    const item = document.createElement("article");
+    item.className = "model-page";
+    const title = document.createElement("div");
+    title.className = "model-page-title";
+    title.textContent = `模範解答 ${page.page_no}ページ`;
+    const name = document.createElement("div");
+    name.className = "model-page-name";
+    name.textContent = page.original_name || "";
+    item.append(title, name);
+    const preview = document.createElement("img");
+    preview.alt = `模範解答 ${page.page_no}ページのプレビュー`;
+    preview.loading = "lazy";
+    preview.style.cssText = "display:block;width:100%;max-height:360px;object-fit:contain;margin-top:10px;background:#f5f7f9;border:1px solid #d7dde3";
+    const { data, error } = await DB.storage.from("test-files").createSignedUrl(page.file_path, 1800);
+    if (error || !data?.signedUrl) {
+      preview.alt = "プレビューを取得できませんでした";
+      preview.style.display = "none";
+      const warning = document.createElement("p");
+      warning.textContent = "プレビューを取得できませんでした：" + (error?.message || "URL取得エラー");
+      warning.style.color = "#b42318";
+      item.appendChild(warning);
+    } else {
+      preview.src = data.signedUrl;
+      item.appendChild(preview);
     }
-  );
-
+    pageList.appendChild(item);
+  }
 }
 
 

@@ -1240,11 +1240,8 @@
     }
 
 
-    const scale =
-      getPageScale(
-        layer,
-        page
-      );
+    const scaleX = rect.width / (Number(page.width_px) || rect.width);
+    const scaleY = rect.height / (Number(page.height_px) || rect.height);
 
 
     const role =
@@ -1279,20 +1276,16 @@
         info.label,
 
       x:
-        left /
-        scale,
+        left / scaleX,
 
       y:
-        top /
-        scale,
+        top / scaleY,
 
       width:
-        width /
-        scale,
+        width / scaleX,
 
       height:
-        height /
-        scale,
+        height / scaleY,
 
       question_id:
         null,
@@ -1421,27 +1414,15 @@
       box.id;
 
 
-    const scale =
-      getPageScale(
-        layer,
-        page
-      );
+    const sourceWidth = Number(page.width_px) || layer.clientWidth || 1;
+    const sourceHeight = Number(page.height_px) || layer.clientHeight || 1;
 
-
-    element.style.left =
-      `${Number(box.x) * scale}px`;
-
-
-    element.style.top =
-      `${Number(box.y) * scale}px`;
-
-
-    element.style.width =
-      `${Number(box.width) * scale}px`;
-
-
-    element.style.height =
-      `${Number(box.height) * scale}px`;
+    // 枠座標は原画像ピクセルで保持し、表示はページレイヤーに対する比率で配置する。
+    // CSS表示倍率や縦横の微差で右上へずれることを防ぐ。
+    element.style.left = `${Number(box.x) / sourceWidth * 100}%`;
+    element.style.top = `${Number(box.y) / sourceHeight * 100}%`;
+    element.style.width = `${Number(box.width) / sourceWidth * 100}%`;
+    element.style.height = `${Number(box.height) / sourceHeight * 100}%`;
 
 
     applyRoleStyle(
@@ -1579,27 +1560,12 @@
         }
 
 
-        const scale =
-          getPageScale(
-            layer,
-            page
-          );
+        const pageRect = layer.getBoundingClientRect();
+        const scaleX = pageRect.width / (Number(page.width_px) || pageRect.width);
+        const scaleY = pageRect.height / (Number(page.height_px) || pageRect.height);
 
-
-        const dx =
-          (
-            event.clientX -
-            dragStart.x
-          ) /
-          scale;
-
-
-        const dy =
-          (
-            event.clientY -
-            dragStart.y
-          ) /
-          scale;
+        const dx = (event.clientX - dragStart.x) / scaleX;
+        const dy = (event.clientY - dragStart.y) / scaleY;
 
 
         if (
@@ -1716,27 +1682,14 @@
     box
   ) {
 
-    const scale =
-      getPageScale(
-        element.parentElement,
-        page
-      );
+    const layer = element.parentElement;
+    const width = Number(page.width_px) || layer.clientWidth || 1;
+    const height = Number(page.height_px) || layer.clientHeight || 1;
 
-
-    element.style.left =
-      `${Number(box.x) * scale}px`;
-
-
-    element.style.top =
-      `${Number(box.y) * scale}px`;
-
-
-    element.style.width =
-      `${Number(box.width) * scale}px`;
-
-
-    element.style.height =
-      `${Number(box.height) * scale}px`;
+    element.style.left = `${Number(box.x) / width * 100}%`;
+    element.style.top = `${Number(box.y) / height * 100}%`;
+    element.style.width = `${Number(box.width) / width * 100}%`;
+    element.style.height = `${Number(box.height) / height * 100}%`;
 
   }
 

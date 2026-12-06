@@ -436,8 +436,7 @@ async function requireRole(
   ) {
 
     if (
-      profile.role !==
-      "teacher"
+      !["teacher", "admin"].includes(profile.role)
     ) {
 
       redirectByRole(

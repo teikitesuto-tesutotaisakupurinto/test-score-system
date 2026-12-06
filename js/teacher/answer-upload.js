@@ -526,6 +526,7 @@ async function scanQrAcrossPages(pages) {
     baseContext.drawImage(image, 0, 0, base.width, base.height);
 
     // まずページ全体を標準条件で確認する。
+    const beforePageScan = decoded.length;
     try {
       const fullData = baseContext.getImageData(0, 0, base.width, base.height);
       const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
@@ -533,6 +534,7 @@ async function scanQrAcrossPages(pages) {
     } catch (error) {
       console.warn("QR全体スキャンをスキップしました。", error);
     }
+    if (decoded.length > beforePageScan) continue;
 
     // 小さなQRや余白の多い答案に対応。重なりを持たせた3×3領域で検出する。
     // 各領域は個別に拡大・回転・反転・濃淡補正して読む。

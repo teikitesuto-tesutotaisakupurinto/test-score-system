@@ -851,66 +851,13 @@ async function loadMarks() {
       );
 
 
-    const {
-      data,
-      error
-    } =
-      await DB
-        .from(
-          "mark_objects"
-        )
-        .select(
-          `
-          id,
-          answer_sheet_id,
-          layout_box_id,
-          question_id,
-          object_type,
-          text_value,
-          color,
-          font_size,
-          font_family,
-          stroke_width,
-          x,
-          y,
-          width,
-          height,
-          points,
-          created_at
-          `
-        )
-        .in(
-          "answer_sheet_id",
-          chunk
-        )
-        .order(
-          "created_at",
-          {
-            ascending:true
-          }
-        );
+    const data = await fetchAllMarkingRows(() => DB.from("mark_objects")
+      .select("id,answer_sheet_id,layout_box_id,question_id,object_type,text_value,color,font_size,font_family,stroke_width,x,y,width,height,points,created_at")
+      .in("answer_sheet_id", chunk)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true }));
 
-
-    if (error) {
-
-      /*
-       * 記号テーブルが無い環境でも
-       * 点数採点は続行。
-       */
-
-      console.warn(
-        "mark_objects:",
-        error
-      );
-
-      return;
-
-    }
-
-
-    marks.push(
-      ...(data || [])
-    );
+    marks.push(...data);
 
   }
 
@@ -961,41 +908,11 @@ async function loadPages() {
       );
 
 
-    const {
-      data,
-      error
-    } =
-      await DB
-        .from(
-          "answer_sheet_pages"
-        )
-        .select(
-          `
-          answer_sheet_id,
-          page_no,
-          file_path,
-          width_px,
-          height_px
-          `
-        )
-        .in(
-          "answer_sheet_id",
-          chunk
-        )
-        .order(
-          "page_no",
-          {
-            ascending:true
-          }
-        );
-
-
-    if (error) {
-
-      throw error;
-
-    }
-
+    const data = await fetchAllMarkingRows(() => DB.from("answer_sheet_pages")
+      .select("answer_sheet_id,page_no,file_path,width_px,height_px")
+      .in("answer_sheet_id", chunk)
+      .order("answer_sheet_id", { ascending: true })
+      .order("page_no", { ascending: true }));
 
     (
       data ||
@@ -1098,44 +1015,17 @@ async function loadRegions() {
       );
 
 
-    const {
-      data,
-      error
-    } =
-      await DB
-        .from(
-          "answer_regions"
-        )
-        .select(
-          `
-          id,
-          answer_sheet_id,
-          layout_box_id,
-          page_no,
-          image_path,
-          x,
-          y,
-          width,
-          height
-          `
-        )
-        .in(
-          "answer_sheet_id",
-          chunk
-        );
-
-
-    if (error) {
-
-      console.warn(
-        "answer_regions:",
-        error
-      );
-
+    let data;
+    try {
+      data = await fetchAllMarkingRows(() => DB.from("answer_regions")
+        .select("id,answer_sheet_id,layout_box_id,page_no,image_path,x,y,width,height")
+        .in("answer_sheet_id", chunk)
+        .order("answer_sheet_id", { ascending: true })
+        .order("layout_box_id", { ascending: true }));
+    } catch (error) {
+      console.warn("answer_regions:", error);
       continue;
-
     }
-
 
     (
       data ||

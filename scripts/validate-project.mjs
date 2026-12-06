@@ -51,29 +51,29 @@ if (fs.existsSync(renderPath)) {
 
 
 const renderConfig = fs.readFileSync(path.join(root, "render.yaml"), "utf8");
-const canonicalRoutes = new Set([...renderConfig.matchAll(/^\\s*source:\\s*([^\\s#]+)\\s*$/gm)].map(match => match[1]));
+const canonicalRoutes = new Set([...renderConfig.matchAll(/^\s*source:\s*([^\s#]+)\s*$/gm)].map(match => match[1]));
 for (const file of checked.filter(file => file.endsWith(".html"))) {
   const html = fs.readFileSync(file, "utf8");
-  if (/href\\s*=\\s*["']#["']/i.test(html)) {
+  if (/href\s*=\s*["']#["']/i.test(html)) {
     failures.push("Dead placeholder link href=\"#\" remains: " + path.relative(root, file));
   }
-  for (const match of html.matchAll(/<a\\b[^>]*\\bhref\\s*=\\s*["']([^"']+)["'][^>]*>/gi)) {
+  for (const match of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi)) {
     const href = match[1].trim();
     if (!href.startsWith("/") || href.startsWith("//")) continue;
     const pathname = href.split(/[?#]/, 1)[0];
-    if (/\\.html$/i.test(pathname)) {
+    if (/\.html$/i.test(pathname)) {
       failures.push("Internal navigation must use the canonical clean URL, not an .html path: " + path.relative(root, file) + " -> " + href);
       continue;
     }
-    const directFile = path.join(root, pathname.replace(/^\\//, ""));
+    const directFile = path.join(root, pathname.replace(/^\//, ""));
     if (!canonicalRoutes.has(pathname) && !fs.existsSync(directFile) && pathname !== "/") {
       failures.push("Internal link has no canonical Render route or file: " + path.relative(root, file) + " -> " + href);
     }
   }
 }
-for (const file of checked.filter(file => /\\.(?:js|html)$/.test(file))) {
+for (const file of checked.filter(file => /\.(?:js|html)$/.test(file))) {
   const source = fs.readFileSync(file, "utf8");
-  if (/\\/teacher\\/marking\\/select/.test(source) || /marking-select\\.js/.test(source)) {
+  if (/\/teacher\/marking\/select/.test(source) || /marking-select\.js/.test(source)) {
     failures.push("Legacy marking compatibility URL or script remains: " + path.relative(root, file));
   }
 }
@@ -162,9 +162,9 @@ if (!fs.existsSync(reportPermissionMigrationPath)) {
   if (!reportRpc.includes("CREATE OR REPLACE FUNCTION public.set_test_report_download_permission") ||
       !reportRpc.includes("p_test_id uuid") ||
       !reportRpc.includes("p_enabled boolean") ||
-      !reportRpc.includes("public.my_role()::text IS DISTINCT FROM 'teacher'") ||
+      !reportRpc.includes("COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin')") ||
       !reportRpc.includes("student_report_download_enabled = p_enabled")) {
-    failures.push("Report download permission RPC must be teacher-only and persist the selected test setting.");
+    failures.push("Report download permission RPC must allow teachers and administrators and persist the selected test setting.");
   }
 }
 const allInOneSqlForRpc = fs.readFileSync(path.join(root, "supabase/ALL_IN_ONE_SAFE_SETUP.sql"), "utf8");

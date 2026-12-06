@@ -139,29 +139,11 @@
   async function loadTest() {
 
     const {
-      data,
+      data: visibleTests,
       error
-    } =
-      await supabaseClient
-        .from(
-          "tests"
-        )
-        .select(
-          `
-          id,
-          name,
-          subject,
-          grade,
-          class_name,
-          results_published,
-          results_published_at
-          `
-        )
-        .eq(
-          "id",
-          testId
-        )
-        .maybeSingle();
+    } = await supabaseClient.rpc("get_student_visible_tests");
+
+    const data = (visibleTests || []).find(row => row.id === testId) || null;
 
 
     if (error) {

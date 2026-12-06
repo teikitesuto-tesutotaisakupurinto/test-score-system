@@ -396,10 +396,18 @@
   }
 
   function drawScore(ctx, score, region) {
-    const x = (Number(region.x) || 0) + (Number(region.width) || 100) + 10;
-    const y = (Number(region.y) || 0) + (Number(region.height) || 50) / 2;
-    const size = Math.max(18, Math.min(42, (Number(region.height) || 50) * 0.25));
-    ctx.save(); ctx.fillStyle = "#d00000"; ctx.font = "bold " + size + "px sans-serif"; ctx.textBaseline = "middle"; ctx.fillText(String(Number(score.score) || 0) + "点", x, y); ctx.restore();
+    const width = Math.max(1, Number(region.width) || 100);
+    const height = Math.max(1, Number(region.height) || 50);
+    const x = (Number(region.x) || 0) + width / 2;
+    const y = (Number(region.y) || 0) + height / 2;
+    const size = Math.max(10, Math.min(42, height * 0.38, width * 0.38));
+    ctx.save();
+    ctx.fillStyle = "#d00000";
+    ctx.font = "bold " + size + "px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(Number(score.score) || 0), x, y, width * 0.9);
+    ctx.restore();
   }
 
   function downloadBlob(blob, filename) {

@@ -1346,15 +1346,21 @@
     selectedBoxId =
       box.id;
 
-
-    await renderAllPages();
-
+    // 新しい枠は既存ページを再取得せず、その場で同じレイヤーに描画する。
+    // 署名URLの再取得失敗で、作成した枠が表示されない問題を防ぐ。
+    if (layer?.isConnected) {
+      renderBox(layer, page, box);
+      selectBox(box.id);
+    } else {
+      await renderAllPages();
+      selectBox(box.id);
+    }
 
     setStatus(
       `${automaticLabel(
         role,
         box
-      )}を追加しました。`
+      )}を追加しました。枠は画面に表示されています。種類を変更する場合は上部の「枠種類」で選び、「反映」を押してください。最後に「枠を保存」を押してください。`
     );
 
   }

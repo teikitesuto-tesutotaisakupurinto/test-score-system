@@ -183,7 +183,7 @@ async function downloadSelectedQrPdf(){
  try{
   setStatus("PDFを作成しています...");
   const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
-  pdf.setFont("HeiseiKakuGo-W5","normal");
+  await registerQrJapaneseFont(pdf);
   const logo=await loadQrLogoDataForPdf();
   const testName=String(document.getElementById("testName")?.value||"").trim();
   const pageCount=Math.ceil(rows.length/3);
@@ -199,7 +199,7 @@ async function downloadSelectedQrPdf(){
      const w=logo.width*ratio,h=logo.height*ratio;
      pdf.addImage(logo.data,"PNG",20,bandY+(20-h)/2,w,h,undefined,"NONE");
     }
-    pdf.setFont("HeiseiKakuGo-W5","normal");pdf.setFontSize(12);pdf.setTextColor(0,0,0);
+    pdf.setFont("NotoSansJP","normal");pdf.setFontSize(12);pdf.setTextColor(0,0,0);
     if(testName)pdf.text(testName.slice(0,55),20+(logo?40:0),bandY+13,{maxWidth:75});
     // Only the grade/class/name block is right-aligned, as requested.
     pdf.setFontSize(9.75);

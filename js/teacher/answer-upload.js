@@ -498,18 +498,35 @@ async function scanQrAcrossPages(pages) {
   const decoder = window.jsQR;
   for (const page of pages) {
     const image = await blobToImage(page.blob);
-    const maxSide = 2200;
-    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) continue;
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const result = decoder(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
-    const value = normalizeQr(result?.data || "").replace(/^STUDENT:/i, "").trim();
-    if (value && !seen.has(value)) { seen.add(value); decoded.push(value); }
+    const maxSide = 3200;
+    const scale = Math.min(1.5, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+    const base = document.createElement("canvas");
+    base.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    base.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const baseContext = base.getContext("2d", { willReadFrequently: true });
+    if (!baseContext) continue;
+    baseContext.drawImage(image, 0, 0, base.width, base.height);
+
+    // スキャンの向き違い・上下逆・小さなQRに対応するため4方向を試す。
+    for (const rotation of [0, 90, 180, 270]) {
+      const rotated = document.createElement("canvas");
+      const swap = rotation === 90 || rotation === 270;
+      rotated.width = swap ? base.height : base.width;
+      rotated.height = swap ? base.width : base.height;
+      const ctx = rotated.getContext("2d", { willReadFrequently: true });
+      if (!ctx) continue;
+      ctx.translate(rotated.width / 2, rotated.height / 2);
+      ctx.rotate(rotation * Math.PI / 180);
+      ctx.drawImage(base, -base.width / 2, -base.height / 2);
+      const imageData = ctx.getImageData(0, 0, rotated.width, rotated.height);
+      const result = decoder(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
+      const value = normalizeQr(result?.data || "").replace(/^STUDENT:/i, "").trim();
+      if (value && !seen.has(value)) {
+        seen.add(value);
+        decoded.push(value);
+        break;
+      }
+    }
   }
   return decoded;
 }

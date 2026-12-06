@@ -127,11 +127,15 @@ async function loadAdminTests() {
   });
 }
 
-async function removeTestStorageFiles(testId) {
+async function fetchTestStoragePaths(testId) {
   const { data, error } = await DB.rpc("get_test_storage_paths", { p_test_id: testId });
   if (error) throw error;
+  return data || [];
+}
+
+async function removeStoragePaths(records) {
   const byBucket = new Map();
-  (data || []).forEach(item => {
+  (records || []).forEach(item => {
     if (!item.bucket_id || !item.object_path) return;
     if (!byBucket.has(item.bucket_id)) byBucket.set(item.bucket_id, new Set());
     byBucket.get(item.bucket_id).add(item.object_path);
@@ -139,8 +143,8 @@ async function removeTestStorageFiles(testId) {
   for (const [bucket, paths] of byBucket) {
     const values = [...paths];
     for (let start = 0; start < values.length; start += 100) {
-      const { error: removeError } = await DB.storage.from(bucket).remove(values.slice(start, start + 100));
-      if (removeError) throw new Error(bucket + " のファイル削除に失敗しました: " + removeError.message);
+      const { error } = await DB.storage.from(bucket).remove(values.slice(start, start + 100));
+      if (error) throw new Error(bucket + " のファイル削除に失敗しました: " + error.message);
     }
   }
 }
@@ -155,18 +159,26 @@ async function resetSelectedTest() {
   if (!confirm("「" + (test?.name || "選択テスト") + "」の答案・採点・テスト設定を削除します。元に戻せません。続行しますか？")) return;
   const button = document.getElementById("resetTestButton");
   button.disabled = true;
+  let databaseReset = false;
   try {
-    setStatus(status, "Storage上の原本・クロップ画像を削除しています...");
-    await removeTestStorageFiles(testId);
+    setStatus(status, "削除対象のStorageファイルを確認しています...");
+    const paths = await fetchTestStoragePaths(testId);
     const { data, error } = await DB.rpc("reset_test_data", {
       p_test_id: testId, p_confirmation: "RESET TEST DATA"
     });
     if (error) throw error;
+    databaseReset = true;
+    setStatus(status, "データベースの初期化が完了しました。Storageファイルを削除しています...");
+    await removeStoragePaths(paths);
     setStatus(status, "初期化しました。削除行数：" + (data?.deleted_rows ?? "確認不可") + "。生徒・クラス・ログイン情報・年度は保持されています。");
     document.getElementById("resetTestConfirm").value = "";
     await loadAdminTests();
   } catch (error) {
-    setStatus(status, "初期化に失敗しました: " + (error.message || "不明なエラー"), true);
+    const prefix = databaseReset
+      ? "データベースは初期化済みですが、Storageファイルの後片付けが完了していません: "
+      : "初期化に失敗しました: ";
+    setStatus(status, prefix + (error.message || "不明なエラー"), true);
+    if (databaseReset) await loadAdminTests();
   } finally {
     button.disabled = false;
   }
@@ -179,25 +191,34 @@ async function resetAllTests() {
   if (!confirm("全テストの答案・採点・テスト設定と関連ファイルを削除します。生徒・クラス・ログイン情報・年度は残ります。この操作は取り消せません。続行しますか？")) return;
   const button = document.getElementById("resetAllButton");
   button.disabled = true;
+  let databaseReset = false;
   try {
-    setStatus(status, "全テストの原本・クロップ画像を削除しています...");
+    const allPaths = [];
     for (let i = 0; i < adminTests.length; i++) {
-      await removeTestStorageFiles(adminTests[i].id);
-      setStatus(status, "関連ファイルを削除しています... " + (i + 1) + " / " + adminTests.length + "件");
+      allPaths.push(...await fetchTestStoragePaths(adminTests[i].id));
+      setStatus(status, "削除対象を確認しています... " + (i + 1) + " / " + adminTests.length + "件");
     }
     const { data, error } = await DB.rpc("reset_all_test_data", {
       p_confirmation: "RESET ALL TEST DATA"
     });
     if (error) throw error;
+    databaseReset = true;
+    setStatus(status, "データベースの初期化が完了しました（" + data + "件）。Storageファイルを削除しています...");
+    await removeStoragePaths(allPaths);
     setStatus(status, "全テストデータを初期化しました。削除テスト数：" + data + "件。生徒・クラス・ログイン情報・年度は保持されています。");
     document.getElementById("resetAllConfirm").value = "";
     await loadAdminTests();
   } catch (error) {
-    setStatus(status, "全件初期化に失敗しました: " + (error.message || "不明なエラー"), true);
+    const prefix = databaseReset
+      ? "データベースは初期化済みですが、Storageファイルの後片付けが完了していません: "
+      : "全件初期化に失敗しました: ";
+    setStatus(status, prefix + (error.message || "不明なエラー"), true);
+    if (databaseReset) await loadAdminTests();
   } finally {
     button.disabled = false;
   }
 }
+
 
 function setStatus(element, message, isError = false) {
   if (!element) return;

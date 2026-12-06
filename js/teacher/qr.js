@@ -193,14 +193,14 @@ async function downloadSelectedQrPdf(){
    for(let slot=0;slot<3;slot++){
     const student=rows[pageIndex*3+slot];if(!student)continue;
     const bandY=slot*bandHeight;
-    // Header: original left logo/test-name block is preserved.
+    // Header: logo on the first line; test name directly below it.
     if(logo){
-     const maxW=35,maxH=12.7,ratio=Math.min(maxW/logo.width,maxH/logo.height);
+     const maxW=35,maxH=10.5,ratio=Math.min(maxW/logo.width,maxH/logo.height);
      const w=logo.width*ratio,h=logo.height*ratio;
-     pdf.addImage(logo.data,"PNG",20,bandY+(20-h)/2,w,h,undefined,"NONE");
+     pdf.addImage(logo.data,"PNG",20,bandY+1,w,h,undefined,"NONE");
     }
-    pdf.setFont("NotoSansJP","normal");pdf.setFontSize(12);pdf.setTextColor(0,0,0);
-    if(testName)pdf.text(testName.slice(0,55),20+(logo?40:0),bandY+13,{maxWidth:75});
+    pdf.setFont("NotoSansJP","normal");pdf.setFontSize(9);pdf.setTextColor(0,0,0);
+    if(testName)pdf.text(testName.slice(0,55),20,bandY+17,{maxWidth:75});
     // Only the grade/class/name block is right-aligned, as requested.
     pdf.setFontSize(9.75);
     const gradeClass=[student.grade||"未設定",student.class_name||"未設定"].join("　");

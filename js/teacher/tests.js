@@ -136,6 +136,8 @@ function setupEvents() {
 ========================================================= */
 
 async function loadAcademicYears() {
+  const { error: rolloverError } = await DB.rpc("ensure_current_academic_year");
+  if (rolloverError) throw rolloverError;
   const { data, error } = await DB.from("academic_years")
     .select("id,name,start_date,end_date,is_current")
     .order("start_date", { ascending: false })

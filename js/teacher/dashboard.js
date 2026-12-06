@@ -20,6 +20,7 @@
 ========================================================= */
 
 let DB = null;
+let dashboardAcademicYears = [];
 
 
 /* =========================================================
@@ -80,7 +81,7 @@ async function initializeDashboard() {
 
     setupEvents();
 
-
+    await loadAcademicYearArchive(auth.profile?.role === "admin");
     await loadCounts();
 
 
@@ -338,6 +339,41 @@ async function loadPublishedCount() {
     0
   );
 
+}
+
+
+/* =========================================================
+   ACADEMIC YEAR ARCHIVE
+========================================================= */
+
+async function loadAcademicYearArchive(isAdmin) {
+  const container = document.getElementById("academicYearArchive");
+  if (!container) return;
+  const { data, error } = await DB.from("academic_years")
+    .select("id,name,start_date,end_date,is_current")
+    .order("start_date", { ascending: false });
+  if (error) throw error;
+  dashboardAcademicYears = data || [];
+  if (!dashboardAcademicYears.length) {
+    container.textContent = "年度データがありません。管理者画面から年度を作成してください。";
+    return;
+  }
+  container.innerHTML = dashboardAcademicYears.map(year =>
+    '<a class="btn ' + (year.is_current ? 'btn-primary' : '') +
+    '" href="/teacher/tests?year=' + encodeURIComponent(year.id) + '">' +
+    escapeDashboardText(year.name) + (year.is_current ? "（現年度）" : "（過年度）") +
+    '</a>'
+  ).join(" ");
+  if (isAdmin) {
+    const note = document.getElementById("academicYearAdminLink");
+    if (note) note.style.display = "inline-flex";
+  }
+}
+
+function escapeDashboardText(value) {
+  return String(value || "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[ch]);
 }
 
 

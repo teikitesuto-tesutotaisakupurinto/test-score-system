@@ -190,6 +190,12 @@ async function initialize() {
 ========================================================= */
 
 function setupEvents() {
+  testSelect?.addEventListener("change", () => {
+    selectedTestId = testSelect.value || null;
+    stagedFiles.forEach(item => { item.testId = selectedTestId || ""; item.test = tests.find(t => t.id === item.testId) || null; });
+    renderStagedFiles();
+    updateModelAnswerLink();
+  });
   fileInput?.addEventListener("change", prepareSelectedFiles);
   fileList?.addEventListener("change", handleStagedSelectionChange);
   uploadButton?.addEventListener("click", uploadFiles);
@@ -239,8 +245,11 @@ async function loadTests() {
   }
 
 
-  tests =
-    data || [];
+  tests = data || [];
+  if (testSelect) {
+    testSelect.replaceChildren(new Option("テストを選択してください", ""));
+    tests.forEach(test => testSelect.add(new Option(formatTestName(test), test.id)));
+  }
 
 
 
@@ -293,12 +302,8 @@ function selectTestFromUrl() {
   }
 
 
-  selectedTestId =
-    testId;
-
-
-  testSelect.value =
-    testId;
+  selectedTestId = testId;
+  testSelect.value = testId;
 
   updateModelAnswerLink();
 }
@@ -476,7 +481,7 @@ async function prepareSelectedFiles() {
       } catch (e) {
         errorText = e.message || "答案を解析できませんでした。";
       }
-      stagedFiles.push({ file, parsed, qrValues, student, testId: "", errorText });
+      stagedFiles.push({ file, parsed, qrValues, student, testId: selectedTestId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText });
     }
     renderStagedFiles();
   } finally {
@@ -560,10 +565,10 @@ function renderStagedFiles() {
     testSelect.dataset.fileIndex = String(index);
     testSelect.dataset.kind = "test";
     testSelect.style.cssText = "display:block;width:100%;margin-top:5px;padding:9px";
-    testSelect.add(new Option("生徒を先に選択してください", ""));
-    const candidates = testsForStudent(item.student);
+    testSelect.add(new Option("対象テストを選択してください", ""));
+    const candidates = selectedTestId ? tests.filter(test => test.id === selectedTestId) : testsForStudent(item.student);
     if (item.student) {
-      testSelect.replaceChildren(new Option(candidates.length ? "該当テストを選択してください" : "該当するテストがありません", ""));
+      testSelect.replaceChildren(new Option(candidates.length ? "対象テストを選択してください" : "該当するテストがありません", ""));
       candidates.forEach(test => {
         const option = new Option(formatTestName(test), test.id);
         option.selected = test.id === item.testId;

@@ -475,7 +475,10 @@ async function prepareSelectedFiles() {
       try {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
-        qrValues = await scanQrAcrossPages(parsed);
+        // テストに登録されたQR枠を優先して読み取る。枠が未設定の場合のみ全ページ走査へフォールバック。
+        qrValues = selectedTestId
+          ? await readQrOnlyFromConfiguredRegions(parsed)
+          : await scanQrAcrossPages(parsed);
         student = findStudentByQr(qrValues);
         if (!student) errorText = qrValues.length ? "QRの生徒番号が登録されていません。生徒を手動選択してください。" : "QRを読み取れません。生徒を手動選択してください。";
       } catch (e) {
@@ -542,21 +545,29 @@ function renderStagedFiles() {
     heading.textContent = `${index + 1}. ${item.file.name}`;
     card.append(heading);
 
-    const studentLabel = document.createElement("label");
-    studentLabel.textContent = "生徒";
-    studentLabel.style.cssText = "display:block;margin-top:10px;font-weight:600";
-    const studentSelect = document.createElement("select");
-    studentSelect.dataset.fileIndex = String(index);
-    studentSelect.dataset.kind = "student";
-    studentSelect.style.cssText = "display:block;width:100%;margin-top:5px;padding:9px";
-    studentSelect.add(new Option("生徒を選択してください", ""));
-    students.forEach(student => {
-      const option = new Option(`${student.student_no || "番号なし"} / ${student.name || ""} / ${student.grade || "学年未設定"} ${student.class_name || ""}${student.active === false ? "（在籍外）" : ""}`, student.id);
-      option.selected = student.id === item.student?.id;
-      studentSelect.add(option);
-    });
-    studentLabel.append(studentSelect);
-    card.append(studentLabel);
+    // QRで生徒を特定できた場合は自動確定し、生徒プルダウンを表示しない。
+    // QR未読取・登録番号不一致の場合に限り、例外対応として手動選択欄を表示する。
+    if (!item.student) {
+      const studentLabel = document.createElement("label");
+      studentLabel.textContent = "生徒（QRで特定できない場合のみ手動選択）";
+      studentLabel.style.cssText = "display:block;margin-top:10px;font-weight:600";
+      const studentSelect = document.createElement("select");
+      studentSelect.dataset.fileIndex = String(index);
+      studentSelect.dataset.kind = "student";
+      studentSelect.style.cssText = "display:block;width:100%;margin-top:5px;padding:9px";
+      studentSelect.add(new Option("生徒を選択してください", ""));
+      students.forEach(student => {
+        const option = new Option(`${student.student_no || "番号なし"} / ${student.name || ""} / ${student.grade || "学年未設定"} ${student.class_name || ""}${student.active === false ? "（在籍外）" : ""}`, student.id);
+        studentSelect.add(option);
+      });
+      studentLabel.append(studentSelect);
+      card.append(studentLabel);
+    } else {
+      const identified = document.createElement("p");
+      identified.style.cssText = "margin:10px 0 0;padding:9px 11px;background:#edf8ef;border:1px solid #b7d9c0;color:#176b3a";
+      identified.textContent = `QR自動認識済み：${item.student.student_no} / ${item.student.name}`;
+      card.append(identified);
+    }
 
     const testLabel = document.createElement("label");
     testLabel.textContent = "この生徒が受けるテスト";

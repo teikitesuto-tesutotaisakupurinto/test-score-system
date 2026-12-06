@@ -350,13 +350,22 @@
   }
 
   function drawMark(ctx, mark, region) {
-    const x = (Number(region.x) || 0) + (Number(mark.x) || 0);
-    const y = (Number(region.y) || 0) + (Number(mark.y) || 0);
-    const width = Number(mark.width) || Number(mark.font_size) || 50;
-    const height = Number(mark.height) || width;
+    const rawX = Number(mark.x) || 0;
+    const rawY = Number(mark.y) || 0;
+    const rawWidth = Number(mark.width) || Number(mark.font_size) || 50;
+    const rawHeight = Number(mark.height) || rawWidth;
+    const normalized = rawX >= 0 && rawX <= 1 && rawY >= 0 && rawY <= 1 && rawWidth > 0 && rawWidth <= 1.5;
+    const x = (Number(region.x) || 0) + (normalized ? rawX * Number(region.width || 0) : rawX);
+    const y = (Number(region.y) || 0) + (normalized ? rawY * Number(region.height || 0) : rawY);
+    const width = normalized ? rawWidth * Number(region.width || 0) : rawWidth;
+    const height = normalized ? rawHeight * Number(region.height || 0) : rawHeight;
     const color = mark.color || "#d00000";
-    ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color;
-    ctx.lineWidth = Number(mark.stroke_width) || 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = normalized ? Math.max(2, width * 0.07) : (Number(mark.stroke_width) || 4);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     if (mark.object_type === "circle") {
       ctx.beginPath(); ctx.arc(x, y, Math.max(5, width / 2), 0, Math.PI * 2); ctx.stroke();
     } else if (mark.object_type === "x") {
@@ -364,14 +373,22 @@
     } else if (mark.object_type === "triangle") {
       ctx.beginPath(); ctx.moveTo(x, y - height / 2); ctx.lineTo(x - width / 2, y + height / 2); ctx.lineTo(x + width / 2, y + height / 2); ctx.closePath(); ctx.stroke();
     } else if (mark.object_type === "double_circle" || mark.object_type === "text") {
-      ctx.font = "bold " + (Number(mark.font_size) || 42) + "px " + (mark.font_family || "sans-serif");
-      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(mark.object_type === "double_circle" ? "◎" : (mark.text_value || ""), x, y);
+      const fontSize = normalized ? Math.max(14, width * 0.85) : (Number(mark.font_size) || 42);
+      ctx.font = "bold " + fontSize + "px " + (mark.font_family || "sans-serif");
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(mark.object_type === "double_circle" ? "◎" : (mark.text_value || ""), x, y);
     } else if (mark.object_type === "pen") {
       let points = mark.points;
       if (typeof points === "string") { try { points = JSON.parse(points); } catch (_) { points = []; } }
       if (Array.isArray(points) && points.length > 1) {
+        const pointNormalized = points.every(point => Number(point.x) >= 0 && Number(point.x) <= 1 && Number(point.y) >= 0 && Number(point.y) <= 1);
         ctx.beginPath();
-        points.forEach((point, index) => { const px = (Number(region.x) || 0) + (Number(point.x) || 0), py = (Number(region.y) || 0) + (Number(point.y) || 0); if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+        points.forEach((point, index) => {
+          const px = (Number(region.x) || 0) + (pointNormalized ? Number(point.x) * Number(region.width || 0) : Number(point.x || 0));
+          const py = (Number(region.y) || 0) + (pointNormalized ? Number(point.y) * Number(region.height || 0) : Number(point.y || 0));
+          if (index === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        if (pointNormalized) ctx.lineWidth = Math.max(2, Number(region.width || 0) * (Number(mark.stroke_width) || 3) / 150);
         ctx.stroke();
       }
     }

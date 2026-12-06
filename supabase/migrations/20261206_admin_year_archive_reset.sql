@@ -77,10 +77,6 @@ GRANT EXECUTE ON FUNCTION public.is_teacher_or_admin() TO authenticated;
 
 ALTER TABLE public.academic_years ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS academic_years_staff_all ON public.academic_years;
-CREATE POLICY academic_years_staff_all
-ON public.academic_years FOR ALL TO authenticated
-USING (public.is_teacher_or_admin())
-WITH CHECK (public.is_teacher_or_admin());
 
 DO $$
 DECLARE

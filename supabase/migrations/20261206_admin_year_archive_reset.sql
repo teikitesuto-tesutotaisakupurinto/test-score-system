@@ -648,7 +648,7 @@ DECLARE
   v_child_tables text[] := ARRAY['answer_regions','answer_sheet_pages','mark_objects','scores'];
   v_test_tables text[] := ARRAY[
     'test_publications','test_statistics','item_statistics','student_test_results',
-    'viewpoint_results','test_model_pages','test_pages','layout_boxes','questions',
+    'viewpoint_results','test_model_pages','model_answer_pages','test_pages','layout_boxes','questions',
     'qr_stickers','qr_sticker_batches','answer_sheets'
   ];
 BEGIN

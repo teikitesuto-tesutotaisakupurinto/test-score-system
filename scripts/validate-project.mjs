@@ -49,6 +49,35 @@ if (fs.existsSync(renderPath)) {
   }
 }
 
+
+const renderConfig = fs.readFileSync(path.join(root, "render.yaml"), "utf8");
+const canonicalRoutes = new Set([...renderConfig.matchAll(/^\\s*source:\\s*([^\\s#]+)\\s*$/gm)].map(match => match[1]));
+for (const file of checked.filter(file => file.endsWith(".html"))) {
+  const html = fs.readFileSync(file, "utf8");
+  if (/href\\s*=\\s*["']#["']/i.test(html)) {
+    failures.push("Dead placeholder link href=\"#\" remains: " + path.relative(root, file));
+  }
+  for (const match of html.matchAll(/<a\\b[^>]*\\bhref\\s*=\\s*["']([^"']+)["'][^>]*>/gi)) {
+    const href = match[1].trim();
+    if (!href.startsWith("/") || href.startsWith("//")) continue;
+    const pathname = href.split(/[?#]/, 1)[0];
+    if (/\\.html$/i.test(pathname)) {
+      failures.push("Internal navigation must use the canonical clean URL, not an .html path: " + path.relative(root, file) + " -> " + href);
+      continue;
+    }
+    const directFile = path.join(root, pathname.replace(/^\\//, ""));
+    if (!canonicalRoutes.has(pathname) && !fs.existsSync(directFile) && pathname !== "/") {
+      failures.push("Internal link has no canonical Render route or file: " + path.relative(root, file) + " -> " + href);
+    }
+  }
+}
+for (const file of checked.filter(file => /\\.(?:js|html)$/.test(file))) {
+  const source = fs.readFileSync(file, "utf8");
+  if (/\\/teacher\\/marking\\/select/.test(source) || /marking-select\\.js/.test(source)) {
+    failures.push("Legacy marking compatibility URL or script remains: " + path.relative(root, file));
+  }
+}
+
 // Supabase Clientはconfig.jsだけが生成し、全画面で同じインスタンスを共有する。
 const configSource = fs.readFileSync(path.join(root, "js/config.js"), "utf8");
 const authSource = fs.readFileSync(path.join(root, "js/auth.js"), "utf8");

@@ -4010,6 +4010,7 @@ BEGIN
  RETURN QUERY SELECT 'student-answers'::text,r.image_path::text FROM public.answer_regions r JOIN public.answer_sheets a ON a.id=r.answer_sheet_id WHERE a.test_id=p_test_id AND r.image_path IS NOT NULL;
  RETURN QUERY SELECT 'test-files'::text,p.file_path::text FROM public.test_pages p WHERE p.test_id=p_test_id AND p.file_path IS NOT NULL;
  RETURN QUERY SELECT 'test-files'::text,p.file_path::text FROM public.test_model_pages p WHERE p.test_id=p_test_id AND p.file_path IS NOT NULL;
+  RETURN QUERY SELECT 'model-answers'::text,p.image_path::text FROM public.model_answer_pages p WHERE p.test_id=p_test_id AND p.image_path IS NOT NULL;
 END; $;
 REVOKE ALL ON FUNCTION public.get_test_storage_paths(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.get_test_storage_paths(uuid) TO authenticated;

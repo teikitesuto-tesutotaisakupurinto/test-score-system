@@ -496,8 +496,55 @@ select
 from public.tests t
 where t.results_published = true;
 
-commit;
 
+-- Function hardening: pin search_path and restrict trigger/internal helpers.
+ALTER FUNCTION public.generate_student_no() SET search_path = pg_catalog, public;
+ALTER FUNCTION public.jsonb_points_numeric(numeric) SET search_path = pg_catalog, public;
+ALTER FUNCTION public.set_student_no() SET search_path = pg_catalog, public;
+ALTER FUNCTION public.set_updated_at() SET search_path = pg_catalog, public;
+
+REVOKE ALL ON FUNCTION public.my_role() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.my_student_id() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_teacher_or_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.my_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.my_student_id() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_teacher_or_admin() TO authenticated;
+
+-- These functions are invoked only by database triggers/event triggers.
+-- They must not be callable as application RPCs.
+REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.assign_current_academic_year_to_test() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_student_no() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
+
+-- Remove redundant duplicate indexes reported by the live database linter.
+-- The canonical index in each group is retained; no table data or constraints are deleted.
+DROP INDEX IF EXISTS public.idx_answer_regions_sheet;
+DROP INDEX IF EXISTS public.idx_regions_answer;
+DROP INDEX IF EXISTS public.answer_sheet_pages_page_idx;
+DROP INDEX IF EXISTS public.idx_answer_sheet_pages_answer;
+DROP INDEX IF EXISTS public.idx_answer_sheet_pages_sheet_page;
+DROP INDEX IF EXISTS public.idx_answers_qr;
+DROP INDEX IF EXISTS public.idx_answers_student;
+DROP INDEX IF EXISTS public.idx_answers_test;
+DROP INDEX IF EXISTS public.idx_layout_boxes_test_role;
+DROP INDEX IF EXISTS public.idx_layout_boxes_test_page;
+DROP INDEX IF EXISTS public.layout_boxes_test_page_sort_idx;
+DROP INDEX IF EXISTS public.idx_mark_objects_sheet;
+DROP INDEX IF EXISTS public.idx_marks_answer;
+DROP INDEX IF EXISTS public.idx_mark_objects_sheet_layout;
+DROP INDEX IF EXISTS public.idx_model_answer_pages_test_id;
+DROP INDEX IF EXISTS public.idx_scores_answer_status;
+DROP INDEX IF EXISTS public.idx_scores_sheet_status;
+DROP INDEX IF EXISTS public.idx_scores_answer_id;
+DROP INDEX IF EXISTS public.idx_students_auth_user;
+DROP INDEX IF EXISTS public.students_municipality_idx;
+DROP INDEX IF EXISTS public.students_school_name_idx;
+DROP INDEX IF EXISTS public.ux_students_student_no;
+
+
+COMMIT;
 -- Storage policies are recreated earlier in this script. This query reports their
 -- resulting definitions for review; it does not imply that this script leaves them untouched.
 select schemaname, tablename, policyname, roles, cmd, qual, with_check

@@ -133,6 +133,22 @@
     }
   }
 
+  function getMajorStats() {
+    const groups = new Map();
+    boxes.forEach((box, index) => {
+      const major = box.major_no == null || String(box.major_no).trim() === "" ? null : String(box.major_no).trim();
+      const key = major == null ? "設問:" + box.id : "大問:" + major;
+      if (!groups.has(key)) groups.set(key, { label: major == null ? (box.label || ("設問" + (index + 1))) : "大問" + major, max: 0, values: rows.map(() => 0) });
+      const group = groups.get(key);
+      group.max += n(box.points);
+      rows.forEach((row, rowIndex) => { group.values[rowIndex] += Number(row.questionScores[index]) || 0; });
+    });
+    return [...groups.values()].map(group => {
+      const sum = group.values.reduce((a, b) => a + b, 0);
+      return { label: group.label, max: group.max, values: group.values, average: sum / Math.max(1, rows.length), rate: group.max > 0 ? sum / (group.max * Math.max(1, rows.length)) * 100 : 0, high: group.values.length ? Math.max(...group.values) : 0, low: group.values.length ? Math.min(...group.values) : 0, full: group.values.filter(v => group.max > 0 && v >= group.max).length, zero: group.values.filter(v => v === 0).length };
+    });
+  }
+
   function buildAggregateCsv() {
     const totals = rows.map(row => Number(row.total) || 0);
     const maxScore = Number(rows[0].maxScore) || 0;
@@ -142,14 +158,9 @@
     totals.forEach(score => bins[Math.min(binCount - 1, Math.max(0, Math.floor(score / binWidth)))].count++);
     const lines = [["区分", "項目", "人数", "割合", "平均点", "配点", "正答率"]];
     bins.slice().reverse().forEach(bin => lines.push(["度数分布", fmt(bin.low) + "～" + fmt(bin.high) + "点", bin.count, rows.length ? (bin.count / rows.length * 100).toFixed(1) + "%" : "0%", "", "", ""]));
-    boxes.forEach((box, index) => {
-      const max = n(box.points);
-      const vals = rows.map(row => Number(row.questionScores[index]) || 0);
-      const sum = vals.reduce((a, b) => a + b, 0);
-      const full = vals.filter(v => max > 0 && v >= max).length;
-      const zero = vals.filter(v => v === 0).length;
-      lines.push(["大問別正答率", box.label || ("設問" + (index + 1)), rows.length, "", rows.length ? (sum / rows.length).toFixed(2) : "0", max, max > 0 && rows.length ? (sum / (max * rows.length) * 100).toFixed(1) + "%" : ""]);
-      lines.push(["設問補足", box.label || ("設問" + (index + 1)), "満点者 " + full, "0点者 " + zero, "最高 " + (vals.length ? Math.max(...vals) : 0), "最低 " + (vals.length ? Math.min(...vals) : 0), ""]);
+    getMajorStats().forEach(item => {
+      lines.push(["大問別正答率", item.label, rows.length, "", item.average.toFixed(2), item.max, item.max > 0 ? item.rate.toFixed(1) + "%" : ""]);
+      lines.push(["設問補足", item.label, "満点者 " + item.full, "0点者 " + item.zero, "最高 " + fmt(item.high), "最低 " + fmt(item.low), ""]);
     });
     lines.push(["全体", "受験者数", rows.length, "", "平均点", rows.length ? (totals.reduce((a, b) => a + b, 0) / rows.length).toFixed(2) : "0", maxScore, ""]);
     return csvBlob(lines);
@@ -179,12 +190,7 @@
     const binWidth = maxScore > 0 ? maxScore / binCount : 1;
     const bins = Array.from({ length: binCount }, (_, i) => ({ low: i * binWidth, high: (i + 1) * binWidth, count: 0 }));
     totals.forEach(score => bins[Math.min(binCount - 1, Math.max(0, Math.floor(score / binWidth)))].count++);
-    const questionStats = boxes.map((box, i) => {
-      const vals = rows.map(row => Number(row.questionScores[i]) || 0);
-      const max = n(box.points);
-      const sum = vals.reduce((a, b) => a + b, 0);
-      return { label: box.label || ("設問" + (i + 1)), max, average: sum / Math.max(1, vals.length), rate: max > 0 ? sum / Math.max(1, vals.length) / max * 100 : 0, high: vals.length ? Math.max(...vals) : 0, low: vals.length ? Math.min(...vals) : 0, full: vals.filter(v => max > 0 && v >= max).length, zero: vals.filter(v => v === 0).length };
-    });
+    const questionStats = getMajorStats();
     const ws = workbook.addWorksheet("結果総括表", { views: [{ state: "frozen", ySplit: 4 }] });
     ws.columns = [{ width: 22 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
     ws.mergeCells("A1:H1"); ws.getCell("A1").value = "テスト結果総括表"; ws.getCell("A1").font = { bold: true, size: 20, color: { argb: "FFFFFFFF" } }; ws.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } }; ws.getCell("A1").alignment = { horizontal: "center" }; ws.getRow(1).height = 34;
@@ -251,10 +257,7 @@
   }
 
   function buildQuestionAnalysis() {
-    const body = '<h2 class="section">設問別正答率</h2><table><thead><tr><th>設問</th><th>配点</th><th>平均点</th><th>正答率</th><th>最高点</th><th>最低点</th><th>満点者</th><th>0点者</th></tr></thead><tbody>' + boxes.map((box, i) => {
-      const values = rows.map(row => Number(row.questionScores[i]) || 0), max = n(box.points), sum = values.reduce((a, b) => a + b, 0);
-      return '<tr><td>' + esc(box.label || ("設問" + (i + 1))) + '</td><td class="num">' + fmt(max) + '</td><td class="num">' + (sum / Math.max(1, rows.length)).toFixed(2) + '</td><td class="num">' + (max > 0 ? (sum / (max * Math.max(1, rows.length)) * 100).toFixed(1) + "%" : "—") + '</td><td class="num">' + (values.length ? fmt(Math.max(...values)) : "0") + '</td><td class="num">' + (values.length ? fmt(Math.min(...values)) : "0") + '</td><td class="num">' + values.filter(v => max > 0 && v >= max).length + '</td><td class="num">' + values.filter(v => v === 0).length + '</td></tr>';
-    }).join("") + '</tbody></table>';
+    const body = '<h2 class="section">大問別正答率</h2><table><thead><tr><th>大問</th><th>配点</th><th>平均点</th><th>正答率</th><th>最高点</th><th>最低点</th><th>満点者</th><th>0点者</th></tr></thead><tbody>' + getMajorStats().map(item => '<tr><td>' + esc(item.label) + '</td><td class="num">' + fmt(item.max) + '</td><td class="num">' + item.average.toFixed(2) + '</td><td class="num">' + (item.max > 0 ? item.rate.toFixed(1) + "%" : "—") + '</td><td class="num">' + fmt(item.high) + '</td><td class="num">' + fmt(item.low) + '</td><td class="num">' + item.full + '</td><td class="num">' + item.zero + '</td></tr>').join("") + '</tbody></table>';
     return reportShell("問題別分析", "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || ""), body, 1120);
   }
 

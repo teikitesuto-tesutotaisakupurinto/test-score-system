@@ -116,34 +116,92 @@ async function deleteQrLogo(){
  catch(e){showError("ロゴ削除に失敗しました："+(e.message||e));}
  finally{btn.disabled=false;}
 }
+async function loadQrLogoDataForPdf(){
+ if(!qrLogoUrl)return null;
+ const img=new Image();img.crossOrigin="anonymous";
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("ロゴ画像を読み込めません。"));img.src=qrLogoUrl;});
+ const canvas=document.createElement("canvas");
+ canvas.width=img.naturalWidth||img.width;canvas.height=img.naturalHeight||img.height;
+ if(!canvas.width||!canvas.height)throw new Error("ロゴ画像のサイズを取得できません。");
+ const ctx=canvas.getContext("2d",{alpha:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ return {data:canvas.toDataURL("image/png"),width:canvas.width,height:canvas.height};
+}
+function drawQrCodePdf(pdf,value,x,y,size){
+ const host=document.createElement("div");
+ const qr=new QRCode(host,{text:String(value||"").trim(),width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
+ const model=qr._oQRCode;
+ if(!model||typeof model.getModuleCount!=="function")throw new Error("QRコードのデータを取得できません。");
+ const count=model.getModuleCount(),quiet=4,module=size/(count+quiet*2);
+ pdf.setFillColor(255,255,255);pdf.rect(x,y,size,size,"F");
+ pdf.setFillColor(0,0,0);
+ for(let row=0;row<count;row++){
+  for(let col=0;col<count;col++){
+   if(model.isDark(row,col))pdf.rect(x+(col+quiet)*module,y+(row+quiet)*module,module+0.002,module+0.002,"F");
+  }
+ }
+}
+function drawQrText(pdf,text,x,y,width,fontSize,maxLines=2){
+ const value=String(text||"");if(!value)return;
+ let size=fontSize,lines=[];
+ pdf.setFont("HeiseiKakuGo-W5","normal");
+ while(size>=4.5){
+  pdf.setFontSize(size);lines=pdf.splitTextToSize(value,width);
+  if(lines.length<=maxLines)break;
+  size-=0.5;
+ }
+ pdf.setFontSize(size);
+ pdf.text(lines.slice(0,maxLines),x,y,{baseline:"alphabetic",lineHeightFactor:1.12});
+}
 async function downloadSelectedQrPdf(){
  if(!qrReady){showError("QRコードの準備が完了していません。");return;}
  const rows=allStudents.filter(s=>selectedStudentIds.has(String(s.id)));
  if(!rows.length){showError("PDFにする生徒が選択されていません。");return;}
- const root=document.getElementById("qrPrintSheets"),pages=[...root.querySelectorAll(".qr-print-page")];
- if(!pages.length||!root.querySelector(".qr-print-code svg")){showError("QRコードを生成できませんでした。");return;}
- if(!window.html2canvas||!window.jspdf?.jsPDF){showError("PDF作成ライブラリを読み込めません。再読み込みしてください。");return;}
+ const root=document.getElementById("qrPrintSheets");
+ if(!root.querySelector(".qr-print-code svg")){showError("QRコードを生成できませんでした。");return;}
+ if(!window.jspdf?.jsPDF){showError("PDF作成ライブラリを読み込めません。再読み込みしてください。");return;}
  const btn=document.getElementById("printButton");btn.disabled=true;
  try{
   setStatus("PDFを作成しています...");
-  if(document.fonts?.ready)await document.fonts.ready;
   const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
-  for(let i=0;i<pages.length;i++){
-   const clone=pages[i].cloneNode(true),stage=document.createElement("div");
-   stage.style.cssText="position:fixed;left:-10000px;top:0;width:793.7008px;height:1122.5197px;background:#fff;z-index:-1;overflow:hidden";
-   clone.style.cssText="display:block;position:relative;left:0;top:0;width:793.7008px;height:1122.5197px;margin:0;transform:none;background:#fff";
-   stage.append(clone);document.body.append(stage);
-   try{
-    const canvas=await window.html2canvas(clone,{scale:3,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,logging:false,width:794,height:1123,windowWidth:794,windowHeight:1123});
-    if(!canvas.width||!canvas.height)throw new Error("PDF画像を作成できませんでした。");
-    if(i>0)pdf.addPage("a4","portrait");
-    pdf.addImage(canvas.toDataURL("image/jpeg",0.98),"JPEG",0,0,210,297,undefined,"FAST");
-   }finally{stage.remove();}
-   setStatus("PDFを作成しています... "+(i+1)+"/"+pages.length+"ページ");
+  pdf.addFont("HeiseiKakuGo-W5","HeiseiKakuGo-W5","normal");
+  pdf.setFont("HeiseiKakuGo-W5","normal");
+  const logo=await loadQrLogoDataForPdf();
+  const testName=String(document.getElementById("testName")?.value||"").trim();
+  const pageCount=Math.ceil(rows.length/3);
+  const pageWidth=210,bandHeight=99,gridLeft=20,stickerWidth=30,stickerHeight=20,colStep=35,rowStep=25;
+  for(let pageIndex=0;pageIndex<pageCount;pageIndex++){
+   if(pageIndex>0)pdf.addPage("a4","portrait");
+   for(let slot=0;slot<3;slot++){
+    const student=rows[pageIndex*3+slot];if(!student)continue;
+    const bandY=slot*bandHeight;
+    // Header: original left logo/test-name block is preserved.
+    if(logo){
+     const maxW=64.8,maxH=12.7,ratio=Math.min(maxW/logo.width,maxH/logo.height);
+     const w=logo.width*ratio,h=logo.height*ratio;
+     pdf.addImage(logo.data,"PNG",15,bandY+1.32,w,h,undefined,"NONE");
+    }
+    pdf.setFont("HeiseiKakuGo-W5","normal");pdf.setFontSize(12);pdf.setTextColor(0,0,0);
+    if(testName)pdf.text(testName.slice(0,55),15,bandY+17,{maxWidth:90});
+    // Only the grade/class/name block is right-aligned, as requested.
+    pdf.setFontSize(9.75);
+    const gradeClass=[student.grade||"未設定",student.class_name||"未設定"].join("　");
+    pdf.text(gradeClass,195,bandY+10.5,{align:"right",maxWidth:50});
+    pdf.text(String(student.name||""),195,bandY+16.5,{align:"right",maxWidth:50});
+    for(let n=0;n<15;n++){
+     const col=n%5,row=Math.floor(n/5);
+     const sx=gridLeft+col*colStep,sy=bandY+24+row*rowStep;
+     const qrSize=11.64,qx=sx+1,qy=sy+(stickerHeight-qrSize)/2;
+     drawQrCodePdf(pdf,student.student_no,qx,qy,qrSize);
+     const tx=sx+14.62,tw=12.95;
+     drawQrText(pdf,student.student_no,tx,sy+9.0,tw,6,2);
+     drawQrText(pdf,student.name,tx,sy+12.0,tw,6.75,2);
+    }
+   }
+   setStatus("PDFを作成しています... "+(pageIndex+1)+"/"+pageCount+"ページ");
   }
-  const label=String(document.getElementById("testName")?.value||"生徒QR").trim().replace(/[\\/:*?"<>|]/g,"_").slice(0,50)||"生徒QR";
+  const label=String(testName||"生徒QR").trim().replace(/[\\/:*?"<>|]/g,"_").slice(0,50)||"生徒QR";
   pdf.save(label+"_QRシール.pdf");
-  setStatus("PDFをダウンロードしました。対象："+rows.length+"名／"+pages.length+"ページ");
+  setStatus("PDFをダウンロードしました。対象："+rows.length+"名／"+pageCount+"ページ");
  }catch(e){console.error("QR PDF:",e);showError("PDFの作成に失敗しました："+(e.message||e));}
  finally{btn.disabled=false;}
 }

@@ -103,3 +103,13 @@ GRANT EXECUTE ON FUNCTION public.reset_all_test_data(text) TO authenticated;
 
 DROP FUNCTION IF EXISTS public.set_current_academic_year(uuid);
 DROP FUNCTION IF EXISTS public.start_new_academic_year(text,date,date);
+
+GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE
+ public.item_statistics,public.student_test_results,public.test_publications,
+ public.test_statistics,public.viewpoint_results,public.questions,
+ public.mark_objects_legacy_backup TO authenticated;
+ALTER TABLE public.mark_objects_legacy_backup ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS teacher_only_data_access ON public.mark_objects_legacy_backup;
+CREATE POLICY teacher_only_data_access ON public.mark_objects_legacy_backup
+ FOR ALL TO authenticated USING (public.is_teacher_or_admin())
+ WITH CHECK (public.is_teacher_or_admin());

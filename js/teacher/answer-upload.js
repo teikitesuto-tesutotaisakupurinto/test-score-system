@@ -476,9 +476,16 @@ async function prepareSelectedFiles() {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
         // テストに登録されたQR枠を優先して読み取る。枠が未設定の場合のみ全ページ走査へフォールバック。
-        qrValues = selectedTestId
-          ? await readQrOnlyFromConfiguredRegions(parsed)
-          : await scanQrAcrossPages(parsed);
+        if (selectedTestId) {
+          qrValues = await readQrOnlyFromConfiguredRegions(parsed);
+        } else {
+          qrValues = [];
+        }
+        // QR枠の座標ずれ・用紙の傾き・縮小印刷などで枠内読取に失敗した場合、
+        // 必ず答案全体の分割スキャンへフォールバックする。
+        if (!qrValues.length) {
+          qrValues = await scanQrAcrossPages(parsed);
+        }
         student = findStudentByQr(qrValues);
         if (!student) errorText = qrValues.length ? "QRの生徒番号が登録されていません。必要な場合のみ手動選択してください。" : "QRを読み取れません。必要な場合のみ手動選択してください。";
       } catch (e) {
@@ -494,37 +501,75 @@ async function prepareSelectedFiles() {
 }
 
 async function scanQrAcrossPages(pages) {
+  await ensureJsQR();
   const decoded = [], seen = new Set();
-  const decoder = window.jsQR;
-  for (const page of pages) {
+  const addValue = value => {
+    const normalized = normalizeQr(value || "").replace(/^STUDENT:/i, "").trim();
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      decoded.push(normalized);
+    }
+  };
+
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    const page = pages[pageIndex];
     const image = await blobToImage(page.blob);
-    const maxSide = 3200;
-    const scale = Math.min(1.5, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+    const maxSide = 2400;
+    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
     const base = document.createElement("canvas");
     base.width = Math.max(1, Math.round(image.naturalWidth * scale));
     base.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const baseContext = base.getContext("2d", { willReadFrequently: true });
     if (!baseContext) continue;
+    baseContext.imageSmoothingEnabled = true;
+    baseContext.imageSmoothingQuality = "high";
     baseContext.drawImage(image, 0, 0, base.width, base.height);
 
-    // スキャンの向き違い・上下逆・小さなQRに対応するため4方向を試す。
-    for (const rotation of [0, 90, 180, 270]) {
-      const rotated = document.createElement("canvas");
-      const swap = rotation === 90 || rotation === 270;
-      rotated.width = swap ? base.height : base.width;
-      rotated.height = swap ? base.width : base.height;
-      const ctx = rotated.getContext("2d", { willReadFrequently: true });
-      if (!ctx) continue;
-      ctx.translate(rotated.width / 2, rotated.height / 2);
-      ctx.rotate(rotation * Math.PI / 180);
-      ctx.drawImage(base, -base.width / 2, -base.height / 2);
-      const imageData = ctx.getImageData(0, 0, rotated.width, rotated.height);
-      const result = decoder(imageData.data, imageData.width, imageData.height, { inversionAttempts: "attemptBoth" });
-      const value = normalizeQr(result?.data || "").replace(/^STUDENT:/i, "").trim();
-      if (value && !seen.has(value)) {
-        seen.add(value);
-        decoded.push(value);
-        break;
+    // まずページ全体を標準条件で確認する。
+    try {
+      const fullData = baseContext.getImageData(0, 0, base.width, base.height);
+      const fullResult = jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
+      if (fullResult?.data) addValue(fullResult.data);
+    } catch (error) {
+      console.warn("QR全体スキャンをスキップしました。", error);
+    }
+
+    // 小さなQRや余白の多い答案に対応。重なりを持たせた3×3領域で検出する。
+    // 各領域は個別に拡大・回転・反転・濃淡補正して読む。
+    const tileWidth = Math.max(1, Math.ceil(base.width * 0.56));
+    const tileHeight = Math.max(1, Math.ceil(base.height * 0.56));
+    const xPositions = [...new Set([0, Math.round((base.width - tileWidth) / 2), Math.max(0, base.width - tileWidth)])];
+    const yPositions = [...new Set([0, Math.round((base.height - tileHeight) / 2), Math.max(0, base.height - tileHeight)])];
+
+    for (const y of yPositions) {
+      for (const x of xPositions) {
+        const tile = document.createElement("canvas");
+        tile.width = Math.min(tileWidth, base.width - x);
+        tile.height = Math.min(tileHeight, base.height - y);
+        const ctx = tile.getContext("2d", { willReadFrequently: true });
+        if (!ctx || tile.width < 20 || tile.height < 20) continue;
+        ctx.drawImage(base, x, y, tile.width, tile.height, 0, 0, tile.width, tile.height);
+        try {
+          addValue(scanQrCanvasEnhanced(tile));
+        } catch (error) {
+          console.warn("QR分割スキャンをスキップしました。", { page: pageIndex + 1, x, y, error });
+        }
+      }
+    }
+
+    // スマートフォン撮影などでQRがページ端にある場合に備え、四隅を追加確認。
+    const cornerWidth = Math.max(1, Math.ceil(base.width * 0.38));
+    const cornerHeight = Math.max(1, Math.ceil(base.height * 0.38));
+    for (const x of [0, Math.max(0, base.width - cornerWidth)]) {
+      for (const y of [0, Math.max(0, base.height - cornerHeight)]) {
+        const corner = document.createElement("canvas");
+        corner.width = Math.min(cornerWidth, base.width - x);
+        corner.height = Math.min(cornerHeight, base.height - y);
+        const ctx = corner.getContext("2d", { willReadFrequently: true });
+        if (!ctx) continue;
+        ctx.drawImage(base, x, y, corner.width, corner.height, 0, 0, corner.width, corner.height);
+        try { addValue(scanQrCanvasEnhanced(corner)); }
+        catch (error) { console.warn("QR端部スキャンをスキップしました。", error); }
       }
     }
   }
@@ -670,10 +715,10 @@ async function readQrOnlyFromConfiguredRegions(pages) {
     .eq("box_type", "qr");
   if (boxError) throw boxError;
   if (!qrBoxes?.length) {
-    console.warn("このテストにはQR読み取り枠がないため、答案全体からQRを読み取ります。");
-    return await scanQrAcrossPages(pages);
+    console.warn("このテストにはQR読み取り枠がありません。答案全体を分割して読み取ります。");
+    return [];
   }
-  if (typeof jsQR !== "function") throw new Error("QR読み取りライブラリ(jsQR)を読み込めませんでした。");
+  if (typeof window.jsQR !== "function") throw new Error("QR読み取りライブラリ(jsQR)を読み込めませんでした。");
 
   const { data: templatePages, error: templateError } = await DB.from("test_pages")
     .select("page_no,width_px,height_px")
@@ -744,7 +789,7 @@ async function readQrOnlyFromConfiguredRegions(pages) {
 ========================================================= */
 
 async function readQrFromRegion(page, box) {
-  if (typeof jsQR !== "function") return null;
+  if (typeof window.jsQR !== "function") return null;
   const image = await blobToImage(page.blob);
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
@@ -844,7 +889,7 @@ function scanQrCanvasEnhanced(sourceCanvas, forceInvert = false) {
         copy[i + 3] = 255;
       }
       try {
-        const result = jsQR(copy, data.width, data.height, { inversionAttempts: "dontInvert" });
+        const result = window.jsQR(copy, data.width, data.height, { inversionAttempts: "dontInvert" });
         if (result?.data) return result.data;
       } catch (error) {
         console.warn("QR二値化スキャン失敗", error);
@@ -878,7 +923,7 @@ function scanQrCanvas(canvas, invert = false) {
       pixels[i + 2] = 255 - pixels[i + 2];
     }
   }
-  const result = jsQR(pixels, imageData.width, imageData.height, {
+  const result = window.jsQR(pixels, imageData.width, imageData.height, {
     inversionAttempts: invert ? "dontInvert" : "attemptBoth"
   });
   return result?.data || null;

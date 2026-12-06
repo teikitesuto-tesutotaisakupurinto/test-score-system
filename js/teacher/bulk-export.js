@@ -85,8 +85,8 @@
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const stem = safeName((row.student.student_no || "") + "_" + (row.student.name || "生徒"));
-        scoreFolder.file(stem + "_成績表.pdf", await htmlPdf(buildStudentReport(row, false), "portrait"));
-        noticeFolder.file(stem + "_成績通知書.pdf", await htmlPdf(buildStudentReport(row, true), "portrait"));
+        scoreFolder.file(stem + "_成績表.pdf", await htmlPdf(await buildStudentReport(row, false), "portrait", 0));
+        noticeFolder.file(stem + "_成績通知書.pdf", await htmlPdf(await buildStudentReport(row, true), "portrait", 0));
         setProgress("生徒別資料を作成しています... " + (i + 1) + " / " + rows.length + "名");
       }
 
@@ -230,11 +230,11 @@
     return new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }
 
-  async function htmlPdf(element, orientation) {
+  async function htmlPdf(element, orientation, pageMargin) {
     document.body.appendChild(element);
     try {
       const worker = window.html2pdf().set({
-        margin: [8, 8, 9, 8],
+        margin: pageMargin === 0 ? 0 : [8, 8, 9, 8],
         image: { type: "jpeg", quality: 0.97 },
         html2canvas: { scale: 1.6, useCORS: true, backgroundColor: "#ffffff", logging: false },
         jsPDF: { unit: "mm", format: "a4", orientation: orientation || "portrait" },
@@ -290,41 +290,87 @@
     return reportShell("採点結果一覧", "テスト：" + currentTest.name + "　教科：" + (currentTest.subject || "") + "　対象：" + rows.length + "名", body, 1120);
   }
 
-  function buildStudentReport(row, notification) {
+  async function buildStudentReport(row, notification) {
     const student = row.student || {};
     const issued = new Date().toLocaleDateString("ja-JP");
-    const questionRows = boxes.map((box, i) => {
-      const score = Number(row.questionScores[i]) || 0, max = n(box.points);
-      return '<tr><td>' + esc(box.label || ("設問" + (i + 1))) + '</td><td class="num">' + fmt(score) + '</td><td class="num">' + fmt(max) + '</td><td class="num">' + (max > 0 ? (score / max * 100).toFixed(1) + "%" : "—") + '</td></tr>';
-    }).join("");
-    const maxForDistribution = Math.max(1, Number(row.maxScore) || 1);
-    const distribution = Array.from({length:10},(_,i)=>({low:i*maxForDistribution/10,high:(i+1)*maxForDistribution/10,count:0}));
-    rows.forEach(item=>{const value=Math.max(0,Number(item.total)||0);const index=Math.min(9,Math.max(0,Math.floor(value/maxForDistribution*10)));distribution[index].count++;});
-    const peak=Math.max(1,...distribution.map(item=>item.count));
-    const distributionRows=distribution.slice().reverse().map((item,index)=>{
+    const dateText = currentTest.test_date || currentTest.exam_date || (currentTest.created_at ? new Date(currentTest.created_at).toLocaleDateString("ja-JP") : "—");
+    const average = rows.length ? rows.reduce((sum, item) => sum + Number(item.total || 0), 0) / rows.length : 0;
+    const sorted = rows.slice().sort((a,b) => Number(b.total||0)-Number(a.total||0));
+    const rank = sorted.findIndex(item => item.student?.id === student.id) + 1;
+    const distribution = Array.from({length:10},(_,i)=>({low:i*Number(row.maxScore||1)/10,high:(i+1)*Number(row.maxScore||1)/10,count:0}));
+    rows.forEach(item=>{const value=Math.max(0,Number(item.total)||0);const index=Math.min(9,Math.max(0,Math.floor(value/Math.max(1,Number(row.maxScore)||1)*10)));distribution[index].count++;});
+    const peak = Math.max(1,...distribution.map(item=>item.count));
+    const distributionRows = distribution.slice().reverse().map((item,index)=>{
       const actualIndex=9-index;
-      const mine=Math.min(9,Math.max(0,Math.floor((Number(row.total)||0)/maxForDistribution*10)));
-      const barWidth=Math.round(item.count/peak*100);
-      return '<tr><td class="num">'+fmt(item.low)+' ～ '+fmt(item.high)+'</td><td class="num">'+item.count+'</td><td><div style="height:8px;background:#e8edf0;width:100%"><div style="height:8px;background:#267fa1;width:'+barWidth+'%"></div></div></td><td class="num" style="color:'+(actualIndex===mine?'#c62828':'#111')+';font-weight:700">'+(actualIndex===mine?'★':'')+'</td></tr>';
+      const mine=Math.min(9,Math.max(0,Math.floor((Number(row.total)||0)/Math.max(1,Number(row.maxScore)||1)*10)));
+      const bar=Math.round(item.count/peak*100);
+      return '<tr><td class="range">'+fmt(item.low)+' ～ '+fmt(item.high)+'</td><td class="num">'+item.count+'</td><td class="bar-cell"><span class="bar" style="width:'+bar+'%"></span></td><td class="mine">'+(actualIndex===mine?'★':'')+'</td></tr>';
     }).join("");
-    const title = notification ? "成績通知書" : "成績表";
-    const body =
-      (notification ? '<p class="recipient">保護者様</p>' : '') +
-      '<table class="student-info"><tr><th>教場</th><th>学年</th><th>クラス</th><th>氏名</th><th>在学校</th></tr><tr><td>' + esc(student.branch_name || student.school_branch || "—") +
-      '</td><td>' + esc(student.grade || currentTest.grade || "—") + '</td><td>' + esc(student.class_name || currentTest.class_name || "—") +
-      '</td><td style="text-align:center;font-weight:700">' + esc(student.name || "—") + '</td><td>' + esc(student.school_name || "—") + '</td></tr></table>' +
-      '<table><tr><th>テスト名</th><td colspan="3">' + esc(currentTest.name) + '</td></tr><tr><th>教科</th><td>' + esc(currentTest.subject || "—") +
-      '</td><th>実施日</th><td>' + esc(currentTest.test_date || "—") + '</td></tr></table>' +
-      '<h2 class="section">今回の成績</h2>' +
-      '<table class="score-table"><thead><tr><th>科目・設問</th><th>配点</th><th>得点</th><th>得点率</th></tr></thead><tbody>' +
-      questionRows + '</tbody><tfoot><tr><th>総合計</th><th class="num">' + fmt(row.maxScore) + '</th><th class="num">' + fmt(row.total) +
-      '</th><th class="num">' + Number(row.percentage).toFixed(1) + '%</th></tr></tfoot></table>' +
-      '<table><tr><th>受験者平均点</th><td class="num">' + fmt(row.average) + '点</td><th>順位</th><td class="num">' + row.rank + '位</td></tr>' +
-      '<tr><th>偏差値</th><td class="num">' + (row.standardScoreOverall == null ? "—" : fmt(row.standardScoreOverall)) +
-      '</td><th>得点率</th><td class="num">' + Number(row.percentage).toFixed(1) + '%</td></tr></table>' +
-      '<h2 class="section">得点分布</h2><table><thead><tr><th>得点範囲</th><th>人数</th><th>分布</th><th>本人</th></tr></thead><tbody>' + distributionRows + '</tbody></table>' +
-      (notification ? '<p style="font-size:11px;margin-top:24px">今後とも、学習へのご支援をよろしくお願いいたします。</p>' : '');
-    return reportShell(title, "実施日：" + (currentTest.test_date || "—") + "　／　" + (currentTest.subject || "") + "　／　" + (currentTest.grade || "") + " " + (currentTest.class_name || ""), body, 794);
+    let logoUrl = "";
+    try {
+      const logoResult = await DB.storage.from("test-files").createSignedUrl("qr-branding/qr-logo", 3600);
+      if (!logoResult.error) logoUrl = logoResult.data?.signedUrl || "";
+    } catch (error) { console.warn("report logo:", error); }
+    const logo = logoUrl ? '<img class="school-logo" src="'+esc(logoUrl)+'" alt="塾ロゴ">' : '<div class="school-logo-empty"></div>';
+    const questionRows = boxes.map((box,i)=>{
+      const score=Number(row.questionScores[i])||0, max=n(box.points);
+      return '<tr><td class="left">'+esc(box.label||("設問"+(i+1)))+'</td><td class="num">'+fmt(max)+'</td><td class="num">'+fmt(score)+'</td><td class="num">'+(max>0?(score/max*100).toFixed(1)+"%":"—")+'</td></tr>';
+    }).join("");
+    const body = `
+      <div class="topline"><span>${issued} 発行</span>${logo}</div>
+      <table class="student-head"><colgroup><col style="width:19%"><col style="width:16%"><col style="width:12%"><col style="width:27%"><col style="width:9%"><col style="width:17%"></colgroup>
+        <tr><th>教場</th><th>学年</th><th>クラス</th><th>氏名</th><th>性別</th><th>在学校</th></tr>
+        <tr><td>${esc(student.branch_name||student.school_branch||"—")}</td><td>${esc(student.grade||currentTest.grade||"—")}</td><td>${esc(student.class_name||currentTest.class_name||"—")}</td><td class="student-name">${esc(student.name||"—")}さん</td><td>${esc(student.gender||"—")}</td><td>${esc(student.school_name||"—")}</td></tr>
+      </table>
+      <table class="test-info"><tr><th>テスト名</th><td>${esc(currentTest.name||"—")}　${esc(currentTest.grade||"")} ${esc(currentTest.class_name||"")}</td></tr><tr><th>実施日</th><td>${esc(dateText)}</td></tr></table>
+      <div class="section-title">●今回の成績</div>
+      <table class="score-table"><thead><tr><th>科目・設問</th><th>配点</th><th>得点</th><th>受験者平均点</th><th>偏差値</th><th>順位／受験者数</th></tr></thead>
+      <tbody>${questionRows}
+        <tr class="total-row"><th>総合計</th><th>${fmt(row.maxScore)}</th><th>${fmt(row.total)}</th><td>${fmt(average)}</td><td>${row.standardScoreOverall==null?"—":fmt(row.standardScoreOverall)}</td><td>${rank||row.rank}／${rows.length}</td></tr>
+      </tbody></table>
+      <div class="section-title">●度数分布表　<span>（あなたの得点の位置を★で表示しています）</span></div>
+      <table class="distribution"><thead><tr><th>得点</th><th>人数</th><th>分布（相対人数）</th><th>本人</th></tr></thead><tbody>${distributionRows}</tbody></table>
+      <div class="history-title">◆あなたの過去の成績推移（偏差値）◆</div>
+      <table class="history"><thead><tr><th>実施日</th><th>テスト名称</th><th>教科</th><th>得点</th><th>偏差値</th><th>順位／人数</th></tr></thead>
+      <tbody><tr><td>${esc(dateText)}</td><td>${esc(currentTest.name||"—")}</td><td>${esc(currentTest.subject||"—")}</td><td>${fmt(row.total)}／${fmt(row.maxScore)}</td><td>${row.standardScoreOverall==null?"—":fmt(row.standardScoreOverall)}</td><td>${rank||row.rank}／${rows.length}</td></tr></tbody></table>
+    `;
+    const node = document.createElement("article");
+    node.className = "school-report";
+    node.style.cssText = "width:794px;padding:8px 18px 10px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',sans-serif;box-sizing:border-box;";
+    node.innerHTML = `<style>
+      .school-report *{box-sizing:border-box}
+      .school-report .topline{height:38px;display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:0 0 4px;font-size:10px}
+      .school-report .school-logo{display:block;width:120px;height:32px;object-fit:contain;object-position:right center}
+      .school-report .school-logo-empty{width:120px;height:32px}
+      .school-report table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 7px}
+      .school-report th,.school-report td{border:1px solid #222;padding:3px 4px;font-size:9.2px;line-height:1.25;vertical-align:middle}
+      .school-report th{background:#55b8d4;text-align:center;font-weight:700;white-space:nowrap}
+      .school-report .student-head{text-align:center}
+      .school-report .student-head td{text-align:center;height:25px}
+      .school-report .student-name{font-weight:700}
+      .school-report .test-info{margin-top:2px}
+      .school-report .test-info th{width:15%;text-align:center}
+      .school-report .test-info td{font-weight:700;font-size:10px}
+      .school-report .section-title{font-size:12px;font-weight:800;margin:5px 0 3px}
+      .school-report .section-title span{font-size:9px;font-weight:400}
+      .school-report .score-table{margin-bottom:7px}
+      .school-report .score-table th,.school-report .score-table td{text-align:center}
+      .school-report .score-table th:first-child{width:24%}
+      .school-report .score-table .total-row th,.school-report .score-table .total-row td{font-weight:800;background:#e8f5f9}
+      .school-report td.num{text-align:center;font-variant-numeric:tabular-nums}
+      .school-report td.left{text-align:left}
+      .school-report .distribution{width:100%;margin-bottom:7px}
+      .school-report .distribution th{font-size:8.5px}
+      .school-report .distribution td{height:15px;padding:1px 4px}
+      .school-report .distribution .range{width:22%;text-align:center}
+      .school-report .distribution .bar-cell{width:48%;background-image:linear-gradient(to right,#e5e5e5 1px,transparent 1px);background-size:20% 100%}
+      .school-report .bar{display:block;height:7px;background:#073fbd}
+      .school-report .distribution .mine{width:8%;text-align:center;color:#d00000;font-weight:800}
+      .school-report .history-title{text-align:center;font-weight:800;font-size:11px;margin:7px 0 3px}
+      .school-report .history th{font-size:8.5px}
+      .school-report .history td{text-align:center;height:18px}
+    </style>${body}`;
+    return node;
   }
 
   async function buildMarkedAnswerPdf(row, layoutBoxes, templatePages) {

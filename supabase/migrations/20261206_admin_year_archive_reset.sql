@@ -583,7 +583,8 @@ BEGIN
   END IF;
   PERFORM 1 FROM public.academic_years WHERE id = p_year_id;
   IF NOT FOUND THEN RAISE EXCEPTION '年度が見つかりません。'; END IF;
-  UPDATE public.academic_years SET is_current = (id = p_year_id);
+  UPDATE public.academic_years SET is_current = false WHERE is_current = true;
+  UPDATE public.academic_years SET is_current = true WHERE id = p_year_id;
 END;
 $function$;
 

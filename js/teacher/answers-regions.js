@@ -1156,8 +1156,9 @@ function beginMove(
       box.x = Math.max(0, originalX + deltaX);
       box.y = Math.max(0, originalY + deltaY);
 
-
-      renderViewer();
+      // ドラッグ中にビューア全体を再生成すると、ポインター対象が破棄され
+      // クロップ枠が飛ぶ・操作が途切れる。既存要素だけを更新する。
+      updateRegionElement(element, page, box);
 
     };
 
@@ -1237,8 +1238,8 @@ function beginResize(
       box.width = Math.max(5, originalWidth + deltaWidth);
       box.height = Math.max(5, originalHeight + deltaHeight);
 
-
-      renderViewer();
+      // リサイズ中もDOMを差し替えず、選択中の枠だけ再描画する。
+      updateRegionElement(element, page, box);
 
     };
 
@@ -1274,6 +1275,24 @@ function beginResize(
 
 }
 
+
+function updateRegionElement(element, page, box) {
+  const image = element?.parentElement?.previousElementSibling;
+  const imageWidth = Number(image?.naturalWidth) || Number(page.width_px);
+  const imageHeight = Number(image?.naturalHeight) || Number(page.height_px);
+  const template = templatePages.find(row => Number(row.page_no) === Number(page.page_no));
+  const templateWidth = Number(template?.width_px) || imageWidth;
+  const templateHeight = Number(template?.height_px) || imageHeight;
+  if (!imageWidth || !imageHeight || !templateWidth || !templateHeight) return;
+  const mapped = mapTemplateRectToScan(
+    { x: Number(box.x), y: Number(box.y), width: Number(box.width), height: Number(box.height) },
+    templateWidth, templateHeight, imageWidth, imageHeight
+  );
+  element.style.left = `${mapped.x / imageWidth * 100}%`;
+  element.style.top = `${mapped.y / imageHeight * 100}%`;
+  element.style.width = `${mapped.width / imageWidth * 100}%`;
+  element.style.height = `${mapped.height / imageHeight * 100}%`;
+}
 
 function mapTemplateRectToScan(rect, templateWidth, templateHeight, imageWidth, imageHeight) {
   const x = Number(rect.x), y = Number(rect.y), width = Number(rect.width), height = Number(rect.height);

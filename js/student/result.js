@@ -42,6 +42,7 @@
   let boxes = [];
 
   let standardStats = null;
+  let reportStats = null;
 
 
   const params =
@@ -66,6 +67,14 @@
     if (button) {
       button.disabled = true;
       button.textContent = "成績表を作成しています...";
+    }
+    try {
+      const { data, error } = await supabaseClient.rpc("get_student_test_report_data", { p_test_id: testId });
+      if (error) throw error;
+      reportStats = Array.isArray(data) ? (data[0] || null) : data;
+    } catch (error) {
+      reportStats = null;
+      console.warn("成績表の受験者統計を取得できませんでした。", error);
     }
     const report = buildStudentReportElement();
     document.body.appendChild(report);
@@ -109,12 +118,23 @@
     const fmt = value => formatNumber(value);
     const safe = value => escapeHtml(value ?? "—");
     const school = student.school_name || student.municipality || "—";
-    const rows = answerBoxes.map((box, index) => {
-      const score = scoreMap.get(box.id) ?? 0;
-      const points = Number(box.points) || 0;
-      const pct = points > 0 ? Math.max(0, Math.min(100, score / points * 100)) : 0;
-      return `<div class="dist-row"><span class="dist-name">${safe(box.label || `問${index + 1}`)}</span><span class="dist-score">${fmt(score)} / ${fmt(points)}</span><span class="dist-bar"><i style="width:${pct}%"></i></span></div>`;
-    }).join("");
+    const distribution = Array.isArray(reportStats?.score_distribution) ? reportStats.score_distribution : [];
+    const maxBucket = Math.max(1, ...distribution.map(row => Number(row.count) || 0));
+    const ownBucket = max > 0 ? Math.min(9, Math.max(0, Math.floor(total / max * 10))) : -1;
+    const rows = distribution.length
+      ? distribution.map(row => {
+          const bucket = Number(row.bucket_no);
+          const count = Number(row.count) || 0;
+          const label = `${bucket * 10}～${bucket * 10 + 9}%`;
+          const marker = bucket === ownBucket ? " ★" : "";
+          return `<div class="dist-row"><span class="dist-name">${label}${marker}</span><span class="dist-score">${count}人</span><span class="dist-bar"><i style="width:${count / maxBucket * 100}%"></i></span></div>`;
+        }).join("")
+      : answerBoxes.slice(0, 24).map((box, index) => {
+          const score = scoreMap.get(box.id) ?? 0;
+          const points = Number(box.points) || 0;
+          const pct = points > 0 ? Math.max(0, Math.min(100, score / points * 100)) : 0;
+          return `<div class="dist-row"><span class="dist-name">${safe(box.label || `問${index + 1}`)}</span><span class="dist-score">${fmt(score)} / ${fmt(points)}</span><span class="dist-bar"><i style="width:${pct}%"></i></span></div>`;
+        }).join("");
     const comparison = document.getElementById("previousComparison");
     const trendText = comparison?.innerText?.trim() || "比較できる過去の公開テストはありません。";
     const standard = standardStats?.overall_standard_score == null ? "—" : fmt(standardStats.overall_standard_score);
@@ -155,10 +175,10 @@
       <div class="testdate">実施日　${date(test.test_date)}</div>
       <h2>●今回の成績</h2>
       <table class="scoretable">
-        <thead><tr><th>科目</th><th>配点</th><th>得点</th><th>得点率</th><th>偏差値</th></tr></thead>
-        <tbody><tr><td>${safe(test.subject || "—")}</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${rate.toFixed(1)}%</td><td>${standard}</td></tr><tr class="total"><td>総合計</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${rate.toFixed(1)}%</td><td>${standard}</td></tr></tbody>
+        <thead><tr><th>科目</th><th>配点</th><th>得点</th><th>受験者平均点</th><th>偏差値</th><th>順位 / 受験者数</th></tr></thead>
+        <tbody><tr><td>${safe(test.subject || "—")}</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${reportStats?.average_score == null ? "—" : fmt(reportStats.average_score)}</td><td>${standard}</td><td>${reportStats?.student_rank == null || !reportStats?.examinee_count ? "—" : fmt(reportStats.student_rank) + " / " + fmt(reportStats.examinee_count)}</td></tr><tr class="total"><td>総合計</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${reportStats?.average_score == null ? "—" : fmt(reportStats.average_score)}</td><td>${standard}</td><td>${reportStats?.student_rank == null || !reportStats?.examinee_count ? "—" : fmt(reportStats.student_rank) + " / " + fmt(reportStats.examinee_count)}</td></tr></tbody>
       </table>
-      <h2>●度数分布表　（設問ごとの得点率）</h2>
+      <h2>●度数分布表　（受験者の得点分布・★は本人の位置）</h2>
       <div class="distribution">${rows || '<div>設問別データはありません。</div>'}</div>
       <h2 style="margin-top:14px">◆あなたの過去の成績推移</h2>
       <table class="trend"><thead><tr><th>テスト名称</th><th>実施日</th><th>得点</th><th>偏差値</th></tr></thead><tbody><tr><td>${safe(test.name)}</td><td>${date(test.test_date)}</td><td>${fmt(total)} / ${fmt(max)}</td><td>${standard}</td></tr><tr><td colspan="4">${safe(trendText)}</td></tr></tbody></table>

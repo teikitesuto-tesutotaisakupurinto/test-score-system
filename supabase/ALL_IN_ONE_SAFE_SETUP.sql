@@ -3225,14 +3225,10 @@ RETURNS TABLE(bucket_id text,object_path text)
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,storage AS $$
 BEGIN
  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text,'')<>'teacher' THEN RAISE EXCEPTION '先生権限が必要です。'; END IF;
- RETURN QUERY SELECT o.bucket_id,a.original_file_path FROM public.answer_sheets a JOIN storage.objects o ON o.name=a.original_file_path WHERE a.test_id=p_test_id;
- RETURN QUERY SELECT o.bucket_id,a.rendered_file_path FROM public.answer_sheets a JOIN storage.objects o ON o.name=a.rendered_file_path WHERE a.test_id=p_test_id;
- RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.answer_sheet_pages p JOIN public.answer_sheets a ON a.id=p.answer_sheet_id JOIN storage.objects o ON o.name=p.file_path WHERE a.test_id=p_test_id;
- RETURN QUERY SELECT o.bucket_id,r.image_path FROM public.answer_regions r JOIN public.answer_sheets a ON a.id=r.answer_sheet_id JOIN storage.objects o ON o.name=r.image_path WHERE a.test_id=p_test_id;
- RETURN QUERY SELECT o.bucket_id,p.image_path FROM public.test_pages p JOIN storage.objects o ON o.name=p.image_path WHERE p.test_id=p_test_id;
- RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.test_pages p JOIN storage.objects o ON o.name=p.file_path WHERE p.test_id=p_test_id AND p.file_path IS NOT NULL;
- RETURN QUERY SELECT o.bucket_id,p.file_path FROM public.test_model_pages p JOIN storage.objects o ON o.name=p.file_path WHERE p.test_id=p_test_id;
- RETURN QUERY SELECT o.bucket_id,p.image_path FROM public.model_answer_pages p JOIN storage.objects o ON o.name=p.image_path WHERE p.test_id=p_test_id;
+ IF NOT EXISTS(SELECT 1 FROM public.tests WHERE id=p_test_id) THEN RAISE EXCEPTION 'テストが見つかりません。'; END IF;
+ RETURN QUERY SELECT o.bucket_id,o.name FROM storage.objects o
+ WHERE o.bucket_id IN ('answer-files','test-files','model-answers')
+ AND o.name<>'qr-branding/qr-logo';
 END; $$;
 REVOKE ALL ON FUNCTION public.get_test_storage_paths(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_test_storage_paths(uuid) TO authenticated;

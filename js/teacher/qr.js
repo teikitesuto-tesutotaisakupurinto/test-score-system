@@ -142,10 +142,28 @@ function drawQrCodePdf(pdf,value,x,y,size){
   }
  }
 }
+let qrJapaneseFontPromise=null;
+async function registerQrJapaneseFont(pdf){
+ if(!qrJapaneseFontPromise){
+  qrJapaneseFontPromise=(async()=>{
+   const response=await fetch("https://cdn.jsdelivr.net/npm/@reogrid/font-jp@2.0.0/NotoSansJP-Regular.ttf");
+   if(!response.ok)throw new Error("日本語フォントを取得できませんでした。");
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   let binary="";
+   const chunk=0x8000;
+   for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+   return btoa(binary);
+  })().catch(error=>{qrJapaneseFontPromise=null;throw error;});
+ }
+ const base64=await qrJapaneseFontPromise;
+ pdf.addFileToVFS("NotoSansJP-Regular.ttf",base64);
+ pdf.addFont("NotoSansJP-Regular.ttf","NotoSansJP","normal");
+ pdf.setFont("NotoSansJP","normal");
+}
 function drawQrText(pdf,text,x,y,width,fontSize,maxLines=2){
  const value=String(text||"");if(!value)return;
  let size=fontSize,lines=[];
- pdf.setFont("HeiseiKakuGo-W5","normal");
+ pdf.setFont("NotoSansJP","normal");
  while(size>=4.5){
   pdf.setFontSize(size);lines=pdf.splitTextToSize(value,width);
   if(lines.length<=maxLines)break;

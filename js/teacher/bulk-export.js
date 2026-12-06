@@ -40,7 +40,7 @@
 
   async function exportAll() {
     const button = byId("downloadAllZipButton");
-    if (!window.DB || !window.ExcelJS || !window.JSZip || !window.html2pdf || !window.jspdf || !window.jspdf.jsPDF) {
+    if (typeof DB === "undefined" || !DB || !window.ExcelJS || !window.JSZip || !window.html2pdf || !window.jspdf || !window.jspdf.jsPDF) {
       setProgress("一括出力に必要なライブラリが読み込まれていません。ページを再読み込みしてください。", true);
       return;
     }

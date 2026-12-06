@@ -324,15 +324,15 @@
       </table>
       <table class="test-info"><tr><th>テスト名</th><td>${esc(currentTest.name||"—")}　${esc(currentTest.grade||"")} ${esc(currentTest.class_name||"")}</td></tr><tr><th>実施日</th><td>${esc(dateText)}</td></tr></table>
       <div class="section-title">●今回の成績</div>
-      <table class="score-table"><thead><tr><th>科目・設問</th><th>配点</th><th>得点</th><th>受験者平均点</th><th>偏差値</th><th>順位／受験者数</th></tr></thead>
-      <tbody>${questionRows}
+      <table class="score-table"><thead><tr><th>科目</th><th>配点</th><th>得点</th><th>受験者平均点</th><th>偏差値</th><th>順位／受験者数</th></tr></thead>
+      <tbody><tr><td>${esc(currentTest.subject||"—")}</td><td>${fmt(row.maxScore)}</td><td>${fmt(row.total)}</td><td>${fmt(average)}</td><td>${row.standardScoreOverall==null?"—":fmt(row.standardScoreOverall)}</td><td>${rank||row.rank}／${rows.length}</td></tr>
         <tr class="total-row"><th>総合計</th><th>${fmt(row.maxScore)}</th><th>${fmt(row.total)}</th><td>${fmt(average)}</td><td>${row.standardScoreOverall==null?"—":fmt(row.standardScoreOverall)}</td><td>${rank||row.rank}／${rows.length}</td></tr>
       </tbody></table>
       <div class="section-title">●度数分布表　<span>（あなたの得点の位置を★で表示しています）</span></div>
       <table class="distribution"><thead><tr><th>得点</th><th>人数</th><th>分布（相対人数）</th><th>本人</th></tr></thead><tbody>${distributionRows}</tbody></table>
       <div class="history-title">◆あなたの過去の成績推移（偏差値）◆</div>
       <table class="history"><thead><tr><th>実施日</th><th>テスト名称</th><th>教科</th><th>得点</th><th>偏差値</th><th>順位／人数</th></tr></thead>
-      <tbody><tr><td>${esc(dateText)}</td><td>${esc(currentTest.name||"—")}</td><td>${esc(currentTest.subject||"—")}</td><td>${fmt(row.total)}／${fmt(row.maxScore)}</td><td>${row.standardScoreOverall==null?"—":fmt(row.standardScoreOverall)}</td><td>${rank||row.rank}／${rows.length}</td></tr></tbody></table>
+      <tbody><tr><td colspan="6">過去の確定成績はありません</td></tr></tbody></table>
     `;
     const node = document.createElement("article");
     node.className = "school-report";

@@ -18,18 +18,18 @@
   backdrop.addEventListener("click",close);
   document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
   const current=location.pathname.replace(/\/$/,"")||"/";
-  const isManagementConsole=current==="/admin"||current.startsWith("/admin/");
+  const managementPrefixes=["/teacher/students","/teacher/classes","/teacher/tests","/teacher/account-management","/teacher/reset-data","/teacher/answers/regions"];
+  const isManagementConsole=current==="/admin"||current.startsWith("/admin/")||managementPrefixes.some(prefix=>current===prefix||current.startsWith(prefix+"/"));
   const menus={
     teacher:[
       ["採点ホーム","/teacher"],["答案登録・照合","/teacher/answers/upload"],
       ["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],
-      ["結果総括表","/teacher/results/summary"],["答案返却","/teacher/results/return"],
-      ["成績公開","/teacher/tests/publish"]
+      ["結果総括表","/teacher/results/summary"],["答案返却","/teacher/results/return"]
     ],
     management:[
       ["管理コンソール","/admin"],["生徒アカウント管理","/admin/accounts"],["生徒情報管理","/admin/students"],
-      ["クラス管理","/admin/classes"],["テスト管理","/admin/tests"],["データ管理・削除","/admin/data-management"],
-      ["操作履歴","/admin/accounts#events"]
+      ["クラス管理","/admin/classes"],["テスト管理","/admin/tests"],["解答枠設定","/teacher/answers/regions"],
+      ["成績公開設定","/teacher/tests/publish"],["データ管理・削除","/admin/data-management"],["操作履歴","/admin/accounts#events"]
     ],
     student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]]
   };

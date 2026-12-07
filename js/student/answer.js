@@ -88,9 +88,6 @@
           }
         );
 
-
-      setupAnswerZoom();
-
       if (!testId) {
 
         showError(
@@ -185,27 +182,6 @@
     }
     return true;
 
-  }
-
-
-  let answerZoom = 100;
-  function setupAnswerZoom() {
-    document.getElementById("answerZoomOut")?.addEventListener("click", () => setAnswerZoom(answerZoom - 10));
-    document.getElementById("answerZoomIn")?.addEventListener("click", () => setAnswerZoom(answerZoom + 10));
-    document.getElementById("answerZoomReset")?.addEventListener("click", () => setAnswerZoom(100));
-    applyAnswerZoom();
-  }
-  function setAnswerZoom(value) {
-    answerZoom = Math.max(50, Math.min(200, value));
-    applyAnswerZoom();
-  }
-  function applyAnswerZoom() {
-    const label = document.getElementById("answerZoomValue");
-    if (label) label.textContent = answerZoom + "%";
-    document.querySelectorAll(".student-answer-image").forEach(image => {
-      image.style.width = answerZoom + "%";
-      image.style.maxWidth = "none";
-    });
   }
 
   /* =======================================================
@@ -515,10 +491,6 @@
 
         }
       );
-
-
-      image.style.width = answerZoom + "%";
-      image.style.maxWidth = "none";
       wrapper.appendChild(
         image
       );

@@ -44,6 +44,7 @@ async function requireStudent(){
 }
 function redirectByRole(role){
   if(role==="student"){location.replace("/student/");return;}
+  if(role==="admin"){location.replace("/admin");return;}
   if(role==="teacher"){location.replace("/teacher/index.html");return;}
   location.replace("/login");
 }
@@ -52,7 +53,8 @@ async function goByRole(){return redirectAfterLogin();}
 async function requireRole(requiredRole){
   const [user,profile]=await Promise.all([getCurrentUser(),getProfile()]);
   if(!user||!profile){location.replace("/login");return null;}
-  if(requiredRole&&profile.role!==requiredRole){redirectByRole(profile.role);return null;}
+  const roleMatches=!requiredRole||profile.role===requiredRole||(requiredRole==="teacher"&&profile.role==="admin");
+  if(!roleMatches){redirectByRole(profile.role);return null;}
   const context={user,profile};APP_AUTH_CACHE.context=context;window.__APP_AUTH_CONTEXT__=context;return context;
 }
 async function login(email,password){

@@ -187,26 +187,6 @@
     return report;
   }
 
-  let markedAnswerZoom = 100;
-  function setupMarkedAnswerZoom() {
-    document.getElementById("markedZoomOut")?.addEventListener("click", () => setMarkedAnswerZoom(markedAnswerZoom - 10));
-    document.getElementById("markedZoomIn")?.addEventListener("click", () => setMarkedAnswerZoom(markedAnswerZoom + 10));
-    document.getElementById("markedZoomReset")?.addEventListener("click", () => setMarkedAnswerZoom(100));
-    applyMarkedAnswerZoom();
-  }
-  function setMarkedAnswerZoom(value) {
-    markedAnswerZoom = Math.max(50, Math.min(200, value));
-    applyMarkedAnswerZoom();
-  }
-  function applyMarkedAnswerZoom() {
-    const label = document.getElementById("markedZoomValue");
-    if (label) label.textContent = markedAnswerZoom + "%";
-    document.querySelectorAll(".student-answer-canvas").forEach(canvas => {
-      canvas.style.width = markedAnswerZoom + "%";
-      canvas.style.maxWidth = "none";
-    });
-  }
-
   async function initialize() {
 
     try {
@@ -248,7 +228,6 @@
         );
 
       document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
-      setupMarkedAnswerZoom();
 
 
       if (!testId) {
@@ -1092,8 +1071,8 @@
       canvas.classList.add("student-answer-canvas");
       canvas.style.cssText = `
         display:block;
-        width:${markedAnswerZoom}%;
-        max-width:none;
+        width:100%;
+        max-width:1080px;
         height:auto;
       `;
 

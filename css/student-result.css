@@ -291,3 +291,25 @@
 .previous-comparison-value{font-size:22px;font-weight:700;margin-top:4px}
 @media(max-width:650px){.previous-comparison-grid{grid-template-columns:1fr}}
 @media print{#appSidebarRoot,.topbar,.student-result-actions,#logoutButton{display:none!important}body{background:#fff!important}.student-main{max-width:none!important;padding:0!important}.student-result-card{break-inside:avoid;box-shadow:none!important;border:1px solid #bbb!important}}
+
+
+/* 生徒用成績画面の整理 */
+body:has(.student-main){background:#f3f5f8}
+.student-main{max-width:1120px;padding:24px 22px 48px}
+.student-main .page-header{min-height:0;padding:20px 24px;margin:0 0 16px;border-radius:8px;background:#104eb8;color:#fff}
+.student-main .page-header h1{font-size:24px;line-height:1.45}
+.student-main .test-meta{margin-top:7px;color:rgba(255,255,255,.9);font-size:12px}
+.student-result-actions{margin:0 0 14px}
+.student-result-actions .btn{border-radius:5px}
+.student-result-summary{margin-bottom:14px}
+.result-score-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0}
+.result-score-card{min-width:0;padding:14px;border:1px solid #e0e5eb;border-radius:7px;box-shadow:0 1px 4px rgba(20,40,70,.04)}
+.result-score-label{font-size:11px;line-height:1.5}
+.result-score-value{font-size:24px;line-height:1.3;overflow-wrap:anywhere}
+.student-result-card{padding:16px;border:1px solid #e0e5eb;border-radius:7px;background:#fff;box-shadow:0 1px 4px rgba(20,40,70,.04)}
+.student-result-card-title{margin-bottom:12px;font-size:16px;font-weight:700}
+.student-answer-pages{gap:14px}
+.student-answer-page{padding:8px;border:1px solid #e0e5eb;border-radius:6px;box-shadow:none}
+.student-answer-page-title{margin:0 0 8px;padding:7px 9px;background:#f4f6f9;border-radius:4px;font-size:12px}
+@media(max-width:900px){.result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.result-score-card:first-child{grid-column:1/-1}}
+@media(max-width:600px){.student-main{padding:14px 10px 30px}.student-main .page-header{padding:17px}.student-main .page-header h1{font-size:20px}.result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.result-score-card{padding:11px}.result-score-value{font-size:21px}.student-result-card{padding:11px}}

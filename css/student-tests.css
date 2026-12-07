@@ -1,223 +1,27 @@
-
-/* =========================================================
-   生徒テスト一覧
-========================================================= */
-
-.student-tests-main {
-  max-width: 1100px;
-
-  margin: 0 auto;
-
-  padding: 22px;
-}
-
-
-.student-tests-header {
-  display: flex;
-
-  align-items: center;
-
-  justify-content: space-between;
-
-  gap: 10px;
-
-  flex-wrap: wrap;
-
-  margin-bottom: 18px;
-}
-
-
-.student-tests-title {
-  margin: 0;
-
-  font-size: 24px;
-}
-
-
-.student-tests-subtitle {
-  margin-top: 5px;
-
-  color: #666;
-
-  font-size: 13px;
-}
-
-
-.student-test-list {
-  display: grid;
-
-  gap: 10px;
-}
-
-
-.student-test-card {
-  padding: 16px;
-
-  background: #fff;
-
-  border:
-    1px solid #d0d6dc;
-
-  border-radius: 5px;
-}
-
-
-.student-test-card:hover {
-  border-color: #b8c1c9;
-}
-
-
-.student-test-title {
-  font-size: 17px;
-
-  font-weight: 700;
-}
-
-
-.student-test-meta {
-  margin-top: 5px;
-
-  color: #666;
-
-  font-size: 12px;
-}
-
-
-.student-test-score {
-  display: inline-flex;
-
-  align-items: baseline;
-
-  gap: 4px;
-
-  margin-top: 10px;
-
-  font-size: 22px;
-
-  font-weight: 700;
-}
-
-
-.student-test-score small {
-  color: #666;
-
-  font-size: 12px;
-
-  font-weight: 400;
-}
-
-
-.student-test-actions {
-  display: flex;
-
-  gap: 7px;
-
-  flex-wrap: wrap;
-
-  margin-top: 12px;
-}
-
-
-.student-test-status {
-  display: inline-block;
-
-  margin-top: 8px;
-
-  padding: 3px 7px;
-
-  border-radius: 3px;
-
-  font-size: 11px;
-}
-
-
-.student-test-status.published {
-  background: #edf8ef;
-
-  border:
-    1px solid #b7d9c0;
-
-  color: #176b35;
-}
-
-
-.student-test-status.pending {
-  background: #f5f6f7;
-
-  border:
-    1px solid #d5dbe0;
-
-  color: #666;
-}
-
-
-.empty-state {
-  padding: 50px 20px;
-
-  background: #fff;
-
-  border:
-    1px solid #d0d6dc;
-
-  text-align: center;
-
-  color: #777;
-}
-
-
-@media(max-width: 600px) {
-
-  .student-tests-main {
-    padding: 12px;
-  }
-
-
-  .student-tests-title {
-    font-size: 21px;
-  }
-
-
-  .student-test-actions {
-    flex-direction: column;
-  }
-
-
-  .student-test-actions .btn {
-    width: 100%;
-  }
-
-}
-
-/* 参考画像に合わせた生徒用の青い成績閲覧画面 */
-body:has(.student-main){background:#f2f4f7}
-body:has(.student-main) .topbar{background:#fff;color:#263746;min-height:76px;padding-left:72px;border-bottom:1px solid #e5e8ed}
-body:has(.student-main) .system-name{color:#164db5}
-body:has(.student-main) .logout-button{background:#073be8;border-color:#073be8;border-radius:22px}
-.student-main{max-width:1100px;margin:0 auto;padding:34px 22px 60px}
-.student-main .page-header{padding:28px 30px;margin:0 0 24px;border-radius:12px;background:linear-gradient(115deg,#073cb9 0%,#087ee8 58%,#08b7ed 100%);color:#fff;min-height:190px;align-items:flex-start;justify-content:center;flex-direction:column}
-.student-main .page-header h1{font-size:30px;letter-spacing:.04em}
-.student-main .page-description{color:#fff;opacity:.95}
-.student-test-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.student-test-card{border:0;border-radius:9px;padding:22px;box-shadow:0 3px 10px rgba(0,0,0,.12);min-height:170px}
-.student-test-title{font-size:18px;color:#263746}
-.student-test-meta{line-height:1.8}
-.student-test-card .btn-primary{background:#064be0;border-color:#064be0;min-width:150px;font-weight:700;box-shadow:0 2px 4px rgba(0,0,0,.18)}
-.student-test-card .btn{border-radius:5px}
-@media(max-width:700px){.student-main{padding:16px 12px 36px}.student-main .page-header{padding:22px;min-height:150px}.student-main .page-header h1{font-size:24px}.student-test-grid{grid-template-columns:1fr}}
-@media print{.topbar,#appSidebarRoot{display:none!important}.student-main{padding:0}.student-test-card{box-shadow:none;border:1px solid #ddd}}
-
-
-/* 生徒用テスト一覧の整理 */
-.student-main .page-header{min-height:118px;padding:22px 26px;margin-bottom:20px;border-radius:9px}
-.student-main .page-header h1{font-size:25px}
-.student-test-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.student-test-card{min-height:0;padding:18px 20px;border:1px solid #e0e5eb;border-radius:8px;box-shadow:0 2px 7px rgba(20,40,70,.06)}
-.student-test-card:hover{border-color:#aabbd2;box-shadow:0 3px 10px rgba(20,40,70,.09)}
-.student-test-title{font-size:17px;line-height:1.5}
-.student-test-meta{margin-top:7px;color:#596574;font-size:12px}
-.student-test-status-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:13px}
-.student-test-status{margin:0;padding:4px 9px;border-radius:4px;font-weight:700}
-.student-test-published-at{color:#6b7280;font-size:12px}
-.student-test-actions{margin-top:14px}
-.student-test-actions .btn{min-width:170px;text-align:center}
-@media(max-width:700px){.student-test-grid{grid-template-columns:1fr}.student-test-card{padding:16px}.student-test-actions .btn{width:100%}}
+body:has(.student-main){background:#f3f6fa;color:#1d2939}
+body:has(.student-main) .topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;min-height:64px;padding:0 max(18px,calc((100vw - 1180px)/2));background:#fff;border-bottom:1px solid #e4e9f0;box-shadow:0 2px 8px rgba(16,24,40,.04)}
+body:has(.student-main) .system-name{font-size:16px;font-weight:750;color:#174ea6}
+body:has(.student-main) #studentName{color:#475467;font-size:13px;white-space:nowrap}
+body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;background:#174ea6;border-color:#174ea6}
+.student-main{width:min(1180px,100%);max-width:1180px;margin:0 auto;padding:28px 24px 56px;box-sizing:border-box}
+.student-main .page-header{display:block;min-height:0;margin:0 0 18px;padding:22px 26px;border:1px solid #dce5f0;border-radius:12px;background:linear-gradient(120deg,#123f82,#1769aa);color:#fff;box-shadow:0 5px 18px rgba(19,61,116,.12)}
+.student-main .page-header h1{margin:0;font-size:24px;line-height:1.45;font-weight:750}
+.student-test-section{min-width:0;padding:18px;border:1px solid #e0e7ef;border-radius:11px;background:#fff;box-shadow:0 2px 8px rgba(16,24,40,.04)}
+.section-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid #edf0f4}
+.section-header h2{margin:0;color:#243b53;font-size:16px;font-weight:750}
+.section-header .btn{min-height:34px;padding:6px 12px;border-radius:7px}
+.student-test-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.student-test-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:170px;padding:18px;border:1px solid #e1e7ef;border-radius:9px;background:#fff;box-shadow:0 2px 7px rgba(16,24,40,.035);transition:border-color .15s,box-shadow .15s}
+.student-test-card:hover{border-color:#b8cce3;box-shadow:0 4px 12px rgba(16,40,80,.07)}
+.student-test-title{color:#243b53;font-size:17px;line-height:1.5;font-weight:750;overflow-wrap:anywhere}
+.student-test-meta{margin-top:6px;color:#667085;font-size:12px;line-height:1.7}
+.student-test-status-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:13px}
+.student-test-status{display:inline-flex;align-items:center;margin:0;padding:4px 9px;border:1px solid #d6e4f2;border-radius:5px;background:#eff6ff;color:#24558a;font-size:11px;font-weight:700}
+.student-test-status.published{border-color:#b8ddc4;background:#edf8f0;color:#176b35}
+.student-test-published-at{color:#667085;font-size:11px}
+.student-test-actions{display:flex;gap:8px;flex-wrap:wrap;width:100%;margin-top:auto;padding-top:15px}
+.student-test-actions .btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 14px;border-radius:7px;text-decoration:none;font-size:13px;font-weight:700}
+.student-test-actions .btn-primary{background:#1756a5;border-color:#1756a5;color:#fff}
+.empty-state{padding:38px 18px;border:1px dashed #cbd5e1;border-radius:9px;background:#f8fafc;color:#667085;text-align:center}
+@media(max-width:700px){body:has(.student-main) .topbar{min-height:58px;padding:0 12px;gap:8px}body:has(.student-main) .system-name{font-size:13px}.student-main{padding:16px 12px 34px}.student-main .page-header{padding:17px;border-radius:9px}.student-main .page-header h1{font-size:20px}.student-test-section{padding:12px}.student-test-grid{grid-template-columns:1fr;gap:10px}.student-test-card{min-height:0;padding:15px}.student-test-actions .btn{width:100%}}
+@media print{body:has(.student-main){background:#fff!important}body:has(.student-main) .topbar,#appSidebarRoot,.section-header button{display:none!important}.student-main{max-width:none;padding:0}.student-test-card{box-shadow:none;border:1px solid #bbb;break-inside:avoid}}

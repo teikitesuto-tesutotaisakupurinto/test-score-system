@@ -47,7 +47,8 @@ const server=http.createServer(async(req,res)=>{try{
   const p=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(verified.data.id),body.access_token);if(!p.response.ok||!Array.isArray(p.data)||!p.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json"});
   const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
  }
- if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});\n if(PUBLIC_PATHS.has(pathname)||/\\.(?:css|js|mjs|svg|png|jpe?g|webp|ico|woff2?|pdf)$/i.test(pathname)){
+ if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+ if(PUBLIC_PATHS.has(pathname)||/\\.(?:css|js|mjs|svg|png|jpe?g|webp|ico|woff2?|pdf)$/i.test(pathname)){
   const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
   return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
  }

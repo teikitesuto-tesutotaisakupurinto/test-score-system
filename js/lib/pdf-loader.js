@@ -234,56 +234,25 @@
      PDF → ページ画像
   ======================================================= */
 
-  async function pdfToPages(
-    blob,
-    scale = 2
-  ) {
-
-    const pdf =
-      await loadPdf(
-        blob
-      );
-
-
-    const pages = [];
-
-
-    for (
-      let pageNumber = 1;
-      pageNumber <=
-        pdf.numPages;
-      pageNumber++
-    ) {
-
-      const page =
-        await renderPdfPage(
-          pdf,
-          pageNumber,
-          scale
-        );
-
-
-      pages.push({
-
-        pageNo:
-          pageNumber,
-
-        blob:
-          page.blob,
-
-        width:
-          page.width,
-
-        height:
-          page.height
-
-      });
-
-    }
-
-
+  async function pdfToPages(blob, scale = 2) {
+    const pdf = await loadPdf(blob);
+    const pages = new Array(pdf.numPages);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < pdf.numPages) {
+        const index = cursor++;
+        const page = await renderPdfPage(pdf, index + 1, scale);
+        pages[index] = {
+          pageNo: index + 1,
+          blob: page.blob,
+          width: page.width,
+          height: page.height
+        };
+      }
+    };
+    // 同時描画数を3に制限し、ページ順を保ったまま並列化する。
+    await Promise.all(Array.from({ length: Math.min(3, pdf.numPages) }, worker));
     return pages;
-
   }
 
 

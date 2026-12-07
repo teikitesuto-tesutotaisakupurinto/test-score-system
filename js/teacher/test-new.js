@@ -137,14 +137,6 @@ async function createTest(
       .trim();
 
 
-  const className =
-    document
-      .getElementById(
-        "className"
-      )
-      .value
-      .trim();
-
 
   const testDate =
     document.getElementById(
@@ -210,10 +202,6 @@ async function createTest(
 
           grade:
             grade ||
-            null,
-
-          class_name:
-            className ||
             null,
 
           test_date:

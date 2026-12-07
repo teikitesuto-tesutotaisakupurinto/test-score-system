@@ -167,7 +167,7 @@ async function initializeImport() {
    EVENTS
 ========================================================= */
 
-function setupEvents() {
+function setupEvents() {\n  document.getElementById('downloadTemplateButton')?.addEventListener('click',downloadStudentCsvTemplate);
 
   document
     .getElementById(
@@ -379,52 +379,13 @@ async function importCsv() {
 
 
   try {
-    const { data: registeredClasses, error: classLookupError } = await DB
-      .from("classes")
-      .select("id,name,grade");
-    if (classLookupError) throw classLookupError;
+    for (let start=0; start<importStudents.length; start+=chunkSize) {
+      const chunk=importStudents.slice(start,start+chunkSize);
+      const rows=chunk.map(student=>({
+        name:student.name, grade:student.grade||null, class_name:student.className||null,
+        municipality:student.municipality||null, school_name:student.schoolName||null
+      }));
 
-    for (
-      let start = 0;
-      start <
-      importStudents.length;
-      start +=
-        chunkSize
-    ) {
-
-      const chunk =
-        importStudents.slice(
-          start,
-          start +
-            chunkSize
-        );
-
-
-      const rows =
-        chunk.map(
-          student => ({
-
-            name:
-              student.name,
-
-            grade:
-              student.grade ||
-              null,
-
-            class_name:
-              student.className ||
-              null,
-
-            class_id: (registeredClasses || []).find(item =>
-              String(item.grade || "").trim() === String(student.grade || "").trim()
-              && String(item.name || "").trim() === String(student.className || "").trim()
-            )?.id || null,
-
-            municipality: student.municipality || null,
-            school_name: student.schoolName || null
-
-          })
-        );
 
 
       const {
@@ -548,47 +509,16 @@ async function importCsv() {
    FILE
 ========================================================= */
 
-function readFile(
-  file
-) {
-
-  return new Promise(
-    (
-      resolve,
-      reject
-    ) => {
-
-      const reader =
-        new FileReader();
-
-
-      reader.onload =
-        () =>
-          resolve(
-            String(
-              reader.result ||
-              ""
-            )
-          );
-
-
-      reader.onerror =
-        () =>
-          reject(
-            new Error(
-              "ファイルを読み込めませんでした。"
-            )
-          );
-
-
-      reader.readAsText(
-        file,
-        "UTF-8"
-      );
-
-    }
-  );
-
+async function readFile(file) {
+  const buffer=await file.arrayBuffer(), bytes=new Uint8Array(buffer);
+  try {
+    if(bytes[0]===255&&bytes[1]===254)return new TextDecoder("utf-16le").decode(buffer).replace(/^\\uFEFF/,"");
+    if(bytes[0]===254&&bytes[1]===255)return new TextDecoder("utf-16be").decode(buffer).replace(/^\\uFEFF/,"");
+    return new TextDecoder("utf-8",{fatal:true}).decode(buffer).replace(/^\\uFEFF/,"");
+  } catch (_) {
+    try{return new TextDecoder("shift_jis").decode(buffer).replace(/^\\uFEFF/,"");}
+    catch(error){throw new Error("CSVの文字コードを判定できません。UTF-8またはExcel用CSV（Shift-JIS）で保存してください。");}
+  }
 }
 
 
@@ -880,44 +810,10 @@ function splitCSVLines(
    HEADER
 ========================================================= */
 
-function findHeader(
-  headers,
-  candidates
-) {
-
-  for (
-    const candidate
-    of candidates
-  ) {
-
-    const index =
-      headers.findIndex(
-        header =>
-          String(
-            header
-          )
-            .toLowerCase() ===
-          String(
-            candidate
-          )
-            .toLowerCase()
-      );
-
-
-    if (
-      index >=
-      0
-    ) {
-
-      return index;
-
-    }
-
-  }
-
-
+function findHeader(headers,candidates) {
+  const norm=value=>String(value??"").replace(/^\\uFEFF/,"").trim().replace(/[\\s　_-]/g,"").toLowerCase();
+  for(const candidate of candidates){const i=headers.findIndex(header=>norm(header)===norm(candidate));if(i>=0)return i;}
   return -1;
-
 }
 
 

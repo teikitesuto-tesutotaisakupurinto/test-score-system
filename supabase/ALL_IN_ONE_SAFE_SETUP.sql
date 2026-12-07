@@ -3479,7 +3479,7 @@ begin
   foreach t in array tables loop
     execute format('drop policy if exists teacher_only_data_access on public.%I', t);
     execute format(
-      'create policy teacher_only_data_access on public.%I for all to authenticated using (COALESCE(public.my_role()::text, '''') IN (''teacher'', ''admin'')) with check (COALESCE(public.my_role()::text, '''') IN (''teacher'', ''admin''))',
+      'create policy teacher_only_data_access on public.%I for all to authenticated using (COALESCE(public.my_role()::text, '''') = ''teacher'') with check (COALESCE(public.my_role()::text, '''') = ''teacher'')',
       t
     );
   end loop;

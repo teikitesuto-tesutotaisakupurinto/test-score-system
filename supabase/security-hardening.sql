@@ -1,5 +1,5 @@
 -- =========================================================
--- Test Score System: student isolation + teacher/admin data operations
+-- Test Score System: student isolation + teacher data operations
 -- Review the policy inventory before applying. This script changes policies only;
 -- it does not delete or rewrite any application data.
 -- Run in Supabase SQL Editor as project owner.
@@ -102,7 +102,7 @@ begin
   foreach t in array tables loop
     execute format('drop policy if exists teacher_only_data_access on public.%I', t);
     execute format(
-      'create policy teacher_only_data_access on public.%I for all to authenticated using (COALESCE(public.my_role()::text, '''') IN (''teacher'', ''admin'')) with check (COALESCE(public.my_role()::text, '''') IN (''teacher'', ''admin''))',
+      'create policy teacher_only_data_access on public.%I for all to authenticated using (COALESCE(public.my_role()::text, '''') = ''teacher'') with check (COALESCE(public.my_role()::text, '''') = ''teacher'')',
       t
     );
   end loop;
@@ -247,7 +247,7 @@ using (
 -- Profiles: users may read only their own profile.
 -- Existing profiles_self_read policy is retained.
 
--- Storage: remove legacy broad teacher/admin and permissive published-file policies.
+-- Storage: remove legacy broad teacher and permissive published-file policies.
 drop policy if exists storage_teacher_all on storage.objects;
 drop policy if exists "teachers can upload/read/update/delete answer files" on storage.objects;
 drop policy if exists "teachers can read/upload/update/delete test files" on storage.objects;
@@ -279,11 +279,11 @@ create policy teacher_only_application_storage
 on storage.objects for all to authenticated
 using (
   bucket_id in ('answer-files','student-answers','test-files','model-answers')
-  and public.my_role()::text IN ('teacher', 'admin')
+  and public.my_role()::text = 'teacher'
 )
 with check (
   bucket_id in ('answer-files','student-answers','test-files','model-answers')
-  and public.my_role()::text IN ('teacher', 'admin')
+  and public.my_role()::text = 'teacher'
 );
 
 -- A student can fetch only file objects explicitly referenced by their own
@@ -336,7 +336,7 @@ BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'ログインが必要です。';
     END IF;
-    IF COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin') THEN
+    IF COALESCE(public.my_role()::text, '') <> 'teacher' THEN
         RAISE EXCEPTION '先生権限が必要です。';
     END IF;
     PERFORM 1 FROM public.tests AS t WHERE t.id = p_test_id FOR UPDATE;

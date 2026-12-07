@@ -237,8 +237,8 @@
       columns.push({ type: "subtotal", majorNo, label: "大問" + majorNo + " 小計" });
     });
     boxes.forEach((box,index) => { if (!(Number(box.major_no) > 0)) columns.push({ type: "question", index, label: box.label || ("設問" + (index+1)) }); });
-    const headers = ["順位","生徒番号","氏名", ...columns.map(column => column.label), "総計（合計点数）"];
-    hierarchy.addRow(headers);
+    const hierarchyHeaders = ["順位","生徒番号","氏名", ...columns.map(column => column.label), "総計（合計点数）"];
+    hierarchy.addRow(hierarchyHeaders);
     rows.forEach((row,rowIndex) => {
       const excelRow = rowIndex + 2;
       const values = [row.rank,row.student.student_no || "",row.student.name || ""];
@@ -255,7 +255,7 @@
     });
     hierarchy.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
     hierarchy.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
-    hierarchy.columns = headers.map((header,index) => ({ width: index < 3 ? 18 : 15 }));
+    hierarchy.columns = hierarchyHeaders.map((header,index) => ({ width: index < 3 ? 18 : 15 }));
     hierarchy.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
 
     const buffer = await workbook.xlsx.writeBuffer();

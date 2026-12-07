@@ -278,7 +278,7 @@ async function handleSubmit(
       () => {
 
         location.href =
-          "/teacher/students";
+          "/admin/students";
 
       },
       500

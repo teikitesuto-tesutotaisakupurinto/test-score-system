@@ -3,13 +3,19 @@
 /* Shared authentication state and pre-render access gate. */
 const APP_AUTH_CACHE={userPromise:null,profilePromise:null,studentPromises:new Map(),context:null};
 const APP_IS_ADMIN_PATH=/^\/admin(?:\/|$)/.test(location.pathname);
-const APP_PUBLIC_PATH=["/login","/login.html","/admin/login","/admin/login.html","/403","/403.html"].includes(location.pathname);
+const APP_PUBLIC_PATH=/^\\/(?:login(?:\\.html)?|admin\\/login(?:\\.html)?|403(?:\\.html)?)\\/?$/.test(location.pathname);
 if(!APP_PUBLIC_PATH){
   document.documentElement.classList.add("app-auth-pending");
   const gateStyle=document.createElement("style");
   gateStyle.textContent="html.app-auth-pending body{visibility:hidden!important}.app-forbidden{visibility:visible!important;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f5f7;font-family:Arial,'Noto Sans JP',sans-serif;color:#182b3a}.app-forbidden-card{width:min(560px,100%);padding:36px;background:#fff;border:1px solid #d8e0e7;border-radius:10px;box-shadow:0 14px 40px rgba(20,40,60,.08)}.app-forbidden-code{font-size:12px;font-weight:800;letter-spacing:.16em;color:#a33b3b}.app-forbidden h1{margin:12px 0;font-size:25px}.app-forbidden p{color:#536474;line-height:1.8;font-size:14px}.app-forbidden-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.app-forbidden a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:5px;border:1px solid #cbd5df;color:#2d4c63;text-decoration:none;font-size:13px}.app-forbidden a.primary{background:#254d6b;border-color:#254d6b;color:#fff}";
   (document.head||document.documentElement).appendChild(gateStyle);
-  if(APP_IS_ADMIN_PATH)document.addEventListener("DOMContentLoaded",()=>document.body.classList.add("admin-console-page"),{once:true});
+  if(APP_IS_ADMIN_PATH){
+    const applyAdminShell=()=>document.body.classList.add("admin-console-page");
+    if(document.body)applyAdminShell();else document.addEventListener("DOMContentLoaded",applyAdminShell,{once:true});
+    if(!document.querySelector('link[data-admin-console-css]')){
+      const link=document.createElement("link");link.rel="stylesheet";link.href="/css/admin-console.css?v=20261207-admin";link.dataset.adminConsoleCss="1";document.head.appendChild(link);
+    }
+  }
 }
 function clearAuthCache(){APP_AUTH_CACHE.userPromise=null;APP_AUTH_CACHE.profilePromise=null;APP_AUTH_CACHE.studentPromises.clear();APP_AUTH_CACHE.context=null;window.__APP_AUTH_CONTEXT__=null;}
 function normalizeRole(role){return role==="admin"?"teacher":role;}

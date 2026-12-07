@@ -1,0 +1,185 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0"
+>
+
+<title>クラス新規登録 | 管理コンソール</title>
+
+<link
+  rel="stylesheet"
+  href="/css/common.css?v=20261207-admin"><link rel="stylesheet" href="/css/admin-console.css?v=20261207-admin">
+>
+
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+</head>
+
+
+<body class="admin-console-page">
+
+
+<header class="topbar">
+
+  <div class="system-name">
+    テスト成績システム
+  </div>
+
+
+  <div class="topbar-space"></div>
+
+
+  <span id="teacherName">
+    -
+  </span>
+
+
+  <button
+    id="logoutButton"
+    class="logout-button"
+    type="button"
+  >
+    ログアウト
+  </button>
+
+</header>
+
+
+<div class="teacher-layout">
+
+
+
+
+
+<main class="main-content">
+
+
+<div class="page-header">
+
+  <h1>
+    クラス作成
+  </h1>
+
+</div>
+
+
+<div class="card">
+
+
+<form id="classForm">
+
+
+<div class="form-group">
+
+<label for="grade">
+  学年
+</label>
+
+
+<input
+  id="grade"
+  type="text"
+  placeholder="中3"
+  maxlength="30"
+  required
+  autocomplete="off"
+>
+
+</div>
+
+
+<div class="form-group">
+
+<label for="className">
+  クラス名
+</label>
+
+
+<input
+  id="className"
+  type="text"
+  placeholder="1組"
+  maxlength="50"
+  required
+  autocomplete="off"
+>
+
+</div>
+
+
+<div
+  id="message"
+  style="
+    min-height:22px;
+    margin-bottom:12px;
+  "
+  aria-live="polite"
+>
+</div>
+
+
+<div
+  style="
+    display:flex;
+    gap:8px;
+  "
+>
+
+<button
+  id="saveButton"
+  type="submit"
+  class="btn btn-primary"
+>
+  作成する
+</button>
+
+
+<a
+  href="/admin/classes"
+  class="btn"
+>
+  戻る
+</a>
+
+</div>
+
+
+</form>
+
+
+</div>
+
+
+</main>
+
+
+</div>
+
+
+<script
+  src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+></script>
+
+<script
+  src="/js/config.js?v=20261116"
+></script>
+
+<script
+  src="/js/auth.js?v=20261126"
+></script>
+
+<script
+  src="/js/teacher/class-new.js?v=20261116"
+></script>
+
+
+<script src="/js/common-sidebar.js?v=20261207-admin-routes"></script>
+</body>
+
+</html>

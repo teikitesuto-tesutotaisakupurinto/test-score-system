@@ -475,16 +475,14 @@ async function prepareSelectedFiles() {
       try {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
-        // テストに登録されたQR枠を優先して読み取る。枠が未設定の場合のみ全ページ走査へフォールバック。
-        if (selectedTestId) {
-          qrValues = await readQrOnlyFromConfiguredRegions(parsed);
-        } else {
-          qrValues = [];
+        // QRの読み取り対象は、枠設定で「QR」と指定された範囲だけに限定する。
+        // 答案本文・氏名欄・生徒番号欄を誤ってQRとして認識しない。
+        if (!selectedTestId) {
+          throw new Error("先にテストを選択してください。");
         }
-        // QR枠の座標ずれ・用紙の傾き・縮小印刷などで枠内読取に失敗した場合、
-        // 必ず答案全体の分割スキャンへフォールバックする。
+        qrValues = await readQrOnlyFromConfiguredRegions(parsed);
         if (!qrValues.length) {
-          qrValues = await scanQrAcrossPages(parsed);
+          errorText = "設定されたQR枠から読み取れませんでした。QR枠の位置・大きさを確認してください。";
         }
         student = findStudentByQr(qrValues);
         if (!student) errorText = qrValues.length ? "QRの生徒番号が登録されていません。必要な場合のみ手動選択してください。" : "QRを読み取れません。必要な場合のみ手動選択してください。";

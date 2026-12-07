@@ -510,6 +510,7 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
 async function loadUploadStudents() {
   const { data, error } = await DB.from("students")
     .select("id,student_no,name,active,grade,class_name,class_id")
+    .eq("active", true)
     .order("student_no", { ascending: true });
   if (error) throw error;
   students = data || [];
@@ -649,7 +650,7 @@ function findStudentByQr(values) {
   for (const raw of values || []) {
     const value = String(raw || "").replace(/^STUDENT:/i, "").trim();
     if (!value) continue;
-    const found = students.filter(s => String(s.student_no || "").trim() === value);
+    const found = students.filter(s => s.active === true && String(s.student_no || "").trim() === value);
     if (!found.length) throw new Error(`登録されていない生徒番号のQRコード「${value}」を検出しました。登録を停止しました。`);
     if (found.length > 1) throw new Error(`生徒番号「${value}」が重複しています。生徒管理で重複を解消してください。`);
     if (found.length === 1) matched.set(found[0].id, found[0]);

@@ -4,13 +4,8 @@
 /* =========================================================
    生徒用テスト一覧
 
-   公開済みテスト
-   ---------------------------------------------------------
-   results_published = true
-
-   未公開テスト
-   ---------------------------------------------------------
-   一覧には出さない。
+   生徒本人に答案があるテスト、または成績公開済みテストを表示。
+   アップロード後は未採点でも答案確認へ進める。
 
    生徒本人
    ---------------------------------------------------------
@@ -264,12 +259,16 @@
         <div class="student-test-status-line">
           ${test.results_published
             ? '<span class="student-test-status published">成績公開済み</span><span class="student-test-published-at">' + escapeHtml(publishedAt) + '</span>'
-            : '<span class="student-test-status pending">結果公開待ち</span>'}
+            : '<span class="student-test-status pending">答案受付済み・採点結果待ち</span>'}
         </div>
 
-        ${test.results_published
-          ? '<div class="student-test-actions"><a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">成績・答案を見る</a></div>'
-          : ''}
+        <div class="student-test-actions">
+          ${test.results_published
+            ? '<a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">成績・採点済み答案を見る</a>'
+            : test.has_uploaded_answer
+              ? '<a href="/student/tests/answer.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">アップロード答案を確認</a>'
+              : ''}
+        </div>
 
       </article>
 

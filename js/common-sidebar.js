@@ -33,6 +33,7 @@
     student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]]
   };
   const render=role=>{
+    if(role==="admin")role="teacher";
     if(role==="student"&&isAdminConsole){location.replace("/student/");return;}
     if(role!=="teacher"&&role!=="student")return;
     const adminMode=role==="teacher"&&isAdminConsole;

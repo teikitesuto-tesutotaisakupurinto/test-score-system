@@ -6,12 +6,12 @@
 
    正式画面
    ---------------------------------------------------------
-   /teacher/tests/pages?test=UUID
+   /admin/tests/pages?test=UUID
 
    このURL
    ---------------------------------------------------------
-   /teacher/tests/layout?id=UUID
-   /teacher/tests/layout?test=UUID
+   /admin/tests/layout?id=UUID
+   /admin/tests/layout?test=UUID
 
    ↓
 
@@ -160,19 +160,19 @@
   function setLinks() {
 
     const pagesUrl =
-      `/teacher/tests/pages?test=${encoded}`;
+      `/admin/tests/pages?test=${encoded}`;
 
 
     const pointsUrl =
-      `/teacher/tests/points?test=${encoded}`;
+      `/admin/tests/points?test=${encoded}`;
 
 
     const modelUrl =
-      `/teacher/tests/model-answer?test=${encoded}`;
+      `/admin/tests/model-answer?test=${encoded}`;
 
 
     const previewUrl =
-      `/teacher/tests/preview?test=${encoded}`;
+      `/admin/tests/preview?test=${encoded}`;
 
 
     setHref(

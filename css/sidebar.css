@@ -89,3 +89,8 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
     left:0 !important;
   }
 }
+
+/* サイドバーのログアウトをシステム配色に統一 */
+.app-sidebar-logout{width:100%;margin-top:18px;border:1px solid #d7e0e7;background:#f4f7fa;color:#425466;font:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.app-sidebar-logout:hover{background:#e8eef4;border-color:#b8c8d6;color:#263746}
+.app-sidebar-logout:disabled{opacity:.65;cursor:wait}

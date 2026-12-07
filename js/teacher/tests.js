@@ -385,7 +385,7 @@ function renderTestRow(
         >
 
           <a
-            href="/teacher/tests/edit?id=${id}"
+            href="/admin/tests/edit?id=${id}"
             class="btn"
           >
             編集
@@ -393,7 +393,7 @@ function renderTestRow(
 
 
           <a
-            href="/teacher/tests/pages?test=${id}"
+            href="/admin/tests/pages?test=${id}"
             class="btn"
           >
             解答用紙
@@ -401,7 +401,7 @@ function renderTestRow(
 
 
           <a
-            href="/teacher/tests/layout?test=${id}"
+            href="/admin/tests/layout?test=${id}"
             class="btn"
           >
             枠設定
@@ -409,7 +409,7 @@ function renderTestRow(
 
 
           <a
-            href="/teacher/tests/points?test=${id}"
+            href="/admin/tests/points?test=${id}"
             class="btn"
           >
             配点
@@ -417,7 +417,7 @@ function renderTestRow(
 
 
           <a
-            href="/teacher/tests/model-answer?test=${id}"
+            href="/admin/tests/model-answer?test=${id}"
             class="btn"
           >
             模範解答

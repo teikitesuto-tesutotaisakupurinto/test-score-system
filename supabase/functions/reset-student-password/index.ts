@@ -1,0 +1,80 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS"
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" }
+  });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const authorization = req.headers.get("Authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) return json({ error: "ログイン状態を確認できません。再ログインしてください。" }, 401);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return json({ error: "サーバー側の認証設定が不足しています。" }, 500);
+  }
+
+  const callerClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: "Bearer " + token } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const { data: callerData, error: callerError } = await callerClient.auth.getUser(token);
+  if (callerError || !callerData.user) return json({ error: "ログイン状態を確認できません。" }, 401);
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const { data: callerProfile, error: profileError } = await adminClient
+    .from("profiles").select("role").eq("id", callerData.user.id).maybeSingle();
+  if (profileError) return json({ error: "操作権限を確認できません。" }, 500);
+  if (!callerProfile || !["teacher", "admin"].includes(callerProfile.role)) {
+    return json({ error: "生徒パスワードを変更する権限がありません。" }, 403);
+  }
+
+  let body: { student_id?: string; new_password?: string };
+  try { body = await req.json(); }
+  catch { return json({ error: "リクエスト内容が正しくありません。" }, 400); }
+
+  const studentId = String(body.student_id || "").trim();
+  const newPassword = String(body.new_password || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(studentId)) {
+    return json({ error: "生徒の指定が正しくありません。" }, 400);
+  }
+  if (newPassword.length < 8 || newPassword.length > 72) {
+    return json({ error: "新しいパスワードは8〜72文字で入力してください。" }, 400);
+  }
+
+  const { data: student, error: studentError } = await adminClient
+    .from("students").select("id,name,student_no,auth_user_id").eq("id", studentId).maybeSingle();
+  if (studentError) return json({ error: "生徒情報を取得できませんでした。" }, 500);
+  if (!student) return json({ error: "指定された生徒が見つかりません。" }, 404);
+  if (!student.auth_user_id) {
+    return json({ error: "この生徒にはログインアカウントがまだ紐付いていません。先に生徒アカウントを作成・連携してください。" }, 409);
+  }
+
+  const { error: updateError } = await adminClient.auth.admin.updateUserById(
+    student.auth_user_id,
+    { password: newPassword }
+  );
+  if (updateError) return json({ error: updateError.message || "パスワードを更新できませんでした。" }, 400);
+
+  return json({
+    success: true,
+    student: { id: student.id, name: student.name, student_no: student.student_no },
+    message: "生徒のパスワードを再設定しました。"
+  });
+});

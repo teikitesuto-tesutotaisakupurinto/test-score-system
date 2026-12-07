@@ -132,10 +132,7 @@
 
   const ALLOWED_BOX_TYPES = [
     "answer",
-    "qr",
-    "student_no",
-    "name",
-    "other"
+    "qr"
   ];
 
 
@@ -175,17 +172,7 @@
       boxType: "answer"
     },
 
-    name: {
-      label: "氏名",
-      boxType: "name"
-    },
-
-    student_no: {
-      label: "生徒番号",
-      boxType: "student_no"
-    },
-
-    instruction: {
+instruction: {
       label: "説明",
       boxType: "other"
     },
@@ -2890,13 +2877,7 @@
       total:
         "テスト全体の合計です。",
 
-      name:
-        "氏名の読み取り範囲です。",
-
-      student_no:
-        "生徒番号の読み取り範囲です。",
-
-      instruction:
+instruction:
         "説明・指示の範囲です。",
 
       other:
@@ -4023,13 +4004,7 @@
       case "qr":
         return "qr";
 
-      case "name":
-        return "name";
-
-      case "student_no":
-        return "student_no";
-
-      case "answer": {
+case "answer": {
         const label = String(box.label || "").trim();
         if (/^大問/.test(label)) return "major";
         if (/^(?:小問|問)\s*\d/.test(label)) return "minor";

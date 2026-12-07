@@ -148,6 +148,11 @@ function setupEvents() {
 
       }
     );
+  document.getElementById("studentRows")?.addEventListener("click", openPasswordResetDialog);
+  document.getElementById("passwordResetForm")?.addEventListener("submit", submitStudentPasswordReset);
+  document.getElementById("cancelPasswordReset")?.addEventListener("click", () => document.getElementById("passwordResetDialog")?.close());
+  document.getElementById("closePasswordReset")?.addEventListener("click", () => document.getElementById("passwordResetDialog")?.close());
+
 
 }
 
@@ -161,7 +166,7 @@ async function loadStudents() {
   const pageSize = 1000;
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await DB.from("students")
-      .select("id,student_no,name,grade,class_name,active,created_at")
+      .select("id,student_no,name,grade,class_name,active,created_at,auth_user_id")
       .order("student_no", { ascending: true })
       .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
@@ -556,14 +561,10 @@ function createStudentRow(
 
       <td>
 
-        <a
-          href="/teacher/students/edit?id=${encodeURIComponent(
-            student.id
-          )}"
-          class="btn"
-        >
-          編集
-        </a>
+        <div class="student-row-actions">
+        <a href="/teacher/students/edit?id=${encodeURIComponent(student.id)}" class="btn">編集</a>
+        <button type="button" class="btn student-password-reset" data-student-id="${escapeHtml(student.id)}" data-student-name="${escapeHtml(student.name||"")}" ${student.auth_user_id?"":"disabled title='ログインアカウント未連携'"}>${student.auth_user_id?"PW再設定":"未連携"}</button>
+        </div>
 
       </td>
 
@@ -578,6 +579,42 @@ function createStudentRow(
 /* =========================================================
    SORT
 ========================================================= */
+
+
+function openPasswordResetDialog(event) {
+  const button=event.target.closest(".student-password-reset");
+  if(!button||button.disabled)return;
+  const dialog=document.getElementById("passwordResetDialog");
+  document.getElementById("resetStudentId").value=button.dataset.studentId||"";
+  document.getElementById("resetStudentName").textContent=button.dataset.studentName||"対象生徒";
+  document.getElementById("newStudentPassword").value="";
+  document.getElementById("confirmStudentPassword").value="";
+  const message=document.getElementById("passwordResetMessage");
+  message.textContent="";message.className="password-reset-message";
+  dialog?.showModal();
+}
+async function submitStudentPasswordReset(event) {
+  event.preventDefault();
+  const studentId=document.getElementById("resetStudentId").value;
+  const password=document.getElementById("newStudentPassword").value;
+  const confirmPassword=document.getElementById("confirmStudentPassword").value;
+  const button=document.getElementById("submitPasswordReset");
+  const message=document.getElementById("passwordResetMessage");
+  if(password.length<8){message.textContent="パスワードは8文字以上で入力してください。";return;}
+  if(password!==confirmPassword){message.textContent="確認用パスワードが一致しません。";return;}
+  button.disabled=true;button.textContent="更新中...";message.textContent="";
+  try{
+    const {data,error}=await DB.functions.invoke("reset-student-password",{body:{student_id:studentId,new_password:password}});
+    if(error){let detail=null;try{detail=await error.context?.json?.();}catch(_){}throw new Error(detail?.error||error.message||"パスワードを更新できませんでした。");}
+    if(!data?.success)throw new Error(data?.error||"パスワードを更新できませんでした。");
+    message.textContent="パスワードを再設定しました。新しいパスワードを本人に安全な方法で伝えてください。";
+    message.className="password-reset-message success";
+    document.getElementById("newStudentPassword").value="";
+    document.getElementById("confirmStudentPassword").value="";
+    setTimeout(()=>document.getElementById("passwordResetDialog")?.close(),1600);
+  }catch(error){console.error("student password reset:",error);message.textContent=error.message||"パスワードを更新できませんでした。";message.className="password-reset-message error";}
+  finally{button.disabled=false;button.textContent="パスワードを変更";}
+}
 
 function compareValues(
   a,

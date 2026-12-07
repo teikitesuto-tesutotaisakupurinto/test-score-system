@@ -440,3 +440,24 @@ select:disabled {
   }
 
 }
+
+/* =========================================================
+   画面内の補足説明を非表示
+   項目名・入力ラベル・状態表示・エラー表示は維持
+========================================================= */
+.page-description,
+.page-subtitle,
+.help-text,
+.hint-text,
+.instruction-text,
+.form-help,
+.field-help,
+.teacher-action-description,
+.choice-description,
+.complete-description,
+.login-subtitle,
+.account-page-heading > div > p,
+.panel-heading > div > p,
+.settings-heading > div > p:not(.eyebrow) {
+  display: none !important;
+}

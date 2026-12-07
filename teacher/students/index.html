@@ -78,10 +78,10 @@
 
 
   <a
-    href="/teacher/dashboard"
+    href="/teacher/"
     class="menu-link"
   >
-    ダッシュボード
+    ホーム
   </a>
 
 
@@ -394,6 +394,20 @@
 
 
 
+
+<dialog id="studentAccountDialog" class="password-reset-dialog">
+  <form id="studentAccountForm">
+    <div class="password-reset-heading"><h2>生徒ログインアカウント作成</h2><button type="button" id="closeStudentAccount" class="password-reset-close" aria-label="閉じる">×</button></div>
+    <p class="password-reset-target">対象：<strong id="createStudentName">-</strong></p>
+    <input id="createStudentId" type="hidden">
+    <div class="form-group"><label for="studentAccountEmail">ログイン用メールアドレス</label><input id="studentAccountEmail" type="email" autocomplete="off" required></div>
+    <div class="form-group"><label for="studentAccountPassword">初期パスワード</label><input id="studentAccountPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required><small>8〜72文字。作成後、本人へ安全な方法で伝えてください。</small></div>
+    <div class="form-group"><label for="studentAccountPasswordConfirm">初期パスワード（確認）</label><input id="studentAccountPasswordConfirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+    <p id="studentAccountMessage" class="password-reset-message" aria-live="polite"></p>
+    <div class="password-reset-actions"><button type="button" id="cancelStudentAccount" class="btn">キャンセル</button><button type="submit" id="submitStudentAccount" class="btn btn-primary">アカウントを作成</button></div>
+  </form>
+</dialog>
+
 <dialog id="passwordResetDialog" class="password-reset-dialog">
   <form id="passwordResetForm">
     <div class="password-reset-heading">
@@ -441,7 +455,7 @@
 
 
 <script
-  src="/js/teacher/students.js?v=20261207-password-reset1"
+  src="/js/teacher/students.js?v=20261207-account-create1"
 ></script>
 
 

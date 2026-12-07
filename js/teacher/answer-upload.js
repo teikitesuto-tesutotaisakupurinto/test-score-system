@@ -361,7 +361,8 @@ async function prepareFilesForUpload() {
     while (cursor < files.length) {
       const index = cursor++;
       const file = files[index];
-      let parsed = [], qrValues = [], student = null, errorText = "";
+      let parsed = [], qrValues = [], student = null, errorText = "", originalPath = null;
+      const originalUploadPromise = uploadOriginalSource(file, selectedTestId);
       try {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
@@ -372,18 +373,28 @@ async function prepareFilesForUpload() {
           const recoveredStudent = findStudentByQr(recoveryValues);
           if (recoveredStudent) { qrValues = recoveryValues; student = recoveredStudent; }
         }
-        if (!student) errorText = qrValues.length
+        if (!student) throw new Error(qrValues.length
           ? "QRコードは読み取れましたが、登録済みの生徒番号と一致しません。"
-          : "QRコードを自動認識できませんでした。QR枠と答案画像を確認してください。";
-      } catch (error) { errorText = error.message || "答案を解析できませんでした。"; }
-      results[index] = { file, parsed, qrValues, student, testId: selectedTestId, test: tests.find(t => t.id === selectedTestId) || null, errorText };
+          : "QRコードを自動認識できませんでした。QR枠と答案画像を確認してください。");
+        originalPath = await originalUploadPromise;
+      } catch (error) {
+        errorText = error.message || "答案を解析できませんでした。";
+        originalPath = await originalUploadPromise.catch(() => null);
+        if (originalPath) await DB.storage.from("test-files").remove([originalPath]);
+        originalPath = null;
+      }
+      results[index] = { file, parsed, qrValues, student, originalPath, testId: selectedTestId, test: tests.find(t => t.id === selectedTestId) || null, errorText };
       setProgress(index + 1, files.length, `QR自動認識: ${index + 1}/${files.length}件`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(2, files.length) }, worker));
   stagedFiles = results;
-  const invalid = results.filter(item => !item.student || !item.parsed?.length);
-  if (invalid.length) throw new Error(`QRで本人確認できない答案が${invalid.length}件あります。誤登録防止のため、アップロードは開始しません。`);
+  const invalid = results.filter(item => !item.student || !item.parsed?.length || !item.originalPath);
+  if (invalid.length) {
+    const temporaryPaths = results.map(item => item.originalPath).filter(Boolean);
+    if (temporaryPaths.length) await DB.storage.from("test-files").remove(temporaryPaths);
+    throw new Error(`QRで本人確認できない答案、または原本アップロードに失敗した答案が${invalid.length}件あります。誤登録防止のため、登録を中止しました。`);
+  }
 }
 
 async function uploadFiles() {
@@ -403,7 +414,7 @@ async function uploadFiles() {
       while (cursor < stagedFiles.length) {
         const index = cursor++, item = stagedFiles[index];
         try {
-          await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student);
+          await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student, item.originalPath);
           success++; addLog(`完了: ${item.file.name} / ${item.student.name} / ${formatTestName(item.test)}`);
         } catch (error) {
           failed++; console.error(item.file.name, error); addLog(`失敗: ${item.file.name} - ${error.message}`, true);
@@ -430,16 +441,21 @@ async function uploadFiles() {
    PROCESS ONE ANSWER
 ========================================================= */
 
-async function processStudentAnswer(file, testId, parsed, qrValues, student) {
-  if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
-  selectedTestId = testId;
+async function uploadOriginalSource(file, testId) {
   const safeName = String(file.name || "answer").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100) || "answer";
   const token = window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const originalPath = [testId, "originals", `${token}-${safeName}`].join("/");
-  const { error: originalUploadError } = await DB.storage.from("test-files").upload(originalPath, file, {
+  const path = [testId, "originals", `${token}-${safeName}`].join("/");
+  const { error } = await DB.storage.from("test-files").upload(path, file, {
     contentType: file.type || "application/octet-stream", cacheControl: "3600", upsert: false
   });
-  if (originalUploadError) throw originalUploadError;
+  if (error) throw error;
+  return path;
+}
+
+async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null) {
+  if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
+  selectedTestId = testId;
+  const originalPath = preuploadedOriginalPath || await uploadOriginalSource(file, testId);
 
   const { data: answer, error: answerError } = await DB.from("answer_sheets").insert({
     test_id: testId, student_id: student.id, uploaded_by: authUserId,

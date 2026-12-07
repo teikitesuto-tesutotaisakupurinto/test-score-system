@@ -569,7 +569,7 @@ async function scanQrAcrossPages(pages) {
   };
 
   for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
-    const pageDecodedStart = decoded.length;
+    let pageFound = false;
     const page = pages[pageIndex];
     const image = page.image || await blobToImage(page.blob);
     page.image = null;
@@ -588,7 +588,7 @@ async function scanQrAcrossPages(pages) {
       try {
       const fullData = baseContext.getImageData(0, 0, base.width, base.height);
       const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
-      if (fullResult?.data) addValue(fullResult.data);
+      if (fullResult?.data) { pageFound = true; addValue(fullResult.data); }
     } catch (error) {
       console.warn("QR全体スキャンをスキップしました。", error);
     }
@@ -612,7 +612,7 @@ async function scanQrAcrossPages(pages) {
         ctx.drawImage(base, x, y, tile.width, tile.height, 0, 0, tile.width, tile.height);
         try {
           const tileValue = scanQrCanvasFast(tile);
-          if (tileValue) addValue(tileValue);
+          if (tileValue) { pageFound = true; addValue(tileValue); }
         } catch (error) {
           console.warn("QR分割スキャンをスキップしました。", { page: pageIndex + 1, x, y, error });
         }
@@ -620,7 +620,7 @@ async function scanQrAcrossPages(pages) {
     }
 
     // 高速読取で1つも見つからなかったページだけ、重い補正処理を追加する。
-    if (decoded.length === pageDecodedStart) {
+    if (!pageFound) {
       for (const y of yPositions) {
         for (const x of xPositions) {
           const tile = document.createElement("canvas");

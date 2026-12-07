@@ -108,7 +108,7 @@
     const scoreMap = new Map(scores.map(row => [row.layout_box_id, Number(row.score) || 0]));
     const total = scores.filter(row => answerBoxes.some(box => box.id === row.layout_box_id))
       .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
-    const max = answerBoxes.reduce((sum, box) => sum + (Number(box.points) || 0), 0);
+    const max = answerBoxes.reduce((sum, box) => sum + (readBoxPoints(box.points)), 0);
     const rate = max > 0 ? total / max * 100 : 0;
     const date = value => {
       if (!value) return "—";
@@ -131,7 +131,7 @@
         }).join("")
       : answerBoxes.slice(0, 24).map((box, index) => {
           const score = scoreMap.get(box.id) ?? 0;
-          const points = Number(box.points) || 0;
+          const points = readBoxPoints(box.points);
           const pct = points > 0 ? Math.max(0, Math.min(100, score / points * 100)) : 0;
           return `<div class="dist-row"><span class="dist-name">${safe(box.label || `問${index + 1}`)}</span><span class="dist-score">${fmt(score)} / ${fmt(points)}</span><span class="dist-bar"><i style="width:${pct}%"></i></span></div>`;
         }).join("");
@@ -693,6 +693,16 @@
      SUMMARY
   ======================================================= */
 
+  function readBoxPoints(value) {
+    if (value && typeof value === "object") {
+      const candidate = value.value ?? value.points ?? value.score ?? value.max_points;
+      const number = Number(candidate);
+      return Number.isFinite(number) ? number : 0;
+    }
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  }
+
   function renderSummary() {
 
     const element =
@@ -731,7 +741,7 @@
 
     const max =
       boxes.filter(box => String(box.box_role || "answer") === "answer")
-        .reduce((sum, box) => sum + (Number(box.points) || 0), 0);
+        .reduce((sum, box) => sum + (readBoxPoints(box.points)), 0);
 
 
     const percentage =

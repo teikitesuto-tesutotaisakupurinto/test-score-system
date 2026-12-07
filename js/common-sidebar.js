@@ -21,14 +21,14 @@
  const menus={
   teacher:[["採点ホーム","/teacher"],["答案登録・照合","/teacher/answers/upload"],["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],["結果総括表","/teacher/results/summary"],["答案返却","/teacher/results/return"]],
   management:[
-   ["生徒アカウント管理","/admin/accounts"],
+   ["生徒アカウント管理","/admin/accounts/index.html"],
    ["アカウント操作履歴","/admin/accounts#events"],
-   ["生徒情報管理","/admin/students"],
+   ["生徒情報管理","/admin/students/index.html"],
    ["生徒登録","/admin/students/new.html"],
    ["生徒CSV一括登録","/admin/students/import.html"],
-   ["クラス管理","/admin/classes"],
+   ["クラス管理","/admin/classes/index.html"],
    ["クラス新規登録","/admin/classes/new.html"],
-   ["データ管理・削除","/admin/data-management"],
+   ["データ管理・削除","/admin/data-management/index.html"],
    ["選択テストデータ削除","/admin/data-management#single"],
    ["全テストデータ削除","/admin/data-management#all"]
   ],

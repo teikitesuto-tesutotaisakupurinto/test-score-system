@@ -137,18 +137,8 @@ function setupEvents() {
 
 
   document
-    .getElementById(
-      "logoutButton"
-    )
-    ?.addEventListener(
-      "click",
-      async () => {
-
-        await logout();
-
-      }
-    );
-  document.getElementById("logoutButton")?.addEventListener("click", async () => await logout());
+    .getElementById("logoutButton")
+    ?.addEventListener("click", async () => await logout());
 
 
 }

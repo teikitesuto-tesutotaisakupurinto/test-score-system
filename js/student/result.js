@@ -104,7 +104,13 @@
     const report = document.createElement("article");
     report.className = "formal-student-report";
     report.style.cssText = "width:794px;height:1123px;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:hidden;";
-    const answerBoxes = boxes.filter(box => String(box.box_role || "answer") === "answer");
+    const excluded = new Set(["QR", "氏名", "小計", "合計"]);
+    const isAnswerBox = box => {
+      const role = String(box.box_role || "answer");
+      const label = String(box.label || "").trim();
+      return (role || "answer") === "answer" && !excluded.has(label);
+    };
+    const answerBoxes = boxes.filter(isAnswerBox);
     const scoreMap = new Map(scores.map(row => [row.layout_box_id, Number(row.score) || 0]));
     const total = scores.filter(row => answerBoxes.some(box => box.id === row.layout_box_id))
       .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
@@ -735,7 +741,7 @@
 
 
     const answerBoxIds = new Set(
-      boxes.filter(box => String(box.box_role || "answer") === "answer").map(box => box.id)
+      boxes.filter(isAnswerBox).map(box => box.id)
     );
     const total = scores
       .filter(score => answerBoxIds.has(score.layout_box_id))
@@ -743,7 +749,7 @@
 
 
     const max =
-      boxes.filter(box => String(box.box_role || "answer") === "answer")
+      boxes.filter(isAnswerBox)
         .reduce((sum, box) => sum + (readBoxPoints(box.points)), 0);
 
 

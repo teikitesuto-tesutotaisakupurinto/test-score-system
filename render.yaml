@@ -81,9 +81,6 @@ services:
         source: /teacher/reset-data
         destination: /teacher/reset-data.html
       - type: rewrite
-        source: /teacher/dashboard
-        destination: /teacher/dashboard.html
-      - type: rewrite
         source: /teacher/tests/new
         destination: /teacher/tests/new.html
       - type: rewrite

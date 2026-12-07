@@ -175,14 +175,15 @@
       "";
 
 
-    // 採点結果の公開前でも、アップロード済みの原本答案は生徒本人に表示する。
-    // 成績公開後のみ、採点記号を含まない成績・答案ページへ移動する。
+    // 生徒には採点前の原本答案を表示しない。
+    // 公開後の採点済み答案は成績画面に統合して表示する。
     if (data.results_published) {
       location.replace("/student/tests/result.html?test=" + encodeURIComponent(testId));
       return false;
     }
 
-    return true;
+    showError("このテストの成績はまだ公開されていません。");
+    return false;
 
   }
 

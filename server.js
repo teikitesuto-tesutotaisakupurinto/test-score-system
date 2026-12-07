@@ -29,6 +29,8 @@ async function supa(pathname,token,method="GET",body){const response=await fetch
 async function readBody(req){let raw="";for await(const chunk of req){raw+=chunk;if(raw.length>16384)throw new Error("Request body too large");}return raw?JSON.parse(raw):{};}
 function send(res,status,body,headers={}){res.writeHead(status,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","X-Frame-Options":"DENY",...headers});res.end(body);}
 const ASSET_CACHE = new Map();
+const SESSION_CACHE = new Map();
+const SESSION_CACHE_TTL_MS = 5000;
 function readCachedAsset(file) {
  const stat=fs.statSync(file);
  const cached=ASSET_CACHE.get(file);
@@ -47,20 +49,22 @@ function serveCachedAsset(res,pathname) {
  });
 }
 function forbidden(res,reason="このページを利用するには、ログインと適切な権限が必要です。"){const file=path.join(ROOT,"403.html");let html=fs.existsSync(file)?fs.readFileSync(file,"utf8"):"<!doctype html><html lang=ja><meta charset=utf-8><title>403 Forbidden</title><h1>403 アクセスが拒否されました</h1><p>ログインまたは権限を確認してください。</p><a href=/login>ログイン</a>";html=html.replace(/<body([^>]*)>/i,'<body$1><script>document.addEventListener("DOMContentLoaded",()=>{const p=document.querySelector("[data-server-forbidden-message]");if(p)p.textContent='+JSON.stringify(reason)+';});</script>');send(res,403,html,{"Content-Type":"text/html; charset=utf-8"});}
-async function validateSession(req,res){const cookies=parseCookies(req.headers.cookie);let access=cookies.app_access,refresh=cookies.app_refresh;if(!access&&!refresh)return null;let userResult=access?await supa("/auth/v1/user",access):null;
+async function validateSession(req,res){const cookies=parseCookies(req.headers.cookie);let access=cookies.app_access,refresh=cookies.app_refresh;if(!access&&!refresh)return null;if(access){const cached=SESSION_CACHE.get(access);if(cached&&cached.expiresAt>Date.now())return cached.session;if(cached)SESSION_CACHE.delete(access);}let userResult=access?await supa("/auth/v1/user",access):null;
  if((!userResult||!userResult.response.ok)&&refresh){const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refresh})});const next=await r.json().catch(()=>null);if(r.ok&&next?.access_token&&next?.refresh_token){access=next.access_token;refresh=next.refresh_token;userResult=await supa("/auth/v1/user",access);res.setHeader("Set-Cookie",cookieHeaders(access,refresh,next.expires_in,secureRequest(req)));}else return null;}
  if(!userResult?.response.ok||!userResult.data?.id)return null;
  const profile=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(userResult.data.id),access);if(!profile.response.ok||!Array.isArray(profile.data)||!profile.data[0])return null;
  const role=profile.data[0].role==="admin"?"teacher":profile.data[0].role;
  if(role==="student"){const student=await supa("/rest/v1/students?select=id&auth_user_id=eq."+encodeURIComponent(userResult.data.id)+"&active=eq.true",access);if(!student.response.ok||!Array.isArray(student.data)||!student.data.length)return null;}
- return {user:userResult.data,role,access};
+ const session={user:userResult.data,role,access};
+ if(access){SESSION_CACHE.set(access,{session,expiresAt:Date.now()+SESSION_CACHE_TTL_MS});if(SESSION_CACHE.size>500){const now=Date.now();for(const [token,item] of SESSION_CACHE)if(item.expiresAt<=now)SESSION_CACHE.delete(token);if(SESSION_CACHE.size>500)SESSION_CACHE.delete(SESSION_CACHE.keys().next().value);}}
+ return session;
 }
 function roleAllowed(urlPath,role){if(urlPath.startsWith("/js/teacher/")||urlPath.startsWith("/js/admin-")||urlPath.startsWith("/admin")||urlPath.startsWith("/teacher"))return role==="teacher";if(urlPath.startsWith("/js/student/")||urlPath.startsWith("/student"))return role==="student";if(urlPath.startsWith("/css/teacher/")||urlPath.startsWith("/css/admin-"))return role==="teacher";if(urlPath.startsWith("/css/student/"))return role==="student";return role==="teacher"||role==="student";}
 function resolveFile(urlPath){if(Object.hasOwn(ALIASES,urlPath))return path.join(ROOT,ALIASES[urlPath]);let clean=decodeURIComponent(urlPath.split("?")[0]);if(clean==="/")return path.join(ROOT,"index.html");let target=path.resolve(ROOT,"."+clean);if(!target.startsWith(ROOT+path.sep)&&target!==ROOT)return null;if(fs.existsSync(target)&&fs.statSync(target).isFile())return target;if(!path.extname(target)){for(const candidate of [target+".html",path.join(target,"index.html")])if(fs.existsSync(candidate)&&fs.statSync(candidate).isFile())return candidate;}return null;}
 const server=http.createServer(async(req,res)=>{try{
  const parsed=new URL(req.url,"http://localhost"),pathname=decodeURIComponent(parsed.pathname);
  if(req.method==="GET"&&pathname==="/health")return send(res,200,"ok",{"Content-Type":"text/plain; charset=utf-8"});
- if(pathname==="/auth/session"&&req.method==="DELETE"){return send(res,204,"",{"Set-Cookie":clearCookies(secureRequest(req))});}
+ if(pathname==="/auth/session"&&req.method==="DELETE"){const cookies=parseCookies(req.headers.cookie);if(cookies.app_access)SESSION_CACHE.delete(cookies.app_access);return send(res,204,"",{"Set-Cookie":clearCookies(secureRequest(req))});}
  if(pathname==="/auth/session"&&req.method==="POST"){
   const origin=req.headers.origin;if(origin&&new URL(origin).host!==req.headers.host)return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
   const body=await readBody(req);if(typeof body.access_token!=="string"||typeof body.refresh_token!=="string")return send(res,400,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json"});

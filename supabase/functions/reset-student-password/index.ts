@@ -72,6 +72,13 @@ Deno.serve(async (req: Request) => {
   );
   if (updateError) return json({ error: updateError.message || "パスワードを更新できませんでした。" }, 400);
 
+  const { error: auditError } = await adminClient.from("student_account_password_events").insert({
+    student_id: student.id, actor_user_id: callerData.user.id, action: "reset"
+  });
+  if (auditError) {
+    console.error("password reset audit insert failed", auditError);
+    return json({ success: true, audit_warning: true, student: { id: student.id, name: student.name, student_no: student.student_no }, message: "パスワードは再設定されましたが、操作履歴の保存に失敗しました。" }, 200);
+  }
   return json({
     success: true,
     student: { id: student.id, name: student.name, student_no: student.student_no },

@@ -1761,16 +1761,32 @@ async function renderAnswerImage(
 
 
 function getAnswerTotals(answer, question) {
-  const answerScores = scores.filter(row => row.answer_sheet_id === answer.id && row.status === "marked");
+  const answerScores = scores.filter(row =>
+    row.answer_sheet_id === answer.id && row.status === "marked"
+  );
   const scoreByBox = new Map(answerScores.map(row => [row.layout_box_id, Number(row.score) || 0]));
-  const children = question.parentBoxId
-    ? questions.filter(item => item.parentBoxId === question.parentBoxId && item.boxRole === "answer")
-    : [];
-  const subtotal = children.reduce((sum, item) => sum + (scoreByBox.get(item.id) || 0), 0);
-  const subtotalMax = children.reduce((sum, item) => sum + readPoints(item.points), 0);
+
+  // 小計は同じ大問番号に属する全解答欄を集計する。
+  // 小問枠が間にある場合も、parentBoxIdの階層の深さに左右されない。
+  let subtotalQuestions = [];
+  if (question.majorNo != null && question.majorNo !== "") {
+    subtotalQuestions = questions.filter(item =>
+      item.boxRole === "answer" && Number(item.majorNo) === Number(question.majorNo)
+    );
+  } else if (question.parentBoxId) {
+    subtotalQuestions = questions.filter(item =>
+      item.boxRole === "answer" && item.parentBoxId === question.parentBoxId
+    );
+  }
+
+  const subtotal = subtotalQuestions.reduce((sum, item) => sum + (scoreByBox.get(item.id) || 0), 0);
+  const subtotalMax = subtotalQuestions.reduce((sum, item) => sum + readPoints(item.points), 0);
+
+  // 総計は採点対象の解答欄だけを一度ずつ合算する。
+  // 大問・小問・小計・総計の管理枠はquestionsに含めない。
   const total = questions.reduce((sum, item) => sum + (scoreByBox.get(item.id) || 0), 0);
   const totalMax = questions.reduce((sum, item) => sum + readPoints(item.points), 0);
-  return { subtotal, subtotalMax, total, totalMax, hasSubtotal: children.length > 0 };
+  return { subtotal, subtotalMax, total, totalMax, hasSubtotal: subtotalQuestions.length > 0 };
 }
 
 function updateCardTotals(card) {

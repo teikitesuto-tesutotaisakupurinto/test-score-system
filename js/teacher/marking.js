@@ -489,19 +489,20 @@ async function loadEverything() {
 
   await loadTest();
 
-  await loadAnswers();
+  // 答案一覧と設問枠は互いに独立しているため同時取得する。
+  await Promise.all([
+    loadAnswers(),
+    loadQuestions()
+  ]);
 
-  await loadQuestions();
-
-  await loadScores();
-
-  await loadMarks();
-
-  await loadPages();
-
-  await loadRegions();
-
-  await loadReferencePages();
+  // 取得済み答案IDを使う後続データも並列化し、待ち時間を短縮する。
+  await Promise.all([
+    loadScores(),
+    loadMarks(),
+    loadPages(),
+    loadRegions(),
+    loadReferencePages()
+  ]);
 
 
 

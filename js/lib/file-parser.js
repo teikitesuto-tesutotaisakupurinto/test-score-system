@@ -136,7 +136,7 @@
     if (typeof JSZip === "undefined") throw new Error("ZIP処理ライブラリが読み込まれていません。");
     if (depth > 4) throw new Error("ZIPの入れ子が深すぎます（最大5階層）。");
     context = context || { files: 0, totalBytes: 0 };
-    const zip = await JSZip.loadAsync(file, { checkCRC32: true });
+    const zip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });
     const entries = Object.entries(zip.files)
       .filter(([path, entry]) => {
         if (entry.dir) return false;
@@ -152,7 +152,7 @@
     const result = [];
     const unsupported = [];
 
-    for (const [entryPath, entry] of entries) {
+    const parsedEntries = await Promise.all(entries.map(async ([entryPath, entry]) => {
       context.files += 1;
       if (context.files > 500) throw new Error("ZIP内のファイル数が500件を超えています。分割してアップロードしてください。");
       const fullPath = parentPath ? parentPath + "/" + entryPath : entryPath;
@@ -160,34 +160,16 @@
       const blob = await entry.async("blob");
       context.totalBytes += blob.size;
       if (context.totalBytes > 500 * 1024 * 1024) throw new Error("ZIP展開後の合計サイズが500MBを超えています。");
-
-      const nestedFile = new File([blob], filename, {
-        type: blob.type || mimeTypeForName(filename),
-        lastModified: file.lastModified || Date.now()
-      });
-
-      if (isZip(filename)) {
-        const nestedPages = await parseZip(nestedFile, depth + 1, context, fullPath);
-        for (const page of nestedPages) {
-          result.push({ ...page, sourcePath: page.sourcePath || fullPath, pageNo: result.length + 1 });
-        }
-        continue;
-      }
-
-      if (!isSupported(filename)) {
-        unsupported.push(fullPath);
-        continue;
-      }
-
+      const nestedFile = new File([blob], filename, { type: blob.type || mimeTypeForName(filename), lastModified: file.lastModified || Date.now() });
+      if (isZip(filename)) return { pages: await parseZip(nestedFile, depth + 1, context, fullPath), unsupported: [] };
+      if (!isSupported(filename)) return { pages: [], unsupported: [fullPath] };
       const parsed = await parseFile(nestedFile);
-      for (const page of parsed) {
-        result.push({
-          ...page,
-          name: fullPath,
-          sourcePath: fullPath,
-          pageNo: result.length + 1
-        });
-      }
+      return { pages: parsed.map(page => ({ ...page, name: fullPath, sourcePath: fullPath })), unsupported: [] };
+    }));
+    let pageNumber = 0;
+    for (const item of parsedEntries) {
+      unsupported.push(...item.unsupported);
+      for (const page of item.pages) result.push({ ...page, pageNo: ++pageNumber });
     }
 
     if (unsupported.length) {

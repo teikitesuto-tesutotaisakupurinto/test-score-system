@@ -226,6 +226,36 @@
     roster.columns = headers.map((h, i) => ({ width: i < 3 ? 18 : 14 }));
     roster.eachRow(row => row.eachCell(cell => { cell.alignment = { vertical: "middle" }; }));
     roster.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+    // 大問ごとの小問得点・小計と、各小計から算出する総計をExcelに出力。
+    const hierarchy = workbook.addWorksheet("問題別得点一覧", { views: [{ state: "frozen", ySplit: 1, xSplit: 3 }] });
+    const majorGroups = [...new Set(boxes.map(box => Number(box.major_no)).filter(value => Number.isFinite(value) && value > 0))].sort((a,b) => a-b);
+    const columns = [];
+    majorGroups.forEach(majorNo => {
+      boxes.forEach((box,index) => { if (Number(box.major_no) === majorNo) columns.push({ type: "question", index, majorNo, label: box.label || "小問" }); });
+      columns.push({ type: "subtotal", majorNo, label: "大問" + majorNo + " 小計" });
+    });
+    boxes.forEach((box,index) => { if (!(Number(box.major_no) > 0)) columns.push({ type: "question", index, label: box.label || ("設問" + (index+1)) }); });
+    const headers = ["順位","生徒番号","氏名", ...columns.map(column => column.label), "総計（合計点数）"];
+    hierarchy.addRow(headers);
+    rows.forEach((row,rowIndex) => {
+      const excelRow = rowIndex + 2;
+      const values = [row.rank,row.student.student_no || "",row.student.name || ""];
+      columns.forEach((column,columnIndex) => {
+        if (column.type === "question") values.push(Number(row.questionScores[column.index]) || 0);
+        else {
+          const refs = columns.map((item,i) => item.type === "question" && item.majorNo === column.majorNo ? hierarchy.getColumn(4+i).letter + excelRow : null).filter(Boolean);
+          values.push(refs.length ? { formula: "SUM(" + refs.join(",") + ")" } : 0);
+        }
+      });
+      const totalRefs = columns.map((column,i) => column.type === "subtotal" || (column.type === "question" && !column.majorNo) ? hierarchy.getColumn(4+i).letter + excelRow : null).filter(Boolean);
+      values.push({ formula: totalRefs.length ? "SUM(" + totalRefs.join(",") + ")" : "0" });
+      hierarchy.addRow(values);
+    });
+    hierarchy.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    hierarchy.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    hierarchy.columns = headers.map((header,index) => ({ width: index < 3 ? 18 : 15 }));
+    hierarchy.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+
     const buffer = await workbook.xlsx.writeBuffer();
     return new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   }

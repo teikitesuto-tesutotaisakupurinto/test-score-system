@@ -365,7 +365,7 @@ async function saveStudent() {
       () => {
 
         window.location.href =
-          "/teacher/students";
+          "/admin/students";
 
       },
       500
@@ -437,7 +437,7 @@ function showError(
     <br>
 
     <a
-      href="/teacher/students"
+      href="/admin/students"
       class="btn"
     >
       生徒一覧へ戻る

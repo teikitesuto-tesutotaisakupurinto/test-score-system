@@ -43,7 +43,7 @@ async function requireStudent(){
   const context={user,profile,student};APP_AUTH_CACHE.context=context;window.__APP_AUTH_CONTEXT__=context;return context;
 }
 function redirectByRole(role){
-  if(role==="student"){location.replace("/student/tests/index.html");return;}
+  if(role==="student"){location.replace("/student/");return;}
   if(role==="teacher"){location.replace("/teacher/index.html");return;}
   location.replace("/login");
 }

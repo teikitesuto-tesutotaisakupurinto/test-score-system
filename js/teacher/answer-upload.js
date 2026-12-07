@@ -196,7 +196,7 @@ function setupEvents() {
     renderStagedFiles();
     updateModelAnswerLink();
   });
-  fileInput?.addEventListener("change", prepareSelectedFiles);
+  fileInput?.addEventListener("change", () => { stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: selectedTestId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText: "" })); renderUploadQueue(); updateState(); clearMessage(); });
   fileList?.addEventListener("change", handleStagedSelectionChange);
   uploadButton?.addEventListener("click", uploadFiles);
   clearButton?.addEventListener("click", clearFiles);
@@ -335,11 +335,9 @@ async function renderFileList() {
 
 function updateState() {
   if (!uploadButton) return;
-  const ready = stagedFiles.length > 0 &&
-    stagedFiles.every(item => item.student && item.testId && item.parsed?.length) &&
-    !uploading && !preparing;
+  const ready = !!selectedTestId && (fileInput?.files?.length || stagedFiles.length) > 0 && !uploading && !preparing;
   uploadButton.disabled = !ready;
-  uploadButton.textContent = preparing ? "QR・生徒情報を確認中..." : "アップロード開始";
+  uploadButton.textContent = preparing ? "QR認識・登録準備中..." : uploading ? "アップロード中..." : "アップロード開始";
 }
 
 
@@ -348,38 +346,81 @@ function updateState() {
    UPLOAD
 ========================================================= */
 
+function renderUploadQueue() {
+  if (!fileList) return;
+  const files = [...(fileInput?.files || [])];
+  fileList.hidden = !files.length;
+  fileList.innerHTML = files.map(file => `<div class="upload-queue-item"><span>${escapeHtml(file.name)}</span><small>${(file.size / 1024 / 1024).toFixed(1)} MB</small></div>`).join("");
+}
+
+async function prepareFilesForUpload() {
+  const files = [...(fileInput?.files || [])];
+  const results = new Array(files.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < files.length) {
+      const index = cursor++;
+      const file = files[index];
+      let parsed = [], qrValues = [], student = null, errorText = "";
+      try {
+        parsed = await parseInputFile(file);
+        if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
+        qrValues = await readQrOnlyFromConfiguredRegions(parsed);
+        student = findStudentByQr(qrValues);
+        if (!student) {
+          const recoveryValues = await scanQrAcrossPages(parsed);
+          const recoveredStudent = findStudentByQr(recoveryValues);
+          if (recoveredStudent) { qrValues = recoveryValues; student = recoveredStudent; }
+        }
+        if (!student) errorText = qrValues.length
+          ? "QRコードは読み取れましたが、登録済みの生徒番号と一致しません。"
+          : "QRコードを自動認識できませんでした。QR枠と答案画像を確認してください。";
+      } catch (error) { errorText = error.message || "答案を解析できませんでした。"; }
+      results[index] = { file, parsed, qrValues, student, testId: selectedTestId, test: tests.find(t => t.id === selectedTestId) || null, errorText };
+      setProgress(index + 1, files.length, `QR自動認識: ${index + 1}/${files.length}件`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(2, files.length) }, worker));
+  stagedFiles = results;
+  const invalid = results.filter(item => !item.student || !item.parsed?.length);
+  if (invalid.length) throw new Error(`QRで本人確認できない答案が${invalid.length}件あります。誤登録防止のため、アップロードは開始しません。`);
+}
+
 async function uploadFiles() {
   if (uploading || preparing) return;
-  if (!stagedFiles.length || stagedFiles.some(item => !item.student || !item.testId)) {
-    showMessage("QRから生徒を自動特定できていない答案があります。手動選択はできません。QR枠・答案画像を確認してください。", true);
-    return;
-  }
-  uploading = true;
-  updateState();
-  showProcessing();
-  clearMessage();
+  if (!selectedTestId) { showMessage("先に対象テストを選択してください。", true); return; }
+  const files = [...(fileInput?.files || [])];
+  if (!files.length) { showMessage("答案ファイルを選択してください。", true); return; }
+  uploading = true; preparing = true; updateState(); showProcessing(); clearMessage();
   let success = 0, failed = 0;
   try {
-    for (let index = 0; index < stagedFiles.length; index++) {
-      const item = stagedFiles[index];
-      setProgress(index, stagedFiles.length, `処理中: ${item.file.name}`);
-      try {
-        await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student);
-        success++;
-        addLog(`完了: ${item.file.name} / ${item.student.name} / ${formatTestName(item.test)}`);
-      } catch (error) {
-        failed++;
-        console.error(item.file.name, error);
-        addLog(`失敗: ${item.file.name} - ${error.message}`, true);
+    await ensureJsQR();
+    setProgress(0, files.length, "答案の解析とQR認識を開始しています。");
+    await prepareFilesForUpload();
+    preparing = false; updateState();
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < stagedFiles.length) {
+        const index = cursor++, item = stagedFiles[index];
+        try {
+          await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student);
+          success++; addLog(`完了: ${item.file.name} / ${item.student.name} / ${formatTestName(item.test)}`);
+        } catch (error) {
+          failed++; console.error(item.file.name, error); addLog(`失敗: ${item.file.name} - ${error.message}`, true);
+        }
+        setProgress(success + failed, stagedFiles.length, `アップロード: ${success + failed}/${stagedFiles.length}件`);
+        await nextFrame();
       }
-      await nextFrame();
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, stagedFiles.length) }, worker));
     setProgress(stagedFiles.length, stagedFiles.length, "処理完了");
     if (processingTitle) processingTitle.textContent = "処理完了";
     showMessage(failed ? `${success}件完了、${failed}件失敗しました。` : `${success}件の答案を登録しました。`, !!failed);
+  } catch (error) {
+    showMessage(error.message || "答案の解析に失敗しました。", true);
+    if (processingTitle) processingTitle.textContent = "処理を中止しました";
   } finally {
-    uploading = false;
-    updateState();
+    uploading = false; preparing = false; updateState();
   }
 }
 
@@ -537,11 +578,11 @@ async function scanQrAcrossPages(pages) {
     baseContext.drawImage(image, 0, 0, base.width, base.height);
 
     // まずページ全体を標準条件で確認する。
-    const beforePageScan = decoded.length;
-    try {
+      try {
       const fullData = baseContext.getImageData(0, 0, base.width, base.height);
       const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
       if (fullResult?.data) addValue(fullResult.data);
+      if (decoded.length) return decoded;
     } catch (error) {
       console.warn("QR全体スキャンをスキップしました。", error);
     }
@@ -565,6 +606,7 @@ async function scanQrAcrossPages(pages) {
         ctx.drawImage(base, x, y, tile.width, tile.height, 0, 0, tile.width, tile.height);
         try {
           addValue(scanQrCanvasEnhanced(tile));
+          if (decoded.length) return decoded;
         } catch (error) {
           console.warn("QR分割スキャンをスキップしました。", { page: pageIndex + 1, x, y, error });
         }

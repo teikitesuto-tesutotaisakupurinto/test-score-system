@@ -293,7 +293,7 @@ function renderStudents(
           <br><br>
 
           <a
-            href="/teacher/students/new"
+            href="/admin/students/new"
             class="btn btn-primary"
           >
             生徒登録
@@ -438,7 +438,7 @@ function createStudentRow(
 
 
   edit.href =
-    `/teacher/students/edit?id=${encodeURIComponent(
+    `/admin/students/edit?id=${encodeURIComponent(
       student.id
     )}`;
 

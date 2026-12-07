@@ -2,12 +2,11 @@
 const http=require("node:http");
 const fs=require("node:fs");
 const path=require("node:path");
-const crypto=require("node:crypto");
 const ROOT=__dirname;
 const PORT=Number(process.env.PORT||3000);
 const CONFIG=fs.readFileSync(path.join(ROOT,"js/config.js"),"utf8");
-const SUPABASE_URL=(process.env.SUPABASE_URL||CONFIG.match(/const SUPABASE_URL\\s*=\\s*["']([^"']+)/)?.[1]||"").replace(/\\/$/,"");
-const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUPABASE_PUBLISHABLE_KEY\\s*=\\s*["']([^"']+)/)?.[1]||"";
+const SUPABASE_URL=(process.env.SUPABASE_URL||CONFIG.match(/const SUPABASE_URL\s*=\s*["']([^"']+)/)?.[1]||"").replace(/\/$/,"");
+const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUPABASE_PUBLISHABLE_KEY\s*=\s*["']([^"']+)/)?.[1]||"";
 if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("Supabase URL / Publishable Key is not configured.");
 const PUBLIC_PATHS=new Set(["/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
 const ADMIN_DENY_PREFIXES=["/admin/tests","/admin/answers","/admin/marking","/admin/results"];

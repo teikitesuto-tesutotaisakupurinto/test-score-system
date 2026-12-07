@@ -20,7 +20,7 @@
   const current=location.pathname.replace(/\/$/,"")||"/";
   const menus={
     teacher:[
-      ["ホーム","/teacher"],["生徒管理・アカウント設定","/teacher/students"],
+      ["ホーム","/teacher"],["生徒管理","/teacher/students"],["アカウント管理","/teacher/account-management"],
       ["クラス管理","/teacher/classes"],["テスト管理","/teacher/tests"],["答案登録・照合","/teacher/answers/upload"],
       ["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],
       ["結果総括・返却","/teacher/results/summary"],["成績公開","/teacher/tests/publish"]

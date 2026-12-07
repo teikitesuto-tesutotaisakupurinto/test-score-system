@@ -1439,6 +1439,11 @@
 
     label.className =
       "layout-box-label";
+    label.style.textAlign = "center";
+    label.style.left = "50%";
+    label.style.transform = "translateX(-50%)";
+    label.style.width = "max-content";
+    label.style.maxWidth = "96%";
 
 
     label.textContent =
@@ -2563,178 +2568,86 @@
 
 
   function rebuildHierarchy() {
+    const majors = boxes.filter(box => box.box_role === "major").sort(compareBoxes);
 
-    const majors =
-      boxes
-        .filter(
-          box =>
-            box.box_role ===
-            "major"
-        )
-        .sort(
-          compareBoxes
-        );
+    majors.forEach((major, index) => {
+      major.major_no = index + 1;
+      clearParent(major);
+    });
 
+    boxes.filter(box => ["minor", "answer", "subtotal"].includes(box.box_role))
+      .forEach(box => updateParent(box));
 
-    majors.forEach(
-      (
-        major,
-        index
-      ) => {
+    majors.forEach(major => {
+      const minorChildren = boxes
+        .filter(box => box.box_role === "minor" && box.parent_box_id === major.id)
+        .sort(compareBoxes);
+      minorChildren.forEach((box, index) => {
+        box.major_no = major.major_no;
+        box.minor_no = index + 1;
+      });
 
-        major.major_no =
-          index + 1;
+      // 解答枠は大問単位で（1）から採番し直す。
+      const answerChildren = boxes
+        .filter(box => box.box_role === "answer" && box.parent_box_id === major.id)
+        .sort(compareBoxes);
+      answerChildren.forEach((box, index) => {
+        box.major_no = major.major_no;
+        box.minor_no = index + 1;
+        box.subtotal_group = major.major_no;
+      });
+    });
 
-        clearParent(
-          major
-        );
+    let standaloneNo = 0;
+    boxes.filter(box => box.box_role === "answer" && !box.parent_box_id)
+      .sort(compareBoxes)
+      .forEach(box => {
+        box.major_no = null;
+        box.minor_no = ++standaloneNo;
+        box.subtotal_group = null;
+      });
 
-      }
-    );
-
-
-    boxes
-      .filter(
-        box =>
-          box.box_role === "minor" ||
-          box.box_role === "answer" ||
-          box.box_role === "subtotal"
-      )
-      .forEach(
-        box => {
-
-          updateParent(
-            box
-          );
-
-        }
-      );
-
-
-    majors.forEach(
-      major => {
-
-        const children =
-          boxes
-            .filter(
-              box =>
-                box.box_role ===
-                  "minor" &&
-                box.parent_box_id ===
-                  major.id
-            )
-            .sort(
-              compareBoxes
-            );
-
-
-        children.forEach(
-          (
-            child,
-            index
-          ) => {
-
-            child.major_no =
-              major.major_no;
-
-            child.minor_no =
-              index + 1;
-
-          }
-        );
-
-      }
-    );
-
-
-    boxes
-      .filter(
-        box =>
-          [
-            "total",
-            "qr",
-            "name",
-            "student_no",
-            "instruction",
-            "other"
-          ].includes(
-            box.box_role
-          )
-      )
-      .forEach(
-        clearParent
-      );
-
+    boxes.filter(box => ["total", "qr", "name", "student_no", "instruction", "other"].includes(box.box_role))
+      .forEach(clearParent);
   }
 
+  function toJapaneseNumber(value) {
+    const n = Number(value);
+    const digits = ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    if (!Number.isInteger(n) || n < 0) return String(value ?? "");
+    if (n < 10) return digits[n];
+    if (n === 10) return "十";
+    if (n < 20) return "十" + digits[n % 10];
+    if (n < 100) return digits[Math.floor(n / 10)] + "十" + (n % 10 ? digits[n % 10] : "");
+    return String(n);
+  }
 
   /* =======================================================
      LABEL
   ======================================================= */
 
-  function automaticLabel(
-    role,
-    box
-  ) {
-
+  function automaticLabel(role, box) {
     switch (role) {
-
       case "major":
-
-        return `大問${box.major_no || "?"}`;
-
-
+        return `大問${toJapaneseNumber(box.major_no || 1)}`;
       case "minor":
-
-        return box.major_no &&
-          box.minor_no
-          ? `問${box.major_no}-${box.minor_no}`
-          : "小問";
-
-
       case "answer":
-
-        return "解答欄";
-
-
+        return box.minor_no ? `（${box.minor_no}）` : "（1）";
       case "qr":
-
-        return "QRシール";
-
-
+        return "QR";
       case "subtotal":
-
-        return box.major_no
-          ? `大問${box.major_no} 小計`
-          : "小計";
-
-
+        return box.major_no ? `大問${toJapaneseNumber(box.major_no)} 小計` : "小計";
       case "total":
-
-        return "合計";
-
-
+        return "総計";
       case "name":
-
         return "氏名";
-
-
       case "student_no":
-
         return "生徒番号";
-
-
       case "instruction":
-
         return "説明";
-
-
       default:
-
         return "その他";
-
     }
-
   }
 
 

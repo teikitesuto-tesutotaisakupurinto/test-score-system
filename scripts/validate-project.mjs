@@ -52,6 +52,21 @@ if (fs.existsSync(renderPath)) {
 
 const renderConfig = fs.readFileSync(path.join(root, "render.yaml"), "utf8");
 const canonicalRoutes = new Set([...renderConfig.matchAll(/^\s*source:\s*([^\s#]+)\s*$/gm)].map(match => match[1]));
+const serverSource = fs.readFileSync(path.join(root, "server.js"), "utf8");
+const aliasBlock = serverSource.match(/const ALIASES=\{([\s\S]*?)\};/)?.[1] || "";
+const serverAliases = new Set([...aliasBlock.matchAll(/"([^"]+)"\s*:/g)].map(match => match[1]));
+const publicBlock = serverSource.match(/const PUBLIC_PATHS=new Set\(\[([\s\S]*?)\]\)/)?.[1] || "";
+const serverPublicPaths = new Set([...publicBlock.matchAll(/"([^"]+)"/g)].map(match => match[1]));
+const blockedBlock = serverSource.match(/const ADMIN_DENY_PREFIXES=\[([\s\S]*?)\]/)?.[1] || "";
+const serverBlockedPrefixes = [...blockedBlock.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+function serverHandlesPath(pathname) {
+  if (serverAliases.has(pathname) || serverPublicPaths.has(pathname) ||
+      serverBlockedPrefixes.some(prefix => pathname === prefix || pathname.startsWith(prefix + "/"))) return true;
+  const relative = pathname.replace(/^\//, "");
+  return fs.existsSync(path.join(root, relative)) ||
+    fs.existsSync(path.join(root, relative + ".html")) ||
+    fs.existsSync(path.join(root, relative, "index.html"));
+}
 for (const file of checked.filter(file => file.endsWith(".html"))) {
   const html = fs.readFileSync(file, "utf8");
   if (/href\s*=\s*["']#["']/i.test(html)) {
@@ -66,7 +81,7 @@ for (const file of checked.filter(file => file.endsWith(".html"))) {
       continue;
     }
     const directFile = path.join(root, pathname.replace(/^\//, ""));
-    if (!canonicalRoutes.has(pathname) && !fs.existsSync(directFile) && pathname !== "/") {
+    if (!canonicalRoutes.has(pathname) && !fs.existsSync(directFile) && !serverHandlesPath(pathname) && pathname !== "/") {
       failures.push("Internal link has no canonical Render route or file: " + path.relative(root, file) + " -> " + href);
     }
   }

@@ -20,7 +20,18 @@
  const isManagementConsole=current==="/admin"||current.startsWith("/admin/");
  const menus={
   teacher:[["採点ホーム","/teacher"],["答案登録・照合","/teacher/answers/upload"],["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],["結果総括表","/teacher/results/summary"],["答案返却","/teacher/results/return"]],
-  management:[["生徒アカウント管理","/admin/accounts"],["生徒情報管理","/admin/students"],["クラス管理","/admin/classes"],["テスト管理","/admin/tests"],["解答枠設定","/admin/answers/regions"],["成績公開設定","/admin/tests/publish"],["データ管理・削除","/admin/data-management"],["操作履歴","/admin/accounts#events"]],
+  management:[
+   ["生徒アカウント管理","/admin/accounts"],
+   ["アカウント操作履歴","/admin/accounts#events"],
+   ["生徒情報管理","/admin/students"],
+   ["生徒登録","/admin/students/new"],
+   ["生徒CSV一括登録","/admin/students/import"],
+   ["クラス管理","/admin/classes"],
+   ["クラス新規登録","/admin/classes/new"],
+   ["データ管理・削除","/admin/data-management"],
+   ["選択テストデータ削除","/admin/data-management#single"],
+   ["全テストデータ削除","/admin/data-management#all"]
+  ],
   student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]]
  };
  const render=role=>{

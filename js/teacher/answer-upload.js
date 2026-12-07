@@ -362,7 +362,7 @@ async function prepareFilesForUpload() {
       const index = cursor++;
       const file = files[index];
       let parsed = [], qrValues = [], student = null, errorText = "", originalPath = null;
-      const originalUploadPromise = uploadOriginalSource(file, selectedTestId);
+      const originalUploadPromise = uploadOriginalSource(file, selectedTestId).then(path => ({ path })).catch(error => ({ error }));
       try {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
@@ -376,10 +376,13 @@ async function prepareFilesForUpload() {
         if (!student) throw new Error(qrValues.length
           ? "QRコードは読み取れましたが、登録済みの生徒番号と一致しません。"
           : "QRコードを自動認識できませんでした。QR枠と答案画像を確認してください。");
-        originalPath = await originalUploadPromise;
+        const uploadResult = await originalUploadPromise;
+        if (uploadResult.error) throw uploadResult.error;
+        originalPath = uploadResult.path;
       } catch (error) {
         errorText = error.message || "答案を解析できませんでした。";
-        originalPath = await originalUploadPromise.catch(() => null);
+        const uploadResult = await originalUploadPromise;
+        originalPath = uploadResult.path || null;
         if (originalPath) await DB.storage.from("test-files").remove([originalPath]);
         originalPath = null;
       }

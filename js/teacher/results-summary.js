@@ -28,6 +28,16 @@ let scores = [];
 let rows = [];
 
 
+function readSummaryBoxPoints(value) {
+  if (value && typeof value === "object") {
+    const candidate = value.value ?? value.points ?? value.score ?? value.max_points;
+    const number = Number(candidate);
+    return Number.isFinite(number) ? number : 0;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
 /* =========================================================
    DOM
 ========================================================= */
@@ -813,9 +823,7 @@ function buildRows(
       ) =>
         total +
         (
-          Number(
-            box.points
-          ) || 0
+          readSummaryBoxPoints(box.points)
         ),
       0
     );
@@ -1374,7 +1382,7 @@ async function downloadIndividualStudentReport(index) {
   const safe = value => escapeHtml(value ?? "—");
   const questionRows = boxes.map((box, i) => {
     const score = Number(row.questionScores[i]) || 0;
-    const points = Number(box.points) || 0;
+    const points = readSummaryBoxPoints(box.points);
     return `<tr><td>${safe(box.label || `設問 ${i + 1}`)}</td><td>${score}</td><td>${points}</td><td>${points > 0 ? (score / points * 100).toFixed(1) + "%" : "—"}</td></tr>`;
   }).join("");
 

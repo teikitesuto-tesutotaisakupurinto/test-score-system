@@ -1,0 +1,222 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0"
+>
+
+<title>生徒登録 | 管理コンソール</title>
+
+<link
+  rel="stylesheet"
+  href="/css/common.css?v=20261207-admin"><link rel="stylesheet" href="/css/admin-console.css?v=20261207-admin">
+>
+
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+</head>
+
+<body class="admin-console-page">
+
+<header class="topbar">
+
+  <div class="system-name">
+    テスト成績システム
+  </div>
+
+  <div class="topbar-space"></div>
+
+  <span id="teacherName">
+    -
+  </span>
+
+  <button
+    id="logoutButton"
+    class="logout-button"
+    type="button"
+  >
+    ログアウト
+  </button>
+
+</header>
+
+
+<div class="teacher-layout">
+
+  
+
+
+  <main class="main-content">
+
+    <div class="page-header">
+
+      <h1>
+        生徒登録
+      </h1>
+
+    </div>
+
+
+    <div class="card">
+
+
+      <div
+        style="
+          background:#eef6fb;
+          border:1px solid #c8ddeb;
+          padding:12px;
+          margin-bottom:20px;
+          border-radius:4px;
+        "
+      >
+
+
+
+      </div>
+
+
+      <form id="studentForm">
+
+
+        <div class="form-group">
+
+          <label for="studentName">
+            氏名
+          </label>
+
+          <input
+            id="studentName"
+            type="text"
+            maxlength="100"
+            required
+            autocomplete="off"
+          >
+
+        </div>
+
+
+        <div
+          style="
+            display:grid;
+            grid-template-columns:
+              repeat(2,minmax(0,1fr));
+            gap:15px;
+          "
+        >
+
+
+          <div class="form-group">
+
+            <label for="studentGrade">
+              学年
+            </label>
+
+            <input
+              id="studentGrade"
+              type="text"
+              maxlength="30"
+              placeholder="中3"
+            >
+
+          </div>
+
+
+          <div class="form-group">
+            <label for="studentClassId">登録済みクラス</label>
+            <select id="studentClassId">
+              <option value="">クラスを選択（任意）</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="studentClass">クラス名（手入力・旧データ用）</label>
+            <input id="studentClass" type="text" maxlength="30" placeholder="1組">
+          </div>
+
+
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;">
+          <div class="form-group">
+            <label for="studentMunicipality">市区町村</label>
+            <input id="studentMunicipality" type="text" maxlength="100" placeholder="例：福岡市東区">
+          </div>
+          <div class="form-group">
+            <label for="studentSchool">学校名</label>
+            <input id="studentSchool" type="text" maxlength="120" placeholder="例：〇〇中学校">
+          </div>
+        </div>
+
+        <div
+          id="formMessage"
+          style="
+            min-height:22px;
+            margin-bottom:10px;
+            color:#c62828;
+          "
+          aria-live="polite"
+        ></div>
+
+
+        <div
+          style="
+            display:flex;
+            gap:8px;
+          "
+        >
+
+          <button
+            type="submit"
+            id="saveButton"
+            class="btn btn-primary"
+          >
+            登録する
+          </button>
+
+
+          <a
+            href="/admin/students"
+            class="btn"
+          >
+            キャンセル
+          </a>
+
+        </div>
+
+
+      </form>
+
+
+    </div>
+
+
+  </main>
+
+</div>
+
+
+<script
+  src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+></script>
+
+<script
+  src="/js/config.js?v=20261116"
+></script>
+
+<script
+  src="/js/auth.js?v=20261207-shared2"
+></script>
+
+<script
+  src="/js/teacher/student-new.js?v=20261128classfix1"
+></script>
+
+<script src="/js/common-sidebar.js?v=20261207-admin-routes"></script>
+</body>
+
+</html>

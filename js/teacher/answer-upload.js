@@ -9,8 +9,8 @@
    2. ?test=UUID があれば自動選択
    3. PDF / 画像 / ZIP
    4. 1ファイル = 1答案
-   5. QRは答案全体を読まない
-   6. layout_boxes の box_type = "qr" の範囲だけ読む
+   5. QRは答案全体・全ページを走査する
+   6. 氏名・答案本文・生徒番号欄は本人確認に使わない
    7. QRが読めなければ unmatched
    8. QRが読めれば matched
    9. QRで本人確認できない答案は登録しない
@@ -381,7 +381,7 @@ async function prepareFilesForUpload() {
         originalPath = null;
       }
       results[index] = { file, parsed, qrValues, student, originalPath, testId: selectedTestId, test: tests.find(t => t.id === selectedTestId) || null, errorText };
-      setProgress(index + 1, files.length, `QR自動認識: ${index + 1}/${files.length}件`);
+      setProgress(index + 1, files.length, `答案全体のQR読み取り: ${index + 1}/${files.length}件`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(2, files.length) }, worker));
@@ -526,7 +526,7 @@ async function prepareSelectedFiles() {
   }
   preparing = true;
   updateState();
-  showMessage("答案画像を解析し、QRコードから生徒を自動特定しています。");
+  showMessage("答案全体・全ページを読み取り、QRコードだけで本人確認しています。");
   try {
     await ensureJsQR();
     for (let i = 0; i < files.length; i++) {
@@ -632,81 +632,16 @@ async function scanQrAcrossPages(pages) {
 }
 
 async function identifyStudentFromWholeAnswer(pages) {
-  // QR枠設定に依存せず、全ページ・全体画像・分割領域を走査する。
+  // 本人確認はQRコードだけで行う。氏名・答案本文・生徒番号欄OCRは一切参照しない。
   const qrValues = await scanQrAcrossPages(pages);
-  const qrStudent = findStudentByQr(qrValues);
-  if (qrValues.length) {
-    if (!qrStudent) return { student: null, qrValues, reason: "QRコードは検出されましたが、登録済み生徒番号と完全一致しません。答案全体のOCRでも照合できないため登録を停止しました。" };
-    // QRが複数ある場合、findStudentByQrが異なる生徒番号を検出して停止する。
-    const ocr = await readWholeAnswerText(pages);
-    const nameMatches = students.filter(s => s.name && ocr.normalized.includes(normalizeIdentityText(s.name)));
-    const uniqueNames = [...new Map(nameMatches.map(s => [s.id,s])).values()];
-    if (uniqueNames.length === 1 && uniqueNames[0].id !== qrStudent.id) {
-      return { student: null, qrValues, reason: "QRの生徒番号と答案全体から読み取った氏名が一致しません。誤登録防止のため登録を停止しました。" };
-    }
-    if (uniqueNames.length > 1 && !uniqueNames.some(s => s.id === qrStudent.id)) {
-      return { student: null, qrValues, reason: "答案全体の氏名候補が複数あり、QRとの一致を確認できません。" };
-    }
-    return { student: qrStudent, qrValues, reason: "" };
+  if (!qrValues.length) {
+    return { student: null, qrValues: [], reason: "答案全体・全ページからQRコードを検出できませんでした。登録を停止しました。" };
   }
-
-  // QRがない場合は答案全体をOCRし、氏名の完全一致で一意に特定できた場合だけ候補化。
-  const ocr = await readWholeAnswerText(pages);
-  const matches = students.filter(s => s.active !== false && s.name && ocr.normalized.includes(normalizeIdentityText(s.name)));
-  const unique = [...new Map(matches.map(s => [s.id,s])).values()];
-  if (unique.length === 1 && ocr.confidence >= 85) {
-    return { student: unique[0], qrValues: [], reason: "" };
+  const student = findStudentByQr(qrValues);
+  if (!student) {
+    return { student: null, qrValues, reason: "検出したQRコードが登録済み生徒番号と完全一致しません。登録を停止しました。" };
   }
-  if (unique.length > 1) return { student: null, qrValues: [], reason: "答案全体から複数の氏名候補が検出されました。本人を一意に確認できないため登録を停止しました。" };
-  return { student: null, qrValues: [], reason: "QRがない答案を全体OCRで読み取りましたが、生徒氏名を十分な精度で一意に確認できませんでした。答案の原本を確認してください。" };
-}
-
-function normalizeIdentityText(value) {
-  return String(value || "").normalize("NFKC").replace(/[\\s　・,，.。:：()（）「」『』【】]/g, "").toLocaleLowerCase();
-}
-
-let tesseractWorkerPromise = null;
-async function getTesseractWorker() {
-  if (tesseractWorkerPromise) return tesseractWorkerPromise;
-  tesseractWorkerPromise = (async () => {
-    if (!window.Tesseract) {
-      await new Promise((resolve,reject) => {
-        const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-        script.onload = resolve;
-        script.onerror = () => reject(new Error("答案全体OCRライブラリを読み込めませんでした。"));
-        document.head.appendChild(script);
-      });
-    }
-    return await window.Tesseract.createWorker("jpn+eng", 1, {
-      logger: event => { if (event.status === "recognizing text") setProgress(0,1,"答案全体をOCRで確認しています..."); }
-    });
-  })().catch(error => { tesseractWorkerPromise = null; throw error; });
-  return tesseractWorkerPromise;
-}
-
-async function readWholeAnswerText(pages) {
-  const worker = await getTesseractWorker();
-  const texts = [];
-  const confidences = [];
-  for (const page of pages) {
-    const image = await blobToImage(page.blob);
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1.5, 2400 / Math.max(image.naturalWidth,image.naturalHeight));
-    canvas.width = Math.max(1,Math.round(image.naturalWidth*scale));
-    canvas.height = Math.max(1,Math.round(image.naturalHeight*scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) continue;
-    ctx.drawImage(image,0,0,canvas.width,canvas.height);
-    const result = await worker.recognize(canvas);
-    texts.push(result.data.text || "");
-    confidences.push(Number(result.data.confidence)||0);
-  }
-  return {
-    text: texts.join("\\n"),
-    normalized: normalizeIdentityText(texts.join(" ")),
-    confidence: confidences.length ? Math.min(...confidences) : 0
-  };
+  return { student, qrValues, reason: "" };
 }
 
 function findStudentByQr(values) {
@@ -715,6 +650,7 @@ function findStudentByQr(values) {
     const value = String(raw || "").replace(/^STUDENT:/i, "").trim();
     if (!value) continue;
     const found = students.filter(s => String(s.student_no || "").trim() === value);
+    if (!found.length) throw new Error(`登録されていない生徒番号のQRコード「${value}」を検出しました。登録を停止しました。`);
     if (found.length > 1) throw new Error(`生徒番号「${value}」が重複しています。生徒管理で重複を解消してください。`);
     if (found.length === 1) matched.set(found[0].id, found[0]);
   }
@@ -752,7 +688,7 @@ function renderStagedFiles() {
     } else {
       const identified = document.createElement("p");
       identified.style.cssText = "margin:10px 0 0;padding:9px 11px;background:#edf8ef;border:1px solid #b7d9c0;color:#176b3a";
-      identified.textContent = `QR自動認識済み：${item.student.student_no} / ${item.student.name}`;
+      identified.textContent = `QR確認済み：${item.student.student_no} / ${item.student.name}`;
       card.append(identified);
     }
 

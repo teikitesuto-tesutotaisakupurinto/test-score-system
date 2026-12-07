@@ -705,6 +705,7 @@ body {
 @media(max-width:650px){.answer-page-nav{gap:4px}.answer-page-count{width:100%;order:2}.bulk-mark-actions{width:100%;order:3}}
 
 </style>
+<style>.complete{padding:18px 20px;border-radius:10px}.complete-description{margin:8px 0 14px;color:#31533a;font-size:13px;line-height:1.7}.complete-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.complete-actions .btn{min-height:38px;padding:8px 14px;border-radius:6px}.complete-actions a[hidden]{display:none!important}</style>
 </head>
 
 
@@ -989,7 +990,14 @@ class="complete"
 全答案・全設問の採点が完了しました。
 </div>
 
+<p class="complete-description">
+採点内容を確認し、「採点を確定」を押してください。確定後に結果総括表へ進めます。
+</p>
 
+<div class="complete-actions">
+  <button id="finalizeButton" class="btn btn-primary" type="button">採点を確定</button>
+  <a id="summaryLink" class="btn" href="#" hidden>結果総括表へ進む</a>
+</div>
 
 </div>
 
@@ -1013,7 +1021,7 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/marking.js?v=20261207-major-subtotal2"
+src="/js/teacher/marking.js?v=20261207-manual-finalize1"
 ></script>
 
 

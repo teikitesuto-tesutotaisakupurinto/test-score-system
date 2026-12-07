@@ -801,10 +801,7 @@ async function readQrOnlyFromConfiguredRegions(pages) {
       const sourceRatio = sourceWidth / sourceHeight;
       const templateRatio = templateWidth / templateHeight;
       const needsQuarterTurn = Math.abs(sourceRatio - templateRatio) > 0.02;
-      const candidates = needsQuarterTurn
-        ? orientations
-        : orientations;
-
+      const candidates = [orientations[0], ...orientations.slice(1)];
       for (const candidate of candidates) {
         const scaledBox = {
           ...box,
@@ -819,10 +816,13 @@ async function readQrOnlyFromConfiguredRegions(pages) {
           seenValues.add(normalized);
           decodedValues.push(normalized);
         }
+        // このページで登録済み生徒番号を認識できたら、残りの回転候補は省略する。
+        if (findStudentByQr(decodedValues)) break;
       }
+      if (findStudentByQr(decodedValues)) break;
     }
 
-    // 1ページに複数のQRがある場合も、全ての登録枠と回転候補を検査する。
+    // 各ページの本人番号を確認し、異なる生徒のQRが混在していないか検査する。
   }
   // 指定範囲で読めない場合も、枠の微妙なズレやスキャン倍率差を考慮して
   // ページ全体を自動再走査する。手動で生徒を選ばせる運用には戻さない。
@@ -872,7 +872,35 @@ async function readQrFromRegion(page, box) {
   if (!context) throw new Error("QR読み取り用Canvasを作成できませんでした。");
   context.imageSmoothingEnabled = false;
   context.drawImage(image, cropX, cropY, actualWidth, actualHeight, 0, 0, canvas.width, canvas.height);
+  const fastValue = scanQrCanvasFast(canvas);
+  if (fastValue) return normalizeQr(fastValue);
   return normalizeQr(scanQrCanvasEnhanced(canvas) || scanQrCanvasEnhanced(canvas, true) || "");
+}
+
+function scanQrCanvasFast(sourceCanvas) {
+  if (!sourceCanvas) return null;
+  const read = canvas => {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    try {
+      const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return window.jsQR(image.data, image.width, image.height, { inversionAttempts: "attemptBoth" })?.data || null;
+    } catch (_) { return null; }
+  };
+  const direct = read(sourceCanvas);
+  if (direct) return direct;
+  const enlarged = document.createElement("canvas");
+  const factor = Math.min(3, Math.max(1.5, 900 / Math.max(sourceCanvas.width, sourceCanvas.height)));
+  enlarged.width = Math.round(sourceCanvas.width * factor);
+  enlarged.height = Math.round(sourceCanvas.height * factor);
+  const ctx = enlarged.getContext("2d", { willReadFrequently: true });
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sourceCanvas, 0, 0, enlarged.width, enlarged.height);
+    const enlargedValue = read(enlarged);
+    if (enlargedValue) return enlargedValue;
+  }
+  return null;
 }
 
 /* =========================================================

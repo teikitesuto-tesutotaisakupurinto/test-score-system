@@ -14,8 +14,8 @@ const ADMIN_DENY_PREFIXES=["/admin/tests","/admin/answers","/admin/marking","/ad
 const ALIASES={
  "/admin":"/admin/index.html","/admin/":"/admin/index.html","/admin/accounts":"/admin/accounts/index.html","/admin/students":"/admin/students/index.html","/admin/classes":"/admin/classes/index.html","/admin/data-management":"/admin/data-management/index.html",
  "/admin/login":"/admin/login.html","/admin/login/":"/admin/login.html","/403":"/403.html",
- "/admin/students/new":"/teacher/students/new.html","/admin/students/edit":"/teacher/students/edit.html","/admin/students/import":"/teacher/students/import.html","/admin/students/qr":"/teacher/students/qr.html",
- "/admin/classes/new":"/teacher/classes/new.html","/admin/classes/students":"/teacher/classes/students.html",
+ "/admin/students/new":"/admin/students/new.html","/admin/students/edit":"/teacher/students/edit.html","/admin/students/import":"/admin/students/import.html","/admin/students/qr":"/teacher/students/qr.html",
+ "/admin/classes/new":"/admin/classes/new.html","/admin/classes/students":"/teacher/classes/students.html",
  "/teacher":"/teacher/index.html","/teacher/":"/teacher/index.html","/teacher/students":"/teacher/students/index.html","/teacher/classes":"/teacher/classes/index.html","/teacher/tests":"/teacher/tests/index.html","/teacher/marking":"/teacher/marking/index.html",
  "/student":"/student/index.html","/student/":"/student/index.html","/student/tests":"/student/tests/index.html","/student/settings":"/student/settings.html","/student/tests/answer":"/student/tests/answer.html","/student/tests/result":"/student/tests/result.html",
  "/teacher/dashboard":"/teacher/index.html","/teacher/account-management":"/teacher/account-management.html","/teacher/reset-data":"/teacher/reset-data.html"

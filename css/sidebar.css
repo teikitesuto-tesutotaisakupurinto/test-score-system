@@ -94,3 +94,7 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
 .app-sidebar-logout{width:100%;margin-top:18px;border:1px solid #d7e0e7;background:#f4f7fa;color:#425466;font:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .app-sidebar-logout:hover{background:#e8eef4;border-color:#b8c8d6;color:#263746}
 .app-sidebar-logout:disabled{opacity:.65;cursor:wait}
+
+/* 管理コンソールへの切替ボタン */
+.app-sidebar-admin-entry{width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
+.app-sidebar-admin-entry:hover{background:#eaf1f7;color:#164f79}

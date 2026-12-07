@@ -37,6 +37,7 @@
 
   let selectedBoxId = null;
   let answerFramesUnlocked = false;
+  let majorFramesUnlocked = false;
 
   let drawing = false;
 
@@ -638,20 +639,21 @@
 
   function updateAnswerFrameLockButton() {
     if (!toggleAnswerFramesButton) return;
-    toggleAnswerFramesButton.textContent = answerFramesUnlocked
-      ? "解答欄枠を固定"
-      : "解答欄枠を編集";
-    toggleAnswerFramesButton.setAttribute("aria-pressed", answerFramesUnlocked ? "true" : "false");
+    toggleAnswerFramesButton.textContent = majorFramesUnlocked
+      ? "大問枠を固定"
+      : "大問枠を編集";
+    toggleAnswerFramesButton.setAttribute("aria-pressed", majorFramesUnlocked ? "true" : "false");
     const box = getSelectedBox();
     syncBoxCoordinateInputs(box);
   }
 
   toggleAnswerFramesButton?.addEventListener("click", () => {
-    answerFramesUnlocked = !answerFramesUnlocked;
+    majorFramesUnlocked = !majorFramesUnlocked;
     updateAnswerFrameLockButton();
-    setStatus(answerFramesUnlocked
-      ? "解答欄枠の編集を許可しました。移動・サイズ変更後は必ず保存してください。"
-      : "解答欄枠を固定しました。");
+    renderAllPages();
+    setStatus(majorFramesUnlocked
+      ? "大問枠の編集を許可しました。小問枠は固定状態でも編集できます。"
+      : "大問枠を固定しました。小問枠は引き続き編集できます。");
   });
 
   function syncBoxCoordinateInputs(box) {
@@ -1408,6 +1410,8 @@
 
     element.className =
       "layout-box";
+    // 固定中の大問はポインター操作を透過し、内側の小問を直接選択できる。
+    element.style.pointerEvents = box.box_role === "major" && !majorFramesUnlocked ? "none" : "auto";
 
 
     element.dataset.boxId =
@@ -1486,6 +1490,8 @@
 
         event.stopPropagation();
 
+
+        if (box.box_role === "major" && !majorFramesUnlocked) return;
 
         selectBox(
           box.id

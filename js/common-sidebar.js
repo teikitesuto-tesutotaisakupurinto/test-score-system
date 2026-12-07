@@ -18,7 +18,7 @@
   backdrop.addEventListener("click",close);
   document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
   const current=location.pathname.replace(/\/$/,"")||"/";
-  const isAdminConsole=current==="/admin"||current.startsWith("/admin/");
+  const isManagementConsole=current==="/admin"||current.startsWith("/admin/");
   const menus={
     teacher:[
       ["ホーム","/teacher"],["生徒管理","/teacher/students"],
@@ -26,23 +26,23 @@
       ["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],
       ["結果総括・返却","/teacher/results/summary"],["成績公開","/teacher/tests/publish"]
     ],
-    admin:[
-      ["管理ホーム","/admin"],["アカウント管理","/admin/accounts"],["生徒情報管理","/admin/students"],
-      ["クラス管理","/admin/classes"],["テスト管理","/admin/tests"],["データ管理・削除","/admin/data-management"]
+    management:[
+      ["管理コンソール","/admin"],["生徒アカウント管理","/admin/accounts"],["生徒情報管理","/admin/students"],
+      ["クラス管理","/admin/classes"],["テスト管理","/admin/tests"],["データ管理・削除","/admin/data-management"],
+      ["操作履歴","/admin/accounts#events"]
     ],
     student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]]
   };
   const render=role=>{
-    if(role==="admin")role="teacher";
-    if(role==="student"&&isAdminConsole){location.replace("/student/");return;}
+    if(role==="student"&&isManagementConsole){location.replace("/student/");return;}
     if(role!=="teacher"&&role!=="student")return;
-    const adminMode=role==="teacher"&&isAdminConsole;
-    const items=menus[adminMode?"admin":role]||[];
+    const managementMode=role==="teacher"&&isManagementConsole;
+    const items=menus[managementMode?"management":role]||[];
     nav.innerHTML=items.map(([label,url])=>'<a class="app-sidebar-link '+(current===url||current.startsWith(url+"/")?"active":"")+'" href="'+url+'">'+label+'</a>').join("");
-    if(role==="teacher"&&!adminMode){
+    if(role==="teacher"&&!managementMode){
       nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-admin-entry" type="button" data-open-admin-console>管理コンソール</button>');
     }
-    if(adminMode){
+    if(managementMode){
       nav.insertAdjacentHTML("beforeend",'<a class="app-sidebar-link" href="/teacher">採点画面へ戻る</a>');
     }
     nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>ログアウト</button>');
@@ -50,7 +50,7 @@
   root.addEventListener("click",async event=>{
     const adminButton=event.target.closest("[data-open-admin-console]");
     if(adminButton){
-      const ok=window.confirm("管理コンソールへ移動します。通常の採点画面とは異なる管理専用画面に移動します。ログイン状態は引き継がれます。よろしいですか？");
+      const ok=window.confirm("管理コンソールへ移動します。採点画面とは別の管理専用画面に移動します。現在の先生アカウントとログイン状態はそのまま引き継がれます。よろしいですか？");
       if(ok)location.href="/admin";
       return;
     }

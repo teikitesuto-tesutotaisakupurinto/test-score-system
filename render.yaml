@@ -52,6 +52,12 @@ services:
         source: /admin/tests/publish
         destination: /teacher/tests/publish.html
       - type: rewrite
+        source: /admin/answers/processing
+        destination: /teacher/answers/processing.html
+      - type: rewrite
+        source: /admin/answers/upload
+        destination: /teacher/answers/upload.html
+      - type: rewrite
         source: /admin/answers/regions
         destination: /teacher/answers/regions.html
       - type: rewrite

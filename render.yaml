@@ -48,6 +48,9 @@ services:
         source: /teacher/tests/publish
         destination: /teacher/tests/publish.html
       - type: rewrite
+        source: /student/settings
+        destination: /student/settings.html
+      - type: rewrite
         source: /student/tests/answer
         destination: /student/tests/answer.html
       - type: rewrite

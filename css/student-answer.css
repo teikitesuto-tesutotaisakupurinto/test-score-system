@@ -8,9 +8,9 @@ body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;backgroun
 .student-main .page-header h1{margin:0;font-size:24px;line-height:1.45;font-weight:750}
 .student-answer-notice{margin:0 0 14px;padding:13px 16px;border:1px solid #c9ddf2;border-radius:9px;background:#edf5ff;color:#25476b;font-size:13px;line-height:1.7}
 .student-answer-pages{display:flex;flex-direction:column;gap:16px;overflow:auto;padding:14px;border:1px solid #e0e7ef;border-radius:12px;background:#e9eef5}
-.student-answer-page{width:100%;max-width:1104px;margin:0 auto;padding:12px;border:1px solid #dce3eb;border-radius:9px;background:#fff;box-shadow:0 3px 12px rgba(16,24,40,.06);overflow:auto}
+.student-answer-page{width:100%;max-width:none;margin:0 auto;padding:12px;border:1px solid #dce3eb;border-radius:9px;background:#fff;box-shadow:0 3px 12px rgba(16,24,40,.06);overflow:auto}
 .student-answer-page-title{position:sticky;left:0;margin:0 0 10px;padding:8px 10px;border-radius:6px;background:#f4f7fb;color:#344054;font-size:12px;font-weight:700}
-.student-answer-image{display:block;width:100%;max-width:1080px;height:auto;margin:0 auto;user-select:none}
+.student-answer-image{display:block;width:100%;max-width:none;height:auto;margin:0 auto;user-select:none}
 .empty-state{padding:32px 18px;border:1px solid #e0e7ef;border-radius:9px;background:#fff;color:#667085;text-align:center}
 @media(max-width:700px){body:has(.student-main) .topbar{min-height:58px;padding:0 12px;gap:8px}body:has(.student-main) .system-name{font-size:13px}.student-main{padding:16px 12px 34px}.student-main .page-header{padding:17px;border-radius:9px}.student-main .page-header h1{font-size:20px}.student-answer-pages{padding:7px;gap:10px}.student-answer-page{padding:7px}}
 @media print{body:has(.student-main){background:#fff!important}body:has(.student-main) .topbar,#appSidebarRoot{display:none!important}.student-main{max-width:none;padding:0}.student-answer-pages{padding:0;background:#fff;border:0}.student-answer-page{max-width:none;box-shadow:none;border:0;break-inside:avoid}}

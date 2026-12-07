@@ -18,29 +18,51 @@
   backdrop.addEventListener("click",close);
   document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
   const current=location.pathname.replace(/\/$/,"")||"/";
+  const isAdminConsole=current==="/admin"||current.startsWith("/admin/");
   const menus={
     teacher:[
-      ["ホーム","/teacher"],["生徒管理","/teacher/students"],["アカウント管理","/teacher/account-management"],
+      ["ホーム","/teacher"],["生徒管理","/teacher/students"],
       ["クラス管理","/teacher/classes"],["テスト管理","/teacher/tests"],["答案登録・照合","/teacher/answers/upload"],
       ["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],
       ["結果総括・返却","/teacher/results/summary"],["成績公開","/teacher/tests/publish"]
     ],
-    student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]],
-    admin:[["システム管理","/admin"]]
+    admin:[
+      ["管理ホーム","/admin"],["アカウント管理","/admin/accounts"],["生徒情報管理","/admin/students"],
+      ["クラス管理","/admin/classes"],["テスト管理","/admin/tests"],["データ管理・削除","/admin/data-management"]
+    ],
+    student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]]
   };
   const render=role=>{
-    if(role==="admin"){nav.innerHTML='<p class="app-sidebar-note">管理者はシステム管理・メンテナンス専用です。</p><a class="app-sidebar-link '+(current==="/admin"?"active":"")+'" href="/admin">システム管理</a>';return;}
-    const items=(menus[role]||[]).filter(([label])=>!(role==="teacher"&&current==="/teacher/tests/publish"&&label==="結果総括・返却"));
-    nav.innerHTML=items.map(([label,url])=>'<a class="app-sidebar-link '+(current===url||current.startsWith(url+"/")?"active":"")+'" href="'+url+'">'+label+'</a>').join("")+'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>ログアウト</button>';
+    if(role==="student"&&isAdminConsole){location.replace("/student/");return;}
+    if(role!=="teacher"&&role!=="student")return;
+    const adminMode=role==="teacher"&&isAdminConsole;
+    const items=menus[adminMode?"admin":role]||[];
+    nav.innerHTML=items.map(([label,url])=>'<a class="app-sidebar-link '+(current===url||current.startsWith(url+"/")?"active":"")+'" href="'+url+'">'+label+'</a>').join("");
+    if(role==="teacher"&&!adminMode){
+      nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-admin-entry" type="button" data-open-admin-console>管理コンソール</button>');
+    }
+    if(adminMode){
+      nav.insertAdjacentHTML("beforeend",'<a class="app-sidebar-link" href="/teacher">採点画面へ戻る</a>');
+    }
+    nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>ログアウト</button>');
   };
   root.addEventListener("click",async event=>{
+    const adminButton=event.target.closest("[data-open-admin-console]");
+    if(adminButton){
+      const ok=window.confirm("管理コンソールへ移動します。通常の採点画面とは異なる管理専用画面に移動します。ログイン状態は引き継がれます。よろしいですか？");
+      if(ok)location.href="/admin";
+      return;
+    }
     const button=event.target.closest("[data-app-logout]");if(!button)return;
     button.disabled=true;button.textContent="ログアウト中...";
     if(typeof window.logout==="function")await window.logout();else location.replace("/login");
   });
   const start=async()=>{
-    try{if(typeof window.getProfile!=="function")return;const profile=window.__APP_AUTH_CONTEXT__?.profile||await window.getProfile();if(profile)render(profile.role);}
-    catch(error){console.warn("共通サイドバーの権限取得に失敗しました。",error);}
+    try{
+      if(typeof window.getProfile!=="function")return;
+      const profile=window.__APP_AUTH_CONTEXT__?.profile||await window.getProfile();
+      if(profile)render(profile.role);
+    }catch(error){console.warn("共通サイドバーの権限取得に失敗しました。",error);}
   };
   setOpen(desktop());start();
   window.addEventListener("resize",()=>{if(desktop()&&!root.classList.contains("is-open")&&!document.body.classList.contains("app-sidebar-collapsed"))open();});

@@ -22,7 +22,7 @@ async function initAdminConsole(){
    const ids=[...new Set((events.data||[]).map(x=>x.student_id).filter(Boolean))];
    let names=new Map();
    if(ids.length){const result=await db.from("students").select("id,name,student_no").in("id",ids);if(!result.error)names=new Map((result.data||[]).map(x=>[x.id,[x.name,x.student_no].filter(Boolean).join(" / ")]));}
-   body.innerHTML=(events.data||[]).length?(events.data||[]).map(x=>'<tr><td>'+adminEscape(new Date(x.created_at).toLocaleString("ja-JP"))+'</td><td>'+adminEscape(names.get(x.student_id)||"対象生徒")+'</td><td>'+adminEscape(x.action==="created"?"アカウント作成":x.action==="password_reset"?"パスワード再設定":x.action||"アカウント操作")+'</td></tr>').join(""):'<tr><td colspan="3">記録はありません。</td></tr>';
+   body.innerHTML=(events.data||[]).length?(events.data||[]).map(x=>'<tr><td>'+adminEscape(new Date(x.created_at).toLocaleString("ja-JP"))+'</td><td>'+adminEscape(names.get(x.student_id)||"対象生徒")+'</td><td>'+adminEscape(x.action==="created"?"アカウント作成":x.action==="reset"?"パスワード再設定":x.action||"アカウント操作")+'</td></tr>').join(""):'<tr><td colspan="3">記録はありません。</td></tr>';
   }
   status.textContent="管理情報を読み込みました。";
  }catch(error){console.error("Admin console:",error);status.textContent=error?.message||"管理情報の読み込みに失敗しました。";}

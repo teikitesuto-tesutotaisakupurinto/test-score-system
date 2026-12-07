@@ -3,7 +3,7 @@
 /* Shared authentication state and pre-render access gate. */
 const APP_AUTH_CACHE={userPromise:null,profilePromise:null,studentPromises:new Map(),context:null};
 const APP_IS_ADMIN_PATH=/^\/admin(?:\/|$)/.test(location.pathname);
-const APP_PUBLIC_PATH=/^\\/(?:login(?:\\.html)?|admin\\/login(?:\\.html)?|403(?:\\.html)?)\\/?$/.test(location.pathname);
+const APP_PUBLIC_PATH=["/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html"].includes(location.pathname);
 if(!APP_PUBLIC_PATH){
   document.documentElement.classList.add("app-auth-pending");
   const gateStyle=document.createElement("style");

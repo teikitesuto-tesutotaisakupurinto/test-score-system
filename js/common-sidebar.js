@@ -24,10 +24,10 @@
    ["生徒アカウント管理","/admin/accounts"],
    ["アカウント操作履歴","/admin/accounts#events"],
    ["生徒情報管理","/admin/students"],
-   ["生徒登録","/admin/students/new"],
-   ["生徒CSV一括登録","/admin/students/import"],
+   ["生徒登録","/admin/students/new.html"],
+   ["生徒CSV一括登録","/admin/students/import.html"],
    ["クラス管理","/admin/classes"],
-   ["クラス新規登録","/admin/classes/new"],
+   ["クラス新規登録","/admin/classes/new.html"],
    ["データ管理・削除","/admin/data-management"],
    ["選択テストデータ削除","/admin/data-management#single"],
    ["全テストデータ削除","/admin/data-management#all"]

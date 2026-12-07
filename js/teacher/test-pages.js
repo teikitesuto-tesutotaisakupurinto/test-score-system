@@ -2500,10 +2500,10 @@
         candidate.id !== box.id &&
         ["major", "minor"].includes(candidate.box_role) &&
         Number(candidate.page_no) === Number(box.page_no) &&
-        Number(box.x) >= Number(candidate.x) - 1 &&
-        Number(box.y) >= Number(candidate.y) - 1 &&
-        Number(box.x) + Number(box.width) <= Number(candidate.x) + Number(candidate.width) + 1 &&
-        Number(box.y) + Number(box.height) <= Number(candidate.y) + Number(candidate.height) + 1 &&
+        (Number(box.x) + Number(box.width) / 2) >= Number(candidate.x) - 1 &&
+        (Number(box.y) + Number(box.height) / 2) >= Number(candidate.y) - 1 &&
+        (Number(box.x) + Number(box.width) / 2) <= Number(candidate.x) + Number(candidate.width) + 1 &&
+        (Number(box.y) + Number(box.height) / 2) <= Number(candidate.y) + Number(candidate.height) + 1 &&
         (candidate.box_role !== "minor" || !!boxes.find(parent => parent.id === candidate.parent_box_id && parent.box_role === "major"))
       )
       .sort((a,b) => (Number(a.width)*Number(a.height)) - (Number(b.width)*Number(b.height)))[0] || null;

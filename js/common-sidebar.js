@@ -25,7 +25,7 @@
       ["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],
       ["結果総括・返却","/teacher/results/summary"],["成績公開","/teacher/tests/publish"]
     ],
-    student:[["ホーム","/student/"],["成績閲覧","/student/tests"]],
+    student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]],
     admin:[["システム管理","/admin"]]
   };
   const render=role=>{

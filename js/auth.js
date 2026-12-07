@@ -7,6 +7,7 @@ function clearAuthCache(){
   APP_AUTH_CACHE.studentPromises.clear(); APP_AUTH_CACHE.context=null;
   window.__APP_AUTH_CONTEXT__=null;
 }
+function normalizeRole(role){return role==="admin"?"teacher":role;}
 function getSupabaseClient(){
   const client=window.__APP_SUPABASE_CLIENT__||window.supabaseClient||window.SB||null;
   if(!client||!client.auth||typeof client.from!=="function") throw new Error("共通Supabase Clientがありません。Supabase SDKと /js/config.js を auth.js より先に読み込んでください。");
@@ -22,7 +23,7 @@ async function getProfile(){
     const user=await getCurrentUser();if(!user)return null;
     const {data,error}=await getSupabaseClient().from("profiles").select("id,name,role").eq("id",user.id).maybeSingle();
     if(error)throw new Error(`プロフィール取得エラー: ${error.message}`);
-    const profile={id:user.id,name:data?.name||user.email||"ユーザー",role:data?.role||null,user};
+    const profile={id:user.id,name:data?.name||user.email||"ユーザー",role:normalizeRole(data?.role||null),user};
     APP_AUTH_CACHE.context={user,profile};window.__APP_AUTH_CONTEXT__=APP_AUTH_CACHE.context;return profile;
   })().catch(e=>{APP_AUTH_CACHE.profilePromise=null;throw e;});
   return APP_AUTH_CACHE.profilePromise;
@@ -44,7 +45,6 @@ async function requireStudent(){
 }
 function redirectByRole(role){
   if(role==="student"){location.replace("/student/");return;}
-  if(role==="admin"){location.replace("/admin");return;}
   if(role==="teacher"){location.replace("/teacher/index.html");return;}
   location.replace("/login");
 }
@@ -53,7 +53,7 @@ async function goByRole(){return redirectAfterLogin();}
 async function requireRole(requiredRole){
   const [user,profile]=await Promise.all([getCurrentUser(),getProfile()]);
   if(!user||!profile){location.replace("/login");return null;}
-  const roleMatches=!requiredRole||profile.role===requiredRole||(requiredRole==="teacher"&&profile.role==="admin");
+  const roleMatches=!requiredRole||profile.role===normalizeRole(requiredRole);
   if(!roleMatches){redirectByRole(profile.role);return null;}
   const context={user,profile};APP_AUTH_CACHE.context=context;window.__APP_AUTH_CONTEXT__=context;return context;
 }

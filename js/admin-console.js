@@ -9,12 +9,11 @@ async function initAdminConsole(){
   document.getElementById("logoutButton").addEventListener("click",()=>logout());
   const db=window.supabaseClient||window.SB;
   const count=(table,role)=>{let q=db.from(table).select("id",{count:"exact",head:true});if(role)q=q.eq("role",role);return q;};
-  const [teachers,students,tests,answers,events]=await Promise.all([
-   count("profiles","teacher"),count("students"),count("tests"),count("answer_sheets"),
+  const [students,tests,answers,events]=await Promise.all([
+   count("students"),count("tests"),count("answer_sheets"),
    db.from("student_account_password_events").select("id,student_id,action,created_at").order("created_at",{ascending:false}).limit(8)
   ]);
-  for(const r of [teachers,students,tests,answers])if(r.error)throw r.error;
-  document.getElementById("teacherCount").textContent=Number(teachers.count||0).toLocaleString("ja-JP");
+  for(const r of [students,tests,answers])if(r.error)throw r.error;
   document.getElementById("studentCount").textContent=Number(students.count||0).toLocaleString("ja-JP");
   document.getElementById("testCount").textContent=Number(tests.count||0).toLocaleString("ja-JP");
   document.getElementById("answerCount").textContent=Number(answers.count||0).toLocaleString("ja-JP");

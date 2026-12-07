@@ -8,6 +8,97 @@ services:
         name: Cache-Control
         value: no-cache, no-store, must-revalidate
     routes:
+      # Dedicated management console routes. Nested routes precede their parent routes.
+      - type: rewrite
+        source: /admin/students/new
+        destination: /teacher/students/new.html
+      - type: rewrite
+        source: /admin/students/edit
+        destination: /teacher/students/edit.html
+      - type: rewrite
+        source: /admin/students/import
+        destination: /teacher/students/import.html
+      - type: rewrite
+        source: /admin/students/qr
+        destination: /teacher/students/qr.html
+      - type: rewrite
+        source: /admin/classes/new
+        destination: /teacher/classes/new.html
+      - type: rewrite
+        source: /admin/classes/students
+        destination: /teacher/classes/students.html
+      - type: rewrite
+        source: /admin/tests/new
+        destination: /teacher/tests/new.html
+      - type: rewrite
+        source: /admin/tests/edit
+        destination: /teacher/tests/edit.html
+      - type: rewrite
+        source: /admin/tests/layout
+        destination: /teacher/tests/layout.html
+      - type: rewrite
+        source: /admin/tests/points
+        destination: /teacher/tests/points.html
+      - type: rewrite
+        source: /admin/tests/pages
+        destination: /teacher/tests/pages.html
+      - type: rewrite
+        source: /admin/tests/preview
+        destination: /teacher/tests/preview.html
+      - type: rewrite
+        source: /admin/tests/model-answer
+        destination: /teacher/tests/model-answer.html
+      - type: rewrite
+        source: /admin/tests/publish
+        destination: /teacher/tests/publish.html
+      - type: rewrite
+        source: /admin/answers/regions
+        destination: /teacher/answers/regions.html
+      - type: rewrite
+        source: /admin/accounts/
+        destination: /admin/accounts/index.html
+      - type: rewrite
+        source: /admin/accounts
+        destination: /admin/accounts/index.html
+      - type: rewrite
+        source: /admin/students/
+        destination: /admin/students/index.html
+      - type: rewrite
+        source: /admin/students
+        destination: /admin/students/index.html
+      - type: rewrite
+        source: /admin/classes/
+        destination: /admin/classes/index.html
+      - type: rewrite
+        source: /admin/classes
+        destination: /admin/classes/index.html
+      - type: rewrite
+        source: /admin/tests/
+        destination: /admin/tests/index.html
+      - type: rewrite
+        source: /admin/tests
+        destination: /admin/tests/index.html
+      - type: rewrite
+        source: /admin/data-management/
+        destination: /admin/data-management/index.html
+      - type: rewrite
+        source: /admin/data-management
+        destination: /admin/data-management/index.html
+      - type: rewrite
+        source: /admin/login/
+        destination: /admin/login.html
+      - type: rewrite
+        source: /admin/login
+        destination: /admin/login.html
+      - type: rewrite
+        source: /admin/
+        destination: /admin/index.html
+      - type: rewrite
+        source: /admin
+        destination: /admin/index.html
+      - type: rewrite
+        source: /403
+        destination: /403.html
       - type: rewrite
         source: /teacher/answers/processing
         destination: /teacher/answers/processing.html
@@ -93,24 +184,6 @@ services:
       - type: rewrite
         source: /teacher/account-management
         destination: /teacher/account-management.html
-      - type: rewrite
-        source: /admin/accounts
-        destination: /teacher/account-management.html
-      - type: rewrite
-        source: /admin/data-management
-        destination: /teacher/reset-data.html
-      - type: rewrite
-        source: /admin/students
-        destination: /teacher/students/index.html
-      - type: rewrite
-        source: /admin/classes
-        destination: /teacher/classes/index.html
-      - type: rewrite
-        source: /admin/tests
-        destination: /teacher/tests/index.html
-      - type: rewrite
-        source: /admin
-        destination: /admin/index.html
       - type: rewrite
         source: /teacher/students
         destination: /teacher/students/index.html

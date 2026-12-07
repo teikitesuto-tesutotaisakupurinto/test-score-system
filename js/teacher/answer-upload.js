@@ -384,7 +384,7 @@ async function prepareFilesForUpload() {
       setProgress(index + 1, files.length, `答案全体のQR読み取り: ${index + 1}/${files.length}件`);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(2, files.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
   stagedFiles = results;
   const invalid = results.filter(item => !item.student || !item.parsed?.length || !item.originalPath);
   if (invalid.length) {
@@ -420,7 +420,7 @@ async function uploadFiles() {
         await nextFrame();
       }
     };
-    await Promise.all(Array.from({ length: Math.min(3, stagedFiles.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(4, stagedFiles.length) }, worker));
     setProgress(stagedFiles.length, stagedFiles.length, "処理完了");
     if (processingTitle) processingTitle.textContent = "処理完了";
     showMessage(failed ? `${success}件完了、${failed}件失敗しました。` : `${success}件の答案を登録しました。`, !!failed);
@@ -469,25 +469,22 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
   try {
     const pageRows = await Promise.all(parsed.map(async (page, index) => {
       const pageNo = index + 1;
-      const path = [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.png`].join("/");
+      const mimeType = page.mimeType || page.blob?.type || "image/png";
+      const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : mimeType === "image/gif" ? "gif" : mimeType === "image/bmp" ? "bmp" : "png";
+      const path = [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.${extension}`].join("/");
       const { error } = await DB.storage.from("test-files").upload(path, page.blob, {
-        contentType: "image/png", cacheControl: "3600", upsert: false
+        contentType: mimeType, cacheControl: "3600", upsert: false
       });
       if (error) throw error;
       uploadedPaths.push(path);
       return {
         answer_sheet_id: answer.id, page_no: pageNo, file_path: path,
-        file_type: "image/png", original_name: page.sourcePath || page.name || file.name,
+        file_type: mimeType, original_name: page.sourcePath || page.name || file.name,
         width_px: Number(page.width) || null, height_px: Number(page.height) || null
       };
     }));
     const { error: pageRowsError } = await DB.from("answer_sheet_pages").insert(pageRows);
     if (pageRowsError) throw pageRowsError;
-    // QRで自動特定した生徒だけを登録時点で紐付ける。
-    const { error: matchError } = await DB.from("answer_sheets").update({
-      student_id: student.id, qr_value: qrValues?.[0] || student.student_no || null, status: "matched"
-    }).eq("id", answer.id);
-    if (matchError) throw matchError;
   } catch (error) {
     // ページ保存に失敗した答案を採点対象・手動紐付け対象として残さない。
     const { error: pageDeleteError } = await DB.from("answer_sheet_pages").delete().eq("answer_sheet_id", answer.id);
@@ -567,7 +564,7 @@ async function scanQrAcrossPages(pages) {
   for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
     const page = pages[pageIndex];
     const image = await blobToImage(page.blob);
-    const maxSide = 2400;
+    const maxSide = 1600;
     const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
     const base = document.createElement("canvas");
     base.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -605,7 +602,7 @@ async function scanQrAcrossPages(pages) {
         if (!ctx || tile.width < 20 || tile.height < 20) continue;
         ctx.drawImage(base, x, y, tile.width, tile.height, 0, 0, tile.width, tile.height);
         try {
-          const tileValue = scanQrCanvasEnhanced(tile);
+          const tileValue = scanQrCanvasFast(tile);
           if (tileValue) addValue(tileValue);
         } catch (error) {
           console.warn("QR分割スキャンをスキップしました。", { page: pageIndex + 1, x, y, error });
@@ -613,19 +610,23 @@ async function scanQrAcrossPages(pages) {
       }
     }
 
-    // スマートフォン撮影などでQRがページ端にある場合に備え、四隅を追加確認。
-    const cornerWidth = Math.max(1, Math.ceil(base.width * 0.38));
-    const cornerHeight = Math.max(1, Math.ceil(base.height * 0.38));
-    for (const x of [0, Math.max(0, base.width - cornerWidth)]) {
-      for (const y of [0, Math.max(0, base.height - cornerHeight)]) {
-        const corner = document.createElement("canvas");
-        corner.width = Math.min(cornerWidth, base.width - x);
-        corner.height = Math.min(cornerHeight, base.height - y);
-        const ctx = corner.getContext("2d", { willReadFrequently: true });
-        if (!ctx) continue;
-        ctx.drawImage(base, x, y, corner.width, corner.height, 0, 0, corner.width, corner.height);
-        try { addValue(scanQrCanvasEnhanced(corner)); }
-        catch (error) { console.warn("QR端部スキャンをスキップしました。", error); }
+    // 高速読取で1つも見つからなかったページだけ、重い補正処理を追加する。
+    if (decoded.length === pageDecodedStart) {
+      for (const y of yPositions) {
+        for (const x of xPositions) {
+          const tile = document.createElement("canvas");
+          tile.width = Math.min(tileWidth, base.width - x);
+          tile.height = Math.min(tileHeight, base.height - y);
+          const ctx = tile.getContext("2d", { willReadFrequently: true });
+          if (!ctx || tile.width < 20 || tile.height < 20) continue;
+          ctx.drawImage(base, x, y, tile.width, tile.height, 0, 0, tile.width, tile.height);
+          try {
+            const value = scanQrCanvasEnhanced(tile);
+            if (value) addValue(value);
+          } catch (error) {
+            console.warn("QR補正読取をスキップしました。", { page: pageIndex + 1, x, y, error });
+          }
+        }
       }
     }
   }

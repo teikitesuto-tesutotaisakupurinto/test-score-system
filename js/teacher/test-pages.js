@@ -2483,7 +2483,7 @@
       ? parent
       : boxes.find(item => item.id === parent.parent_box_id && item.box_role === "major");
     box.major_no = major?.major_no ?? parent.major_no ?? null;
-    box.minor_no = null;
+    box.minor_no = parent.box_role === "minor" ? (parent.minor_no ?? null) : null;
     box.subtotal_group = box.major_no;
   }
 
@@ -2507,8 +2507,18 @@
   function rebuildHierarchy() {
     const majors = boxes.filter(box => box.box_role === "major").sort(compareBoxes);
     majors.forEach((major,index) => { major.major_no = index + 1; clearParent(major); });
-    boxes.filter(box => box.box_role === "minor").forEach(updateParent);
-    boxes.filter(box => box.box_role === "answer").forEach(updateParent);
+    const minorBoxes = boxes.filter(box => box.box_role === "minor");
+    minorBoxes.forEach(updateParent);
+    // 小問枠自体も採点対象になり得るため、大問ごとに小問番号を再採番して保持する。
+    majors.forEach(major => {
+      minorBoxes.filter(box => Number(box.major_no) === Number(major.major_no))
+        .sort(compareBoxes).forEach((box,index) => {
+          box.minor_no = index + 1;
+          box.subtotal_group = major.major_no;
+        });
+    });
+    const answerBoxes = boxes.filter(box => box.box_role === "answer");
+    answerBoxes.forEach(updateParent);
     boxes.filter(box => box.box_role === "subtotal").forEach(box => {
       const parent = findContainingParent(box);
       const major = parent?.box_role === "major" ? parent :
@@ -2520,9 +2530,15 @@
       box.subtotal_group = major.major_no;
     });
     majors.forEach(major => {
-      boxes.filter(box => box.box_role === "answer" && Number(box.major_no) === Number(major.major_no))
-        .sort(compareBoxes).forEach((box,index) => {
-          box.minor_no = index + 1;
+      let nextMinorNo = minorBoxes.filter(box => Number(box.major_no) === Number(major.major_no)).length;
+      answerBoxes.filter(box => Number(box.major_no) === Number(major.major_no))
+        .sort(compareBoxes).forEach(box => {
+          const parent = boxes.find(item => item.id === box.parent_box_id);
+          if (parent?.box_role === "minor") {
+            box.minor_no = parent.minor_no;
+          } else {
+            box.minor_no = ++nextMinorNo;
+          }
           box.subtotal_group = major.major_no;
         });
     });

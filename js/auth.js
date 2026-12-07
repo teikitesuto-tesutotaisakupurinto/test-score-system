@@ -30,9 +30,9 @@ async function syncServerSession(session){
  if(!response.ok)throw new Error("サーバー側のログインセッションを確立できませんでした。再度ログインしてください。");
  return true;
 }
-async function getSession(){const {data,error}=await getSupabaseClient().auth.getSession();if(error)throw error;const session=data?.session||null;if(session)await syncServerSession(session);return session;}
+async function getSession(){const {data,error}=await getSupabaseClient().auth.getSession();if(error)throw error;return data?.session||null;}
 async function getCurrentUser(){
- if(!APP_AUTH_CACHE.userPromise)APP_AUTH_CACHE.userPromise=(async()=>{await getSession();const {data,error}=await getSupabaseClient().auth.getUser();if(error&&(error.name==="AuthSessionMissingError"||/auth session missing/i.test(error.message||"")))return null;if(error)throw error;return data?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
+ if(!APP_AUTH_CACHE.userPromise)APP_AUTH_CACHE.userPromise=(async()=>{const session=await getSession();return session?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
  return APP_AUTH_CACHE.userPromise;
 }
 async function getProfile(){
@@ -112,5 +112,5 @@ async function signOut(){
  finally{clearAuthCache();location.replace("/login?logged_out=1");}
 }
 async function logout(){return signOut();}
-try{const client=getSupabaseClient();client.auth.onAuthStateChange((event,session)=>{if(session&&["SIGNED_IN","TOKEN_REFRESHED","INITIAL_SESSION"].includes(event)){queueMicrotask(()=>syncServerSession(session).catch(error=>console.error("Server session sync failed:",error)));}else if(event==="SIGNED_OUT"){queueMicrotask(()=>fetch("/auth/session",{method:"DELETE",credentials:"same-origin"}).catch(()=>{}));}});}catch(error){console.error("Server session bridge initialization failed:",error);}
+try{const client=getSupabaseClient();client.auth.onAuthStateChange((event,session)=>{if(session&&["SIGNED_IN","TOKEN_REFRESHED"].includes(event)){queueMicrotask(()=>syncServerSession(session).catch(error=>console.error("Server session sync failed:",error)));}else if(event==="SIGNED_OUT"){queueMicrotask(()=>fetch("/auth/session",{method:"DELETE",credentials:"same-origin"}).catch(()=>{}));}});}catch(error){console.error("Server session bridge initialization failed:",error);}
 window.syncServerSession=syncServerSession;window.getSession=getSession;window.getCurrentUser=getCurrentUser;window.getProfile=getProfile;window.getStudentForUser=getStudentForUser;window.requireStudent=requireStudent;window.requireRole=requireRole;window.login=login;window.goByRole=goByRole;window.redirectAfterLogin=redirectAfterLogin;window.signOut=signOut;window.logout=logout;window.clearAuthCache=clearAuthCache;window.renderAccessDenied=renderAccessDenied;

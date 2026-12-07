@@ -493,7 +493,7 @@ async function prepareSelectedFiles() {
         }
         if (!student) errorText = qrValues.length
           ? "QRコードは読み取れましたが、登録済みの生徒番号と一致しません。生徒番号とQRシールの内容を確認してください。"
-          : "QRコードを自動認識できませんでした。QR枠の位置・大きさ、答案画像の向き・解像度を確認してください。";
+          : "QRコードを自動認識できませんでした。手動で生徒を指定せず、画像補正を含む自動再解析を行ってください。";
       } catch (e) {
         errorText = e.message || "答案を解析できませんでした。";
       }
@@ -623,7 +623,7 @@ function renderStagedFiles() {
     if (!item.student) {
       const failed = document.createElement("p");
       failed.style.cssText = "margin:10px 0 0;padding:10px 12px;background:#fff4f2;border:1px solid #efc2bc;color:#9f1d16";
-      failed.textContent = item.errorText || "QRコードを自動認識できませんでした。答案を登録せず、QR枠と印刷状態を確認してください。";
+      failed.textContent = item.errorText || "QRコードを自動認識できませんでした。手動で生徒を指定せず、画像補正を含む自動再解析を行ってください。";
       card.append(failed);
     } else {
       const identified = document.createElement("p");
@@ -761,7 +761,7 @@ async function readQrOnlyFromConfiguredRegions(pages) {
       const needsQuarterTurn = Math.abs(sourceRatio - templateRatio) > 0.02;
       const candidates = needsQuarterTurn
         ? orientations
-        : orientations.slice(0, 3);
+        : orientations;
 
       for (const candidate of candidates) {
         const scaledBox = {
@@ -813,14 +813,16 @@ async function readQrFromRegion(page, box) {
   const cropWidth = right - x, cropHeight = bottom - y;
   if (cropWidth <= 0 || cropHeight <= 0) return null;
 
-  const padding = Math.round(Math.min(cropWidth, cropHeight) * 0.05);
+  // QRのクワイエットゾーンが枠ぎりぎりでも欠けないよう、周囲を広めに含める。
+  // 印刷・スキャン時の微妙な位置ずれも吸収する。
+  const padding = Math.max(18, Math.round(Math.min(cropWidth, cropHeight) * 0.22));
   const cropX = Math.max(0, x - padding), cropY = Math.max(0, y - padding);
   const cropRight = Math.min(sourceWidth, right + padding);
   const cropBottom = Math.min(sourceHeight, bottom + padding);
   const actualWidth = cropRight - cropX, actualHeight = cropBottom - cropY;
   if (actualWidth <= 0 || actualHeight <= 0) return null;
 
-  const scale = Math.min(4, Math.max(1, 800 / Math.max(actualWidth, actualHeight)));
+  const scale = Math.min(5, Math.max(1, 1200 / Math.max(actualWidth, actualHeight)));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(actualWidth * scale));
   canvas.height = Math.max(1, Math.round(actualHeight * scale));

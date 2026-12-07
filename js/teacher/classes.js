@@ -168,7 +168,7 @@ function renderClasses(
           <br><br>
 
           <a
-            href="/teacher/classes/new"
+            href="/admin/classes/new"
             class="btn btn-primary"
           >
             クラスを作成
@@ -233,7 +233,7 @@ function renderClasses(
               >
 
                 <a
-                  href="/teacher/classes/students?id=${encodeURIComponent(
+                  href="/admin/classes/students?id=${encodeURIComponent(
                     classItem.id
                   )}"
                   class="btn"
@@ -243,7 +243,7 @@ function renderClasses(
 
 
                 <a
-                  href="/teacher/classes/students?id=${encodeURIComponent(
+                  href="/admin/classes/students?id=${encodeURIComponent(
                     classItem.id
                   )}"
                   class="btn"

@@ -123,7 +123,6 @@
     width: document.getElementById("boxWidth"),
     height: document.getElementById("boxHeight")
   };
-  const toggleAnswerFramesButton = document.getElementById("toggleAnswerFramesButton");
   const toggleMajorFramesButton = document.getElementById("toggleMajorFramesButton");
 
 
@@ -638,10 +637,6 @@
 
 
   function updateAnswerFrameLockButton() {
-    if (toggleAnswerFramesButton) {
-      toggleAnswerFramesButton.textContent = answerFramesUnlocked ? "解答欄枠を固定" : "解答欄枠を編集";
-      toggleAnswerFramesButton.setAttribute("aria-pressed", answerFramesUnlocked ? "true" : "false");
-    }
     if (toggleMajorFramesButton) {
       toggleMajorFramesButton.textContent = majorFramesUnlocked ? "大問枠を固定" : "大問枠を編集";
       toggleMajorFramesButton.setAttribute("aria-pressed", majorFramesUnlocked ? "true" : "false");
@@ -649,13 +644,6 @@
     const box = getSelectedBox();
     syncBoxCoordinateInputs(box);
   }
-
-  toggleAnswerFramesButton?.addEventListener("click", () => {
-    answerFramesUnlocked = !answerFramesUnlocked;
-    updateAnswerFrameLockButton();
-    renderAllPages();
-    setStatus(answerFramesUnlocked ? "解答欄枠の編集を許可しました。" : "大問枠を固定しました。");
-  });
 
   toggleMajorFramesButton?.addEventListener("click", () => {
     majorFramesUnlocked = !majorFramesUnlocked;

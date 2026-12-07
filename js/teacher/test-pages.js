@@ -2471,128 +2471,73 @@
   }
 
 
-  function updateParent(
-    box
-  ) {
-
-    const parent =
-      findContainingMajor(
-        box
-      );
-
-
+  function updateParent(box) {
+    const parent = findContainingParent(box);
     if (!parent) {
-
-      clearParent(
-        box
-      );
-
+      clearParent(box);
       return;
-
     }
-
-
-    box.parent_box_id =
-      parent.id;
-
-
-    box.major_no =
-      parent.major_no;
-
-
-    if (
-      box.box_role === "minor" ||
-      box.box_role === "answer"
-    ) {
+    box.parent_box_id = parent.id;
+    const major = parent.box_role === "major"
+      ? parent
+      : boxes.find(item => item.id === parent.parent_box_id && item.box_role === "major");
+    box.major_no = major?.major_no ?? parent.major_no ?? null;
+    if (box.box_role === "minor") {
       box.minor_no = null;
-      box.subtotal_group = parent.major_no;
+      box.subtotal_group = box.major_no;
+    } else if (box.box_role === "answer") {
+      box.minor_no = null;
+      box.subtotal_group = box.major_no;
+    } else if (box.box_role === "subtotal") {
+      box.minor_no = null;
+      box.subtotal_group = box.major_no;
     }
-
-    if (
-      box.box_role ===
-      "subtotal"
-    ) {
-
-      box.minor_no =
-        null;
-
-      box.subtotal_group =
-        parent.major_no;
-
-    }
-
   }
 
-
-  function findContainingMajor(
-    box
-  ) {
-
-    return (
-      boxes
-        .filter(
-          candidate =>
-            candidate.id !==
-              box.id &&
-            candidate.box_role ===
-              "major" &&
-            Number(
-              candidate.page_no
-            ) ===
-            Number(
-              box.page_no
-            ) &&
-            Number(box.x) >= Number(candidate.x) - 1 &&
-            Number(box.y) >= Number(candidate.y) - 1 &&
-            Number(box.x) + Number(box.width) <= Number(candidate.x) + Number(candidate.width) + 1 &&
-            Number(box.y) + Number(box.height) <= Number(candidate.y) + Number(candidate.height) + 1
-        )
-        .sort(
-          (
-            a,
-            b
-          ) =>
-            (
-              Number(a.width) *
-              Number(a.height)
-            ) -
-            (
-              Number(b.width) *
-              Number(b.height)
-            )
-        )[0] ||
-      null
-    );
-
+  function findContainingParent(box) {
+    return boxes
+      .filter(candidate =>
+        candidate.id !== box.id &&
+        ["major", "minor"].includes(candidate.box_role) &&
+        Number(candidate.page_no) === Number(box.page_no) &&
+        Number(box.x) >= Number(candidate.x) - 1 &&
+        Number(box.y) >= Number(candidate.y) - 1 &&
+        Number(box.x) + Number(box.width) <= Number(candidate.x) + Number(candidate.width) + 1 &&
+        Number(box.y) + Number(box.height) <= Number(candidate.y) + Number(candidate.height) + 1 &&
+        (candidate.box_role !== "minor" || !!boxes.find(parent => parent.id === candidate.parent_box_id && parent.box_role === "major"))
+      )
+      .sort((a,b) => (Number(a.width)*Number(a.height)) - (Number(b.width)*Number(b.height)))[0] || null;
   }
-
 
   function rebuildHierarchy() {
     const majors = boxes.filter(box => box.box_role === "major").sort(compareBoxes);
-
-    majors.forEach((major, index) => {
+    majors.forEach((major,index) => {
       major.major_no = index + 1;
       clearParent(major);
     });
 
-    boxes.filter(box => ["minor", "answer", "subtotal"].includes(box.box_role))
-      .forEach(box => updateParent(box));
+    // 先に小問枠を大問へ紐づけ、その後に解答枠を最も内側の小問／大問へ紐づける。
+    boxes.filter(box => box.box_role === "minor").forEach(box => updateParent(box));
+    boxes.filter(box => box.box_role === "answer").forEach(box => updateParent(box));
+    boxes.filter(box => box.box_role === "subtotal").forEach(box => {
+      const major = findContainingParent(box);
+      if (major) {
+        const owner = major.box_role === "major" ? major : boxes.find(item => item.id === major.parent_box_id && item.box_role === "major");
+        box.parent_box_id = owner?.id || major.id;
+        box.major_no = owner?.major_no ?? major.major_no ?? null;
+        box.subtotal_group = box.major_no;
+        box.minor_no = null;
+      } else {
+        clearParent(box);
+      }
+    });
 
     majors.forEach(major => {
-      const minorChildren = boxes
-        .filter(box => box.box_role === "minor" && box.parent_box_id === major.id)
-        .sort(compareBoxes);
-      minorChildren.forEach((box, index) => {
-        box.major_no = major.major_no;
-        box.minor_no = index + 1;
-      });
-
-      // 解答枠は大問単位で（1）から採番し直す。
-      const answerChildren = boxes
-        .filter(box => box.box_role === "answer" && box.parent_box_id === major.id)
-        .sort(compareBoxes);
-      answerChildren.forEach((box, index) => {
-        box.major_no = major.major_no;
+      const answers = boxes.filter(box =>
+        box.box_role === "answer" &&
+        Number(box.major_no) === Number(major.major_no)
+      ).sort(compareBoxes);
+      answers.forEach((box,index) => {
         box.minor_no = index + 1;
         box.subtotal_group = major.major_no;
       });
@@ -2607,7 +2552,7 @@
         box.subtotal_group = null;
       });
 
-    boxes.filter(box => ["total", "qr", "name", "student_no", "instruction", "other"].includes(box.box_role))
+    boxes.filter(box => ["total","qr","name","student_no","instruction","other"].includes(box.box_role))
       .forEach(clearParent);
   }
 

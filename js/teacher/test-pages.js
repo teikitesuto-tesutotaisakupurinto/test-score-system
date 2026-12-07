@@ -2552,7 +2552,15 @@
         box.subtotal_group = null;
       });
 
-    boxes.filter(box => ["total","qr","name","student_no","instruction","other"].includes(box.box_role))
+    // 総計枠は全ての大問小計と、独立した解答欄を集計対象とする。
+    // subtotal_group=-1 を「全体集計」の予約値として保存する。
+    boxes.filter(box => box.box_role === "total").forEach(box => {
+      box.parent_box_id = null;
+      box.major_no = null;
+      box.minor_no = null;
+      box.subtotal_group = -1;
+    });
+    boxes.filter(box => ["qr","name","student_no","instruction","other"].includes(box.box_role))
       .forEach(clearParent);
   }
 

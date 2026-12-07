@@ -193,11 +193,11 @@ function setupEvents() {
   testSelect?.addEventListener("change", () => {
     selectedTestId = testSelect.value || null;
     stagedFiles.forEach(item => { item.testId = selectedTestId || ""; item.test = tests.find(t => t.id === item.testId) || null; });
-    renderStagedFiles();
+    renderUploadQueue();
     updateModelAnswerLink();
+    updateState();
   });
   fileInput?.addEventListener("change", () => { stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: selectedTestId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText: "" })); renderUploadQueue(); updateState(); clearMessage(); });
-  fileList?.addEventListener("change", handleStagedSelectionChange);
   uploadButton?.addEventListener("click", uploadFiles);
   clearButton?.addEventListener("click", clearFiles);
   document.getElementById("logoutButton")?.addEventListener("click", async () => await logout());

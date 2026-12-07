@@ -261,17 +261,13 @@
         </div>
 
 
-        <div style="margin-top:8px;color:#666;font-size:12px;">
-          ${test.results_published ? "成績公開：" + escapeHtml(publishedAt) : "答案を受け付けました。採点前の答案を確認できます。"}
+        <div class="student-test-status-line">
+          <span class="student-test-status published">成績公開済み</span>
+          <span class="student-test-published-at">${escapeHtml(publishedAt)}</span>
         </div>
 
-        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;">
-          ${test.results_published ? `
-            <a href="/student/tests/result?test=${encodeURIComponent(test.id)}" class="btn btn-primary">成績を見る</a>
-            <a href="/student/tests/answer?test=${encodeURIComponent(test.id)}" class="btn">答案画像</a>
-          ` : `
-            <a href="/student/tests/answer?test=${encodeURIComponent(test.id)}" class="btn btn-primary">アップロード答案を見る</a>
-          `}
+        <div class="student-test-actions">
+          <a href="/student/tests/result.html?test=${encodeURIComponent(test.id)}" class="btn btn-primary">成績・答案を見る</a>
         </div>
 
       </article>

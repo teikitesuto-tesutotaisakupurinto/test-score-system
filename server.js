@@ -1,0 +1,63 @@
+"use strict";
+const http=require("node:http");
+const fs=require("node:fs");
+const path=require("node:path");
+const crypto=require("node:crypto");
+const ROOT=__dirname;
+const PORT=Number(process.env.PORT||3000);
+const CONFIG=fs.readFileSync(path.join(ROOT,"js/config.js"),"utf8");
+const SUPABASE_URL=(process.env.SUPABASE_URL||CONFIG.match(/const SUPABASE_URL\\s*=\\s*["']([^"']+)/)?.[1]||"").replace(/\\/$/,"");
+const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUPABASE_PUBLISHABLE_KEY\\s*=\\s*["']([^"']+)/)?.[1]||"";
+if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("Supabase URL / Publishable Key is not configured.");
+const PUBLIC_PATHS=new Set(["/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
+const ADMIN_DENY_PREFIXES=["/admin/tests","/admin/answers","/admin/marking","/admin/results"];
+const ALIASES={
+ "/admin":"/admin/index.html","/admin/":"/admin/index.html","/admin/accounts":"/admin/accounts/index.html","/admin/students":"/admin/students/index.html","/admin/classes":"/admin/classes/index.html","/admin/data-management":"/admin/data-management/index.html",
+ "/admin/login":"/admin/login.html","/admin/login/":"/admin/login.html","/403":"/403.html",
+ "/admin/students/new":"/teacher/students/new.html","/admin/students/edit":"/teacher/students/edit.html","/admin/students/import":"/teacher/students/import.html","/admin/students/qr":"/teacher/students/qr.html",
+ "/admin/classes/new":"/teacher/classes/new.html","/admin/classes/students":"/teacher/classes/students.html",
+ "/teacher":"/teacher/index.html","/teacher/":"/teacher/index.html","/teacher/students":"/teacher/students/index.html","/teacher/classes":"/teacher/classes/index.html","/teacher/tests":"/teacher/tests/index.html","/teacher/marking":"/teacher/marking/index.html",
+ "/student":"/student/index.html","/student/":"/student/index.html","/student/tests":"/student/tests/index.html","/student/settings":"/student/settings.html","/student/tests/answer":"/student/tests/answer.html","/student/tests/result":"/student/tests/result.html",
+ "/teacher/dashboard":"/teacher/index.html","/teacher/account-management":"/teacher/account-management.html","/teacher/reset-data":"/teacher/reset-data.html"
+};
+const MIME={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".ico":"image/x-icon",".pdf":"application/pdf",".woff":"font/woff",".woff2":"font/woff2"};
+function parseCookies(header=""){return Object.fromEntries(header.split(";").map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf("=");return [x.slice(0,i),decodeURIComponent(x.slice(i+1))]}));}
+function cookieHeaders(access,refresh,expires=3600,secure=true){const suffix="; Path=/; HttpOnly; SameSite=Lax"+(secure?"; Secure":"");return ["app_access="+encodeURIComponent(access)+"; Max-Age="+Math.max(60,Math.min(Number(expires)||3600,3600))+suffix,"app_refresh="+encodeURIComponent(refresh)+"; Max-Age=5184000"+suffix];}
+function clearCookies(secure=true){const suffix="; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"+(secure?"; Secure":"");return ["app_access=;"+suffix,"app_refresh=;"+suffix];}
+function secureRequest(req){return req.headers["x-forwarded-proto"]==="https"||process.env.NODE_ENV==="production";}
+async function supa(pathname,token,method="GET",body){const response=await fetch(SUPABASE_URL+pathname,{method,headers:{"apikey":SUPABASE_KEY,"Authorization":"Bearer "+token,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json().catch(()=>null);return {response,data};}
+async function readBody(req){let raw="";for await(const chunk of req){raw+=chunk;if(raw.length>16384)throw new Error("Request body too large");}return raw?JSON.parse(raw):{};}
+function send(res,status,body,headers={}){res.writeHead(status,{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","X-Frame-Options":"DENY",...headers});res.end(body);}
+function forbidden(res,reason="このページを利用するには、ログインと適切な権限が必要です。"){const file=path.join(ROOT,"403.html");let html=fs.existsSync(file)?fs.readFileSync(file,"utf8"):"<!doctype html><html lang=ja><meta charset=utf-8><title>403 Forbidden</title><h1>403 アクセスが拒否されました</h1><p>ログインまたは権限を確認してください。</p><a href=/login>ログイン</a>";html=html.replace(/<body([^>]*)>/i,'<body$1><script>document.addEventListener("DOMContentLoaded",()=>{const p=document.querySelector("[data-server-forbidden-message]");if(p)p.textContent='+JSON.stringify(reason)+';});</script>');send(res,403,html,{"Content-Type":"text/html; charset=utf-8"});}
+async function validateSession(req,res){const cookies=parseCookies(req.headers.cookie);let access=cookies.app_access,refresh=cookies.app_refresh;if(!access&&!refresh)return null;let userResult=access?await supa("/auth/v1/user",access):null;
+ if((!userResult||!userResult.response.ok)&&refresh){const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refresh})});const next=await r.json().catch(()=>null);if(r.ok&&next?.access_token&&next?.refresh_token){access=next.access_token;refresh=next.refresh_token;userResult=await supa("/auth/v1/user",access);res.setHeader("Set-Cookie",cookieHeaders(access,refresh,next.expires_in,secureRequest(req)));}else return null;}
+ if(!userResult?.response.ok||!userResult.data?.id)return null;
+ const profile=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(userResult.data.id),access);if(!profile.response.ok||!Array.isArray(profile.data)||!profile.data[0])return null;
+ return {user:userResult.data,role:profile.data[0].role==="admin"?"teacher":profile.data[0].role,access};
+}
+function roleAllowed(urlPath,role){if(urlPath==="/admin"||urlPath.startsWith("/admin/"))return role==="teacher";if(urlPath==="/teacher"||urlPath.startsWith("/teacher/"))return role==="teacher";if(urlPath==="/student"||urlPath.startsWith("/student/"))return role==="student";return role==="teacher"||role==="student";}
+function resolveFile(urlPath){if(Object.hasOwn(ALIASES,urlPath))return path.join(ROOT,ALIASES[urlPath]);let clean=decodeURIComponent(urlPath.split("?")[0]);if(clean==="/")return path.join(ROOT,"index.html");let target=path.resolve(ROOT,"."+clean);if(!target.startsWith(ROOT+path.sep)&&target!==ROOT)return null;if(fs.existsSync(target)&&fs.statSync(target).isFile())return target;if(!path.extname(target)){for(const candidate of [target+".html",path.join(target,"index.html")])if(fs.existsSync(candidate)&&fs.statSync(candidate).isFile())return candidate;}return null;}
+const server=http.createServer(async(req,res)=>{try{
+ const parsed=new URL(req.url,"http://localhost"),pathname=decodeURIComponent(parsed.pathname);
+ if(req.method==="GET"&&pathname==="/health")return send(res,200,"ok",{"Content-Type":"text/plain; charset=utf-8"});
+ if(pathname==="/auth/session"&&req.method==="DELETE"){return send(res,204,"",{"Set-Cookie":clearCookies(secureRequest(req))});}
+ if(pathname==="/auth/session"&&req.method==="POST"){
+  const origin=req.headers.origin;if(origin&&new URL(origin).host!==req.headers.host)return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
+  const body=await readBody(req);if(typeof body.access_token!=="string"||typeof body.refresh_token!=="string")return send(res,400,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json"});
+  const verified=await supa("/auth/v1/user",body.access_token);if(!verified.response.ok||!verified.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json"});
+  const p=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(verified.data.id),body.access_token);if(!p.response.ok||!Array.isArray(p.data)||!p.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json"});
+  const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
+ }
+ if(PUBLIC_PATHS.has(pathname)||/\\.(?:css|js|mjs|svg|png|jpe?g|webp|ico|woff2?|pdf)$/i.test(pathname)){
+  const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+  return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
+ }
+ if(ADMIN_DENY_PREFIXES.some(prefix=>pathname===prefix||pathname.startsWith(prefix+"/")))return forbidden(res,"この管理コンソールには採点・答案処理機能を設置していません。");
+ const session=await validateSession(req,res);if(!session)return forbidden(res,"ログイン状態を確認できません。通常ログインまたは管理コンソールログインから再度ログインしてください。");
+ if(!roleAllowed(pathname,session.role))return forbidden(res,"このアカウントには、この画面を利用する権限がありません。");
+ if(pathname==="/teacher/dashboard"){res.writeHead(302,{Location:"/teacher/"});return res.end();}
+ const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+ const stat=fs.statSync(file);if(!stat.isFile())return send(res,404,"Not Found");
+ return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
+ }catch(error){console.error("HTTP request failed:",error);return send(res,500,"Internal Server Error",{"Content-Type":"text/plain; charset=utf-8"});}});
+server.listen(PORT,"0.0.0.0",()=>console.log("test-score-system server listening on "+PORT));

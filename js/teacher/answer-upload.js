@@ -471,12 +471,19 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
       const pageNo = index + 1;
       const mimeType = page.mimeType || page.blob?.type || "image/png";
       const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : mimeType === "image/gif" ? "gif" : mimeType === "image/bmp" ? "bmp" : "png";
-      const path = [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.${extension}`].join("/");
-      const { error } = await DB.storage.from("test-files").upload(path, page.blob, {
-        contentType: mimeType, cacheControl: "3600", upsert: false
-      });
-      if (error) throw error;
-      uploadedPaths.push(path);
+      // 1枚画像の答案は、原本として保存済みの同一画像を答案ページにも参照させる。
+      // 同じ画像をStorageへ二重アップロードしない。
+      const reuseOriginal = parsed.length === 1 && page.type === "image" && page.blob === file;
+      const path = reuseOriginal
+        ? originalPath
+        : [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.${extension}`].join("/");
+      if (!reuseOriginal) {
+        const { error } = await DB.storage.from("test-files").upload(path, page.blob, {
+          contentType: mimeType, cacheControl: "3600", upsert: false
+        });
+        if (error) throw error;
+        if (!uploadedPaths.includes(path)) uploadedPaths.push(path);
+      }
       return {
         answer_sheet_id: answer.id, page_no: pageNo, file_path: path,
         file_type: mimeType, original_name: page.sourcePath || page.name || file.name,
@@ -564,7 +571,8 @@ async function scanQrAcrossPages(pages) {
   for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
     const pageDecodedStart = decoded.length;
     const page = pages[pageIndex];
-    const image = await blobToImage(page.blob);
+    const image = page.image || await blobToImage(page.blob);
+    page.image = null;
     const maxSide = 1600;
     const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
     const base = document.createElement("canvas");

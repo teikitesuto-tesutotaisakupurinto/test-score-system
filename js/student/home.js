@@ -27,5 +27,5 @@ document.addEventListener("DOMContentLoaded",async()=>{
       }catch(error){message.textContent=error.message||"パスワードを変更できませんでした。";message.className="";}
       finally{button.disabled=false;button.textContent="パスワードを変更";}
     });
-  }catch(error){console.error("student home:",error);document.querySelector(".welcome>p:last-child").textContent=error.message||"生徒情報を読み込めませんでした。";}
+  }catch(error){console.error("student home:",error);const message=document.getElementById("homeMessage");if(message){message.hidden=false;message.textContent=error.message||"生徒情報を読み込めませんでした。";}}
 });

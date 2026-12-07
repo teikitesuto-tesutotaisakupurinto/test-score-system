@@ -2817,30 +2817,38 @@
         }
 
 
-        if (
-          box.parent_box_id
-        ) {
+        if (box.parent_box_id) {
+          const parent = boxes.find(item => item.id === box.parent_box_id);
+          const allowedParents = box.box_role === "minor" || box.box_role === "subtotal"
+            ? ["major"]
+            : box.box_role === "answer"
+              ? ["major", "minor"]
+              : [];
 
-          const parent =
-            boxes.find(
-              item =>
-                item.id ===
-                box.parent_box_id
-            );
-
-
-          if (
-            !parent ||
-            parent.box_role !==
-            "major"
-          ) {
-
-            throw new Error(
-              "親大問が不正です。"
-            );
-
+          if (!parent || !allowedParents.includes(parent.box_role) ||
+              Number(parent.page_no) !== Number(box.page_no)) {
+            throw new Error("親枠の種類またはページが不正です。");
           }
 
+          const ownerMajor = parent.box_role === "major"
+            ? parent
+            : boxes.find(item => item.id === parent.parent_box_id && item.box_role === "major");
+
+          if (!ownerMajor) {
+            throw new Error("小問・解答欄の親となる大問が設定されていません。大問枠の内側に配置してください。");
+          }
+
+          if (box.major_no != null && Number(box.major_no) !== Number(ownerMajor.major_no)) {
+            throw new Error("大問番号と親枠の紐づけが一致していません。枠設定を確認してください。");
+          }
+        }
+
+        if (box.box_role === "subtotal" && !box.parent_box_id) {
+          throw new Error("小計枠を大問に紐づけられません。対象の大問枠の内側に配置してください。");
+        }
+
+        if (box.box_role === "total" && Number(box.subtotal_group) !== -1) {
+          throw new Error("総計枠の集計対象が設定されていません。");
         }
 
       }

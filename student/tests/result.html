@@ -21,7 +21,7 @@
 
 <link
   rel="stylesheet"
-  href="/css/student-result.css?v=20261207-student-clean1"
+  href="/css/student-result.css?v=20261207-student-flow1"
 >
 
 <style>
@@ -246,8 +246,15 @@
 >
 
 
-<div class="student-result-card-title">
-  答案画像
+<div class="student-result-card-heading">
+  <div class="student-result-card-title">採点済み答案</div>
+  <div class="answer-view-toolbar" aria-label="答案画像の表示倍率">
+    <span class="answer-view-label">表示倍率</span>
+    <button id="markedZoomOut" class="btn" type="button" aria-label="縮小">−</button>
+    <strong id="markedZoomValue">100%</strong>
+    <button id="markedZoomIn" class="btn" type="button" aria-label="拡大">＋</button>
+    <button id="markedZoomReset" class="btn" type="button">幅に合わせる</button>
+  </div>
 </div>
 
 
@@ -282,7 +289,7 @@ src="/js/auth.js?v=20261126"
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
 <script
-src="/js/student/result.js?v=20261207-student-clean3"
+src="/js/student/result.js?v=20261207-student-flow1"
 ></script>
 
 

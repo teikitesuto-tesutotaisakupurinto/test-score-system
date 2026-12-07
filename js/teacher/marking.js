@@ -2813,7 +2813,7 @@ function buildMarksForAnswerQuestion(answer, question) {
 
 function calculateAnswerPageCapacity(question) {
   const width = Math.max(320, answerTableWrap?.clientWidth || window.innerWidth) - 20;
-  const minCardWidth = window.innerWidth < 700 ? 150 : 205;
+  const minCardWidth = window.innerWidth < 700 ? 250 : 310;
   const columns = Math.max(1, Math.floor((width + 8) / (minCardWidth + 8)));
   const cardWidth = (width - (columns - 1) * 8) / columns;
   const aspect = Math.max(0.18, Number(question.width) / Math.max(1, Number(question.height)));

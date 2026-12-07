@@ -774,6 +774,7 @@ async function readQrOnlyFromConfiguredRegions(pages) {
   for (let index = 0; index < pages.length; index++) {
     const page = pages[index];
     const pageNo = index + 1;
+    const pageDecodedStart = decodedValues.length;
     const image = await blobToImage(page.blob);
     const sourceWidth = image.naturalWidth;
     const sourceHeight = image.naturalHeight;
@@ -817,9 +818,9 @@ async function readQrOnlyFromConfiguredRegions(pages) {
           decodedValues.push(normalized);
         }
         // このページで登録済み生徒番号を認識できたら、残りの回転候補は省略する。
-        if (findStudentByQr(decodedValues)) break;
+        if (findStudentByQr(decodedValues.slice(pageDecodedStart))) break;
       }
-      if (findStudentByQr(decodedValues)) break;
+      if (findStudentByQr(decodedValues.slice(pageDecodedStart))) break;
     }
 
     // 各ページの本人番号を確認し、異なる生徒のQRが混在していないか検査する。

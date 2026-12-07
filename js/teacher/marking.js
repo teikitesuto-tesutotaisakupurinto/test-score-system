@@ -1775,11 +1775,11 @@ function getAnswerTotals(answer, question) {
   let subtotalQuestions = [];
   if (question.majorNo != null && question.majorNo !== "") {
     subtotalQuestions = questions.filter(item =>
-      item.boxRole === "answer" && Number(item.majorNo) === Number(question.majorNo)
+      ["answer", "minor"].includes(item.boxRole) && Number(item.majorNo) === Number(question.majorNo)
     );
   } else if (question.parentBoxId) {
     subtotalQuestions = questions.filter(item =>
-      item.boxRole === "answer" && item.parentBoxId === question.parentBoxId
+      ["answer", "minor"].includes(item.boxRole) && item.parentBoxId === question.parentBoxId
     );
   }
 

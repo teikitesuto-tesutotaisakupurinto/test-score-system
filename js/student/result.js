@@ -1358,3 +1358,8 @@
     }
     return subtotalRows.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
   }
+
+
+  initialize();
+
+})();

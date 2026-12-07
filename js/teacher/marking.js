@@ -322,6 +322,8 @@ function setupEvents() {
   );
 
 
+  $("finalizeButton")?.addEventListener("click", finalizeAnswerStatuses);
+
   refreshButton?.addEventListener(
     "click",
     async () => {
@@ -3003,11 +3005,7 @@ function updateProgress() {
       );
 
 
-    /*
-     * 全答案をmarkedへ。
-     */
-
-    if (!finalized && !finalizing) finalizeAnswerStatuses();
+    // 全採点完了後も自動確定しない。先生が確定ボタンを押す。
 
 
   } else {
@@ -3044,6 +3042,16 @@ async function finalizeAnswerStatuses() {
     answers.forEach(answer => {
       answer.status = "marked";
     });
+    const finalizeButton = $("finalizeButton");
+    if (finalizeButton) {
+      finalizeButton.disabled = true;
+      finalizeButton.textContent = "採点確定済み";
+    }
+    const summaryLink = $("summaryLink");
+    if (summaryLink) {
+      summaryLink.hidden = false;
+      summaryLink.href = "/teacher/results/summary?test=" + encodeURIComponent(testId);
+    }
 
     setStatus(
       finalizedCount > 0
@@ -3058,6 +3066,8 @@ async function finalizeAnswerStatuses() {
       hint: error?.hint,
       error
     });
+    const finalizeButton = $("finalizeButton");
+    if (finalizeButton) finalizeButton.disabled = false;
     const detail = [
       error?.message || "原因不明のエラー",
       error?.code ? "code=" + error.code : "",

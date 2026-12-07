@@ -705,7 +705,33 @@ body {
 @media(max-width:650px){.answer-page-nav{gap:4px}.answer-page-count{width:100%;order:2}.bulk-mark-actions{width:100%;order:3}}
 
 </style>
-<style>.complete{padding:18px 20px;border-radius:10px}.complete-description{margin:8px 0 14px;color:#31533a;font-size:13px;line-height:1.7}.complete-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.complete-actions .btn{min-height:38px;padding:8px 14px;border-radius:6px}.complete-actions a[hidden]{display:none!important}</style>
+<style>.complete{padding:18px 20px;border-radius:10px}.complete-description{margin:8px 0 14px;color:#31533a;font-size:13px;line-height:1.7}.complete-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.complete-actions .btn{min-height:38px;padding:8px 14px;border-radius:6px}.complete-actions a[hidden]{display:none!important}
+/* 採点画面を答案の視認性優先で再構成 */
+.marking-main{max-width:1880px;padding:18px 22px 30px}
+.toolbar{min-height:48px;padding:8px 12px;gap:9px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.06)}
+.mark-toolbar{padding:9px 12px;gap:7px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.05)}
+.mark-tool{min-width:42px;height:38px;padding:0 12px;border-radius:7px;font-size:15px}
+.question-header{padding:12px 16px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.05)}
+.question-title{font-size:20px}
+.question-meta{font-size:13px}
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))!important;gap:14px!important;align-items:start}
+.answer-card{border:1px solid #cbd5df;border-radius:9px;box-shadow:0 3px 10px rgba(24,39,55,.07);transition:border-color .15s,box-shadow .15s}
+.answer-card.active{border:2px solid #1769aa;box-shadow:0 0 0 3px rgba(23,105,170,.12),0 5px 14px rgba(24,39,55,.09)}
+.answer-card-head{min-height:42px!important;padding:8px 10px!important;background:#f5f8fb}
+.answer-label{font-size:13px;font-weight:700}
+.answer-state{font-size:12px}
+.answer-image-area{min-height:170px!important;padding:12px!important;background:#fff!important;display:flex;align-items:center;justify-content:center}
+.answer-image-area img{display:block;width:100%;height:auto;max-height:310px;object-fit:contain}
+.answer-score{min-height:54px;padding:9px 10px;gap:7px;background:#f8fafc}
+.score-input{width:82px;height:40px;font-size:19px}
+.score-button{height:38px;min-width:42px;border-radius:6px}
+.score-button.primary{font-weight:700}
+.answer-page-nav{position:sticky;top:48px;z-index:80;padding:9px 12px;margin-bottom:12px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.06)}
+.status{border-radius:7px;padding:10px 13px;font-size:13px}
+.progress{border-radius:8px;padding:10px 13px}
+@media(max-width:900px){.marking-main{padding:10px}.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important;gap:10px!important}}
+@media(max-width:600px){.answer-grid{grid-template-columns:1fr!important}.answer-image-area img{max-height:260px}}
+</style>
 </head>
 
 

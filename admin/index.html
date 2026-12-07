@@ -3,46 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>管理コンソール - テスト成績システム</title>
-<link rel="stylesheet" href="/css/common.css?v=20261207-admin1">
-<link rel="stylesheet" href="/css/admin-console.css?v=20261207-admin1">
+<title>管理コンソール | テスト成績システム</title>
+<link rel="stylesheet" href="/css/common.css?v=20261207-mconsole2">
+<link rel="stylesheet" href="/css/admin-console.css?v=20261207-mconsole2">
 </head>
-<body>
+<body class="admin-console-page">
 <header class="topbar">
-  <div class="system-name">テスト成績システム｜管理コンソール</div>
+  <div class="system-name">テスト成績システム <span class="topbar-separator">/</span> 管理コンソール</div>
   <div class="topbar-space"></div>
-  <span id="teacherName">-</span>
-  <button id="logoutButton" class="logout-button" type="button">ログアウト</button>
+  <span id="teacherName" class="admin-user-name">先生</span>
+  <a class="admin-return-link" href="/teacher">採点画面へ戻る</a>
 </header>
 <main class="admin-main">
-  <div class="admin-heading"><div><span class="admin-eyebrow">SYSTEM MANAGEMENT</span><h1>管理コンソール</h1></div><span class="admin-session">先生アカウントで認証済み</span></div>
+  <section class="admin-welcome">
+    <div><p class="admin-eyebrow">MANAGEMENT CONSOLE</p><h1>管理コンソール</h1><p class="admin-lead">アカウント・登録情報・テストデータなど、システム全体の管理を行います。</p></div>
+    <div class="admin-identity"><span class="identity-dot"></span><span>先生アカウントでログイン中</span><small>採点画面と同じアカウントを使用しています</small></div>
+  </section>
   <section class="admin-metrics" aria-label="システム概要">
-    <article class="admin-metric"><span>管理権限</span><strong>先生</strong></article>
-    <article class="admin-metric"><span>登録生徒</span><strong id="studentCount">—</strong></article>
-    <article class="admin-metric"><span>登録テスト</span><strong id="testCount">—</strong></article>
-    <article class="admin-metric"><span>答案データ</span><strong id="answerCount">—</strong></article>
+    <article class="admin-metric"><span>登録生徒</span><strong id="studentCount">—</strong><small>生徒情報</small></article>
+    <article class="admin-metric"><span>登録テスト</span><strong id="testCount">—</strong><small>テスト情報</small></article>
+    <article class="admin-metric"><span>答案データ</span><strong id="answerCount">—</strong><small>答案シート</small></article>
   </section>
   <section class="admin-section">
-    <div class="admin-section-heading"><h2>管理機能</h2></div>
+    <div class="admin-section-heading"><div><h2>管理メニュー</h2><p>管理機能はこの画面に集約しています。</p></div></div>
     <div class="admin-tools">
-      <a class="admin-tool" href="/admin/accounts"><span class="admin-tool-title">アカウント管理</span><span>生徒アカウントの作成・パスワード再設定・操作記録</span></a>
-      <a class="admin-tool danger" href="/admin/data-management"><span class="admin-tool-title">データ管理・削除</span><span>テスト単位・全テストの答案／採点データ初期化</span></a>
-      <a class="admin-tool" href="/admin/students"><span class="admin-tool-title">生徒情報管理</span><span>生徒情報・登録状態の管理</span></a>
-      <a class="admin-tool" href="/admin/classes"><span class="admin-tool-title">クラス管理</span><span>クラス情報の確認・管理</span></a>
-      <a class="admin-tool" href="/admin/tests"><span class="admin-tool-title">テスト管理</span><span>テスト情報・登録状況の管理</span></a>
-      <a class="admin-tool" href="/admin/accounts#events"><span class="admin-tool-title">操作履歴</span><span>アカウント作成・パスワード再設定の履歴</span></a>
+      <a class="admin-tool" href="/admin/accounts"><span class="tool-index">01</span><span class="admin-tool-title">生徒アカウント管理</span><span class="admin-tool-description">生徒アカウントの作成、パスワード再設定、アカウント状態の確認</span><span class="tool-open">管理画面を開く →</span></a>
+      <a class="admin-tool" href="/admin/students"><span class="tool-index">02</span><span class="admin-tool-title">生徒情報管理</span><span class="admin-tool-description">生徒情報の登録・編集・確認、登録状態の管理</span><span class="tool-open">管理画面を開く →</span></a>
+      <a class="admin-tool" href="/admin/classes"><span class="tool-index">03</span><span class="admin-tool-title">クラス管理</span><span class="admin-tool-description">クラス情報の登録・編集・生徒の所属管理</span><span class="tool-open">管理画面を開く →</span></a>
+      <a class="admin-tool" href="/admin/tests"><span class="tool-index">04</span><span class="admin-tool-title">テスト管理</span><span class="admin-tool-description">テスト情報、配点、答案・採点設定の管理</span><span class="tool-open">管理画面を開く →</span></a>
+      <a class="admin-tool admin-tool-danger" href="/admin/data-management"><span class="tool-index">05</span><span class="admin-tool-title">データ管理・削除</span><span class="admin-tool-description">選択したテストまたは全テストの答案・採点データを初期化</span><span class="tool-open">管理画面を開く →</span></a>
+      <a class="admin-tool" href="/admin/accounts#events"><span class="tool-index">06</span><span class="admin-tool-title">操作履歴</span><span class="admin-tool-description">生徒アカウントの作成・パスワード再設定の記録を確認</span><span class="tool-open">履歴を確認 →</span></a>
     </div>
   </section>
-  <section class="admin-section">
-    <div class="admin-section-heading"><h2>最近のアカウント操作</h2><a href="/admin/accounts#events">履歴を確認</a></div>
-    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>日時</th><th>対象</th><th>操作</th></tr></thead><tbody id="recentEvents"><tr><td colspan="3">読み込み中...</td></tr></tbody></table></div>
+  <section class="admin-section admin-recent">
+    <div class="admin-section-heading"><div><h2>最近の管理操作</h2><p>直近のアカウント管理履歴を表示します。</p></div><a href="/admin/accounts#events">すべての履歴を見る →</a></div>
+    <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>日時</th><th>対象生徒</th><th>操作内容</th></tr></thead><tbody id="recentEvents"><tr><td colspan="3">読み込み中...</td></tr></tbody></table></div>
   </section>
   <p id="adminStatus" class="admin-status" aria-live="polite"></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js?v=20261207-admin1"></script>
-<script src="/js/auth.js?v=20261207-admin1"></script>
-<script src="/js/admin-console.js?v=20261207-admin1"></script>
-<script src="/js/common-sidebar.js?v=20261207-admin1"></script>
-</body>
-</html>
+<script src="/js/config.js?v=20261207-mconsole2"></script>
+<script src="/js/auth.js?v=20261207-mconsole2"></script>
+<script src="/js/admin-console.js?v=20261207-mconsole2"></script>
+<script src="/js/common-sidebar.js?v=20261207-mconsole2"></script>
+</body></html>

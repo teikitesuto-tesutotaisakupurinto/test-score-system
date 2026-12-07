@@ -127,7 +127,7 @@ async function importCsv(){
     }
     showMessage(inserted+"人の生徒を登録しました。生徒番号は生徒一覧で確認できます。");
     importStudents=[];importButton.disabled=true;
-    setTimeout(()=>{location.href="/teacher/students";},900);
+    setTimeout(()=>{location.href="/admin/students";},900);
   }catch(error){
     console.error("student import:",error);
     showMessage(inserted>0?inserted+"人の登録が完了しましたが、残りの登録でエラーが発生しました。詳細："+(error.message||"不明なエラー"):error.message||"一括登録に失敗しました。",true);

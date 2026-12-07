@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>生徒ホーム - テスト成績システム</title>
 <link rel="stylesheet" href="/css/common.css?v=20261207-student-clean1">
-<link rel="stylesheet" href="/css/student-home.css?v=20261207-clean1">
+<link rel="stylesheet" href="/css/student-home.css?v=20261207-settings1">
 </head>
 <body>
 <header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="studentName">-</span><button id="logoutButton" class="logout-button" type="button">ログアウト</button></header>
@@ -15,24 +15,16 @@
 <a class="student-choice results-choice" href="/student/tests">
 <span class="choice-number">01</span><span class="choice-title">成績閲覧</span><span class="choice-description">公開されたテストの成績と答案を確認できます。</span><span class="choice-action">成績一覧へ進む →</span>
 </a>
-<button class="student-choice settings-choice" id="openSettings" type="button">
+<a class="student-choice settings-choice" href="/student/settings">
 <span class="choice-number">02</span><span class="choice-title">設定</span><span class="choice-description">ログインパスワードを変更できます。</span><span class="choice-action">パスワード設定を開く →</span>
-</button>
+</a>
 </section>
-<section class="student-settings" id="settingsPanel" hidden>
-<div class="settings-heading"><div><p class="eyebrow">ACCOUNT SECURITY</p><h2>パスワード変更</h2><p>変更できる設定はパスワードのみです。</p></div><button id="closeSettings" class="btn" type="button">閉じる</button></div>
-<form id="passwordForm" class="password-form">
-<label for="newPassword">新しいパスワード</label><input id="newPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
-<label for="confirmPassword">新しいパスワード（確認）</label><input id="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
-<p id="passwordMessage" aria-live="polite"></p>
-<button id="savePassword" class="btn btn-primary" type="submit">パスワードを変更</button>
-</form>
-</section>
+
 <footer>© 2026 テスト成績システム</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/config.js"></script>
 <script src="/js/auth.js?v=20261207-home1"></script>
-<script src="/js/student/home.js?v=20261207-clean1"></script>
+<script src="/js/student/home.js?v=20261207-settings1"></script>
 <script src="/js/common-sidebar.js?v=20261207-home1"></script>
 </body></html>

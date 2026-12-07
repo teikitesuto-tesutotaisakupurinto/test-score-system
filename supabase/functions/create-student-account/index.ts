@@ -63,5 +63,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: "プロフィール登録に失敗しました。アカウント作成を取り消しました。" }, 500);
   }
 
+  const { error: auditError } = await admin.from("student_account_password_events").insert({
+    student_id: student.id, actor_user_id: callerData.user.id, action: "created"
+  });
+  if (auditError) console.error("student account creation audit insert failed", auditError);
   return json({ success: true, student: { id: student.id, student_no: student.student_no, name: student.name }, message: "生徒アカウントを作成し、生徒情報に紐付けました。" });
 });

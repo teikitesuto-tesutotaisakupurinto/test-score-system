@@ -162,9 +162,9 @@ if (!fs.existsSync(reportPermissionMigrationPath)) {
   if (!reportRpc.includes("CREATE OR REPLACE FUNCTION public.set_test_report_download_permission") ||
       !reportRpc.includes("p_test_id uuid") ||
       !reportRpc.includes("p_enabled boolean") ||
-      !reportRpc.includes("COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin')") ||
+      !reportRpc.includes("COALESCE(public.my_role()::text, '') <> 'teacher'") ||
       !reportRpc.includes("student_report_download_enabled = p_enabled")) {
-    failures.push("Report download permission RPC must allow teachers and administrators and persist the selected test setting.");
+    failures.push("Report download permission RPC must allow the unified teacher role and persist the selected test setting.");
   }
 }
 const allInOneSqlForRpc = fs.readFileSync(path.join(root, "supabase/ALL_IN_ONE_SAFE_SETUP.sql"), "utf8");

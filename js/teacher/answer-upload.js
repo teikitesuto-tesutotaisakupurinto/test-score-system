@@ -351,7 +351,7 @@ function updateState() {
 async function uploadFiles() {
   if (uploading || preparing) return;
   if (!stagedFiles.length || stagedFiles.some(item => !item.student || !item.testId)) {
-    showMessage("各答案の生徒とテストを選択してください。", true);
+    showMessage("QRから生徒を自動特定できていない答案があります。手動選択はできません。QR枠・答案画像を確認してください。", true);
     return;
   }
   uploading = true;
@@ -428,7 +428,7 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student) {
       });
       if (pageError) throw pageError;
     }
-    // QRで特定した生徒と手動選択した生徒のどちらも、登録時点で紐付け済みにする。
+    // QRで自動特定した生徒だけを登録時点で紐付ける。
     const { error: matchError } = await DB.from("answer_sheets").update({
       student_id: student.id, qr_value: qrValues?.[0] || student.student_no || null, status: "matched"
     }).eq("id", answer.id);
@@ -466,7 +466,7 @@ async function prepareSelectedFiles() {
   }
   preparing = true;
   updateState();
-  showMessage("答案画像からQRコードを読み取り、生徒とテスト候補を確認しています。");
+  showMessage("答案画像を解析し、QRコードから生徒を自動特定しています。");
   try {
     await ensureJsQR();
     for (let i = 0; i < files.length; i++) {
@@ -532,7 +532,8 @@ async function scanQrAcrossPages(pages) {
     } catch (error) {
       console.warn("QR全体スキャンをスキップしました。", error);
     }
-    if (decoded.length > beforePageScan) continue;
+    // 全体画像で1つ検出できても、同一ページ内の複数QRを取りこぼさないよう
+    // 続けて分割領域も走査する。
 
     // 小さなQRや余白の多い答案に対応。重なりを持たせた3×3領域で検出する。
     // 各領域は個別に拡大・回転・反転・濃淡補正して読む。
@@ -607,23 +608,12 @@ function renderStagedFiles() {
     heading.textContent = `${index + 1}. ${item.file.name}`;
     card.append(heading);
 
-    // QRで生徒を特定できた場合は自動確定し、生徒プルダウンを表示しない。
-    // QR未読取・登録番号不一致の場合に限り、例外対応として手動選択欄を表示する。
+    // 生徒の手動選択は不可。QR自動認識できた場合のみ本人を確定する。
     if (!item.student) {
-      const studentLabel = document.createElement("label");
-      studentLabel.textContent = "生徒（QRで特定できない場合のみ手動選択）";
-      studentLabel.style.cssText = "display:block;margin-top:10px;font-weight:600";
-      const studentSelect = document.createElement("select");
-      studentSelect.dataset.fileIndex = String(index);
-      studentSelect.dataset.kind = "student";
-      studentSelect.style.cssText = "display:block;width:100%;margin-top:5px;padding:9px";
-      studentSelect.add(new Option("生徒を選択してください", ""));
-      students.forEach(student => {
-        const option = new Option(`${student.student_no || "番号なし"} / ${student.name || ""} / ${student.grade || "学年未設定"} ${student.class_name || ""}${student.active === false ? "（在籍外）" : ""}`, student.id);
-        studentSelect.add(option);
-      });
-      studentLabel.append(studentSelect);
-      card.append(studentLabel);
+      const failed = document.createElement("p");
+      failed.style.cssText = "margin:10px 0 0;padding:10px 12px;background:#fff4f2;border:1px solid #efc2bc;color:#9f1d16";
+      failed.textContent = item.errorText || "QRコードを自動認識できませんでした。答案を登録せず、QR枠と印刷状態を確認してください。";
+      card.append(failed);
     } else {
       const identified = document.createElement("p");
       identified.style.cssText = "margin:10px 0 0;padding:9px 11px;background:#edf8ef;border:1px solid #b7d9c0;color:#176b3a";
@@ -656,7 +646,7 @@ function renderStagedFiles() {
     note.style.marginTop = "8px";
     note.textContent = item.student
       ? `QR確認済み：${item.student.name}（${item.student.student_no}）。候補 ${candidates.length}件`
-      : item.errorText || "QRを読み取れない場合のみ、生徒を手動選択してください。";
+       : item.errorText || "QRを自動認識できませんでした。手動選択は使用できません。";
     card.append(note);
     fileList.append(card);
   });
@@ -715,8 +705,8 @@ async function readQrOnlyFromConfiguredRegions(pages) {
     .eq("box_type", "qr");
   if (boxError) throw boxError;
   if (!qrBoxes?.length) {
-    console.warn("このテストにはQR読み取り枠がありません。答案全体を分割して読み取ります。");
-    return [];
+    console.warn("QR枠が未設定のため、答案全体からQRを自動検出します。");
+    return await scanQrAcrossPages(pages);
   }
   if (typeof window.jsQR !== "function") throw new Error("QR読み取りライブラリ(jsQR)を読み込めませんでした。");
 
@@ -780,6 +770,12 @@ async function readQrOnlyFromConfiguredRegions(pages) {
     }
 
     // 1ページに複数のQRがある場合も、全ての登録枠と回転候補を検査する。
+  }
+  // 指定範囲で読めない場合も、枠の微妙なズレやスキャン倍率差を考慮して
+  // ページ全体を自動再走査する。手動で生徒を選ばせる運用には戻さない。
+  if (!decodedValues.length) {
+    console.warn("QR枠内で未検出。答案全体の自動再走査へ移行します。");
+    return await scanQrAcrossPages(pages);
   }
   return decodedValues;
 }

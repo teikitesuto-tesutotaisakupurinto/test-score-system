@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: test-score-system
+    name: test-score-system-node
     env: node
     plan: free
     buildCommand: npm install --omit=dev

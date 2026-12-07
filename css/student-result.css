@@ -23,7 +23,7 @@ body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;backgroun
 .previous-comparison-label{color:#667085;font-size:12px}
 .previous-comparison-value{margin-top:5px;color:#173f72;font-size:22px;font-weight:750}
 .student-answer-pages{display:flex;flex-direction:column;gap:14px;overflow:auto;padding:12px;border:1px solid #e2e8f0;border-radius:9px;background:#edf1f6}
-.student-answer-page{width:100%;max-width:1100px;margin:0 auto;padding:10px;border:1px solid #dce3eb;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(16,24,40,.05);overflow:auto}
+.student-answer-page{width:100%;max-width:none;margin:0 auto;padding:10px;border:1px solid #dce3eb;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(16,24,40,.05);overflow:auto}
 .student-answer-page-title{position:sticky;left:0;margin:0 0 8px;padding:8px 10px;border-radius:5px;background:#f4f7fb;color:#344054;font-size:12px;font-weight:700}
 .student-answer-canvas{display:block;width:100%;max-width:none;height:auto;margin:0 auto}
 .hidden-before-publish{display:none}

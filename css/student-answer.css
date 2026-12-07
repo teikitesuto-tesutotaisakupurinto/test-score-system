@@ -18,3 +18,6 @@ body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;backgroun
 .empty-state{padding:32px 18px;border:1px solid #e0e7ef;border-radius:9px;background:#fff;color:#667085;text-align:center}
 @media(max-width:700px){body:has(.student-main) .topbar{min-height:58px;padding:0 12px;gap:8px}body:has(.student-main) .system-name{font-size:13px}.student-main{padding:16px 12px 34px}.student-main .page-header{padding:17px;border-radius:9px}.student-main .page-header h1{font-size:20px}.answer-view-toolbar{top:58px;justify-content:flex-start;padding:8px;gap:6px}.answer-view-label{width:100%;margin:0}.student-answer-pages{padding:7px;gap:10px}.student-answer-page{padding:7px}}
 @media print{body:has(.student-main){background:#fff!important}body:has(.student-main) .topbar,.answer-view-toolbar,#appSidebarRoot{display:none!important}.student-main{max-width:none;padding:0}.student-answer-pages{padding:0;background:#fff;border:0}.student-answer-page{max-width:none;box-shadow:none;border:0;break-inside:avoid}}
+
+/* Keep the fixed hamburger control clear of the student header content. */
+body.has-app-sidebar .topbar{padding-left:64px!important}

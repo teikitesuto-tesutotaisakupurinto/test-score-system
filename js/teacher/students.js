@@ -155,6 +155,12 @@ function setupEvents() {
   document.getElementById("passwordResetForm")?.addEventListener("submit", submitStudentPasswordReset);
   document.getElementById("cancelPasswordReset")?.addEventListener("click", () => document.getElementById("passwordResetDialog")?.close());
   document.getElementById("closePasswordReset")?.addEventListener("click", () => document.getElementById("passwordResetDialog")?.close());
+  document.getElementById("generateStudentPassword")?.addEventListener("click", generateStudentPassword);
+  document.getElementById("showStudentPassword")?.addEventListener("change", event => {
+    const type = event.target.checked ? "text" : "password";
+    document.getElementById("newStudentPassword").type = type;
+    document.getElementById("confirmStudentPassword").type = type;
+  });
 
 
 }
@@ -566,7 +572,7 @@ function createStudentRow(
 
         <div class="student-row-actions">
         <a href="/teacher/students/edit?id=${encodeURIComponent(student.id)}" class="btn">編集</a>
-        <button type="button" class="btn student-account-action ${student.auth_user_id?"student-password-reset":"student-account-create"}" data-student-id="${escapeHtml(student.id)}" data-student-name="${escapeHtml(student.name||"")}">${student.auth_user_id?"PW再設定":"アカウント作成"}</button>
+        <button type="button" class="btn student-account-action ${student.auth_user_id?"student-password-reset":"student-account-create"}" data-student-id="${escapeHtml(student.id)}" data-student-name="${escapeHtml(student.name||"")}">${student.auth_user_id?"ログイン情報を再設定":"アカウント作成"}</button>
         </div>
 
       </td>
@@ -622,6 +628,19 @@ async function submitStudentAccountCreate(event) {
   }catch(error){console.error("student account create:",error);message.textContent=error.message||"アカウントを作成できませんでした。";message.className="password-reset-message error";}
   finally{button.disabled=false;button.textContent="アカウントを作成";}
 }
+function generateStudentPassword() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-";
+  const random = new Uint32Array(18);
+  crypto.getRandomValues(random);
+  const password = Array.from(random, value => alphabet[value % alphabet.length]).join("");
+  document.getElementById("newStudentPassword").value = password;
+  document.getElementById("confirmStudentPassword").value = password;
+  const show = document.getElementById("showStudentPassword");
+  if (show) show.checked = true;
+  document.getElementById("newStudentPassword").type = "text";
+  document.getElementById("confirmStudentPassword").type = "text";
+}
+
 function openPasswordResetDialog(event) {
   const button=event.target.closest(".student-password-reset");
   if(!button||button.disabled)return;
@@ -632,6 +651,9 @@ function openPasswordResetDialog(event) {
   document.getElementById("confirmStudentPassword").value="";
   const message=document.getElementById("passwordResetMessage");
   message.textContent="";message.className="password-reset-message";
+  const show=document.getElementById("showStudentPassword");if(show)show.checked=false;
+  document.getElementById("newStudentPassword").type="password";
+  document.getElementById("confirmStudentPassword").type="password";
   dialog?.showModal();
 }
 async function submitStudentPasswordReset(event) {
@@ -654,7 +676,7 @@ async function submitStudentPasswordReset(event) {
     document.getElementById("confirmStudentPassword").value="";
     setTimeout(()=>document.getElementById("passwordResetDialog")?.close(),1600);
   }catch(error){console.error("student password reset:",error);message.textContent=error.message||"パスワードを更新できませんでした。";message.className="password-reset-message error";}
-  finally{button.disabled=false;button.textContent="パスワードを変更";}
+  finally{button.disabled=false;button.textContent="この内容で再設定";}
 }
 
 function compareValues(

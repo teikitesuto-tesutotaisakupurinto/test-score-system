@@ -41,7 +41,7 @@ function renderAccountRows(){
 }
 function renderAccountEvents(events){
  const names=new Map(accountStudents.map(s=>[s.id,s.name+"（"+(s.student_no||"-")+"）"]));
- document.getElementById("eventRows").innerHTML=events.length?events.map(e=>`<tr><td>${esc(new Date(e.created_at).toLocaleString("ja-JP"))}</td><td>${esc(names.get(e.student_id)||"削除済み生徒")}</td><td>${e.action==="created"?"アカウント作成":"パスワード再設定"}</td><td>${esc(e.actor_user_id===window.__APP_AUTH_CONTEXT__?.user?.id?"自分":"教師・管理者")}</td></tr>`).join(""):'<tr><td colspan="4" class="empty">操作履歴はありません。</td></tr>';
+ document.getElementById("eventRows").innerHTML=events.length?events.map(e=>`<tr><td>${esc(new Date(e.created_at).toLocaleString("ja-JP"))}</td><td>${esc(names.get(e.student_id)||"削除済み生徒")}</td><td>${e.action==="created"?"アカウント作成":"パスワード再設定"}</td><td>${esc(e.actor_user_id===window.__APP_AUTH_CONTEXT__?.user?.id?"自分":"先生")}</td></tr>`).join(""):'<tr><td colspan="4" class="empty">操作履歴はありません。</td></tr>';
 }
 function handleAccountAction(event){
  const button=event.target.closest("button[data-action]");if(!button)return;

@@ -1,75 +1,103 @@
 "use strict";
 
-/* Shared authentication state: deduplicate user/profile/student reads per page. */
-const APP_AUTH_CACHE = { userPromise:null, profilePromise:null, studentPromises:new Map(), context:null };
-function clearAuthCache(){
-  APP_AUTH_CACHE.userPromise=null; APP_AUTH_CACHE.profilePromise=null;
-  APP_AUTH_CACHE.studentPromises.clear(); APP_AUTH_CACHE.context=null;
-  window.__APP_AUTH_CONTEXT__=null;
+/* Shared authentication state and pre-render access gate. */
+const APP_AUTH_CACHE={userPromise:null,profilePromise:null,studentPromises:new Map(),context:null};
+const APP_IS_ADMIN_PATH=/^\/admin(?:\/|$)/.test(location.pathname);
+const APP_PUBLIC_PATH=["/login","/login.html","/admin/login","/admin/login.html","/403","/403.html"].includes(location.pathname);
+if(!APP_PUBLIC_PATH){
+  document.documentElement.classList.add("app-auth-pending");
+  const gateStyle=document.createElement("style");
+  gateStyle.textContent="html.app-auth-pending body{visibility:hidden!important}.app-forbidden{visibility:visible!important;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f5f7;font-family:Arial,'Noto Sans JP',sans-serif;color:#182b3a}.app-forbidden-card{width:min(560px,100%);padding:36px;background:#fff;border:1px solid #d8e0e7;border-radius:10px;box-shadow:0 14px 40px rgba(20,40,60,.08)}.app-forbidden-code{font-size:12px;font-weight:800;letter-spacing:.16em;color:#a33b3b}.app-forbidden h1{margin:12px 0;font-size:25px}.app-forbidden p{color:#536474;line-height:1.8;font-size:14px}.app-forbidden-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.app-forbidden a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:5px;border:1px solid #cbd5df;color:#2d4c63;text-decoration:none;font-size:13px}.app-forbidden a.primary{background:#254d6b;border-color:#254d6b;color:#fff}";
+  (document.head||document.documentElement).appendChild(gateStyle);
+  if(APP_IS_ADMIN_PATH)document.addEventListener("DOMContentLoaded",()=>document.body.classList.add("admin-console-page"),{once:true});
 }
+function clearAuthCache(){APP_AUTH_CACHE.userPromise=null;APP_AUTH_CACHE.profilePromise=null;APP_AUTH_CACHE.studentPromises.clear();APP_AUTH_CACHE.context=null;window.__APP_AUTH_CONTEXT__=null;}
 function normalizeRole(role){return role==="admin"?"teacher":role;}
 function getSupabaseClient(){
-  const client=window.__APP_SUPABASE_CLIENT__||window.supabaseClient||window.SB||null;
-  if(!client||!client.auth||typeof client.from!=="function") throw new Error("共通Supabase Clientがありません。Supabase SDKと /js/config.js を auth.js より先に読み込んでください。");
-  window.__APP_SUPABASE_CLIENT__=client;window.supabaseClient=client;window.SB=client;return client;
+ const client=window.__APP_SUPABASE_CLIENT__||window.supabaseClient||window.SB||null;
+ if(!client||!client.auth||typeof client.from!=="function")throw new Error("共通Supabase Clientがありません。Supabase SDKと /js/config.js を auth.js より先に読み込んでください。");
+ window.__APP_SUPABASE_CLIENT__=client;window.supabaseClient=client;window.SB=client;return client;
 }
 async function getSession(){const {data,error}=await getSupabaseClient().auth.getSession();if(error)throw error;return data?.session||null;}
 async function getCurrentUser(){
-  if(!APP_AUTH_CACHE.userPromise) APP_AUTH_CACHE.userPromise=(async()=>{const {data,error}=await getSupabaseClient().auth.getUser();if(error)throw error;return data?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
-  return APP_AUTH_CACHE.userPromise;
+ if(!APP_AUTH_CACHE.userPromise)APP_AUTH_CACHE.userPromise=(async()=>{const {data,error}=await getSupabaseClient().auth.getUser();if(error)throw error;return data?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
+ return APP_AUTH_CACHE.userPromise;
 }
 async function getProfile(){
-  if(!APP_AUTH_CACHE.profilePromise) APP_AUTH_CACHE.profilePromise=(async()=>{
-    const user=await getCurrentUser();if(!user)return null;
-    const {data,error}=await getSupabaseClient().from("profiles").select("id,name,role").eq("id",user.id).maybeSingle();
-    if(error)throw new Error(`プロフィール取得エラー: ${error.message}`);
-    const profile={id:user.id,name:data?.name||user.email||"ユーザー",role:normalizeRole(data?.role||null),user};
-    APP_AUTH_CACHE.context={user,profile};window.__APP_AUTH_CONTEXT__=APP_AUTH_CACHE.context;return profile;
-  })().catch(e=>{APP_AUTH_CACHE.profilePromise=null;throw e;});
-  return APP_AUTH_CACHE.profilePromise;
+ if(!APP_AUTH_CACHE.profilePromise)APP_AUTH_CACHE.profilePromise=(async()=>{
+  const user=await getCurrentUser();if(!user)return null;
+  const {data,error}=await getSupabaseClient().from("profiles").select("id,name,role").eq("id",user.id).maybeSingle();
+  if(error)throw new Error("プロフィールを確認できませんでした。");
+  const profile={id:user.id,name:data?.name||user.email||"ユーザー",role:normalizeRole(data?.role||null),user};
+  APP_AUTH_CACHE.context={user,profile};window.__APP_AUTH_CONTEXT__=APP_AUTH_CACHE.context;return profile;
+ })().catch(e=>{APP_AUTH_CACHE.profilePromise=null;throw e;});
+ return APP_AUTH_CACHE.profilePromise;
+}
+function releaseAuthGate(){document.documentElement.classList.remove("app-auth-pending");}
+function renderAccessDenied(title="アクセスが拒否されました",message="この画面を利用する権限がありません。"){
+ document.documentElement.classList.remove("app-auth-pending");
+ if(!document.body)return;
+ document.body.innerHTML='<main class="app-forbidden"><section class="app-forbidden-card"><div class="app-forbidden-code">403 · FORBIDDEN</div><h1>'+title+'</h1><p>'+message+'</p><div class="app-forbidden-actions"><a class="primary" href="/admin/login">管理コンソールのログイン</a><a href="/login">ログイン画面へ</a><a href="/">トップへ戻る</a></div></section></main>';
 }
 async function getStudentForUser(userId){
-  if(!userId)return null;
-  if(!APP_AUTH_CACHE.studentPromises.has(userId)){
-    const promise=(async()=>{const {data,error}=await getSupabaseClient().from("students").select("id,student_no,name,grade,class_name,active,auth_user_id").eq("auth_user_id",userId).eq("active",true).maybeSingle();if(error)throw new Error(`生徒情報取得エラー: ${error.message}`);return data||null;})().catch(e=>{APP_AUTH_CACHE.studentPromises.delete(userId);throw e;});
-    APP_AUTH_CACHE.studentPromises.set(userId,promise);
-  }
-  return APP_AUTH_CACHE.studentPromises.get(userId);
+ if(!userId)return null;
+ if(!APP_AUTH_CACHE.studentPromises.has(userId)){
+  const promise=(async()=>{const {data,error}=await getSupabaseClient().from("students").select("id,student_no,name,grade,class_name,active,auth_user_id").eq("auth_user_id",userId).eq("active",true).maybeSingle();if(error)throw new Error("生徒情報を確認できませんでした。");return data||null;})().catch(e=>{APP_AUTH_CACHE.studentPromises.delete(userId);throw e;});
+  APP_AUTH_CACHE.studentPromises.set(userId,promise);
+ }
+ return APP_AUTH_CACHE.studentPromises.get(userId);
 }
 async function requireStudent(){
-  const [user,profile]=await Promise.all([getCurrentUser(),getProfile()]);
-  if(!user||!profile){location.replace("/login");return null;}
+ try{
+  const user=await getCurrentUser();if(!user){location.replace("/login");return null;}
+  const profile=await getProfile();if(!profile){renderAccessDenied("403 · 利用者情報を確認できません","アカウント情報が登録されていません。管理者に確認してください。");return null;}
   if(profile.role!=="student"){redirectByRole(profile.role);return null;}
-  const student=await getStudentForUser(user.id);if(!student)throw new Error("ログイン中の生徒情報が登録されていません。");
-  const context={user,profile,student};APP_AUTH_CACHE.context=context;window.__APP_AUTH_CONTEXT__=context;return context;
+  const student=await getStudentForUser(user.id);if(!student){renderAccessDenied("403 · 生徒情報がありません","このアカウントに対応する生徒情報が登録されていません。");return null;}
+  const context={user,profile,student};APP_AUTH_CACHE.context=context;window.__APP_AUTH_CONTEXT__=context;releaseAuthGate();return context;
+ }catch(error){console.error("Student access check:",error);renderAccessDenied("認証を確認できませんでした","安全のため、この画面へのアクセスを停止しました。もう一度ログインしてください。");return null;}
 }
-function redirectByRole(role){
-  if(role==="student"){location.replace("/student/");return;}
-  if(role==="teacher"){location.replace("/teacher/index.html");return;}
-  location.replace("/login");
-}
+function redirectByRole(role){role=normalizeRole(role);if(role==="student"){location.replace("/student/");return;}if(role==="teacher"){location.replace("/teacher/");return;}location.replace("/login");}
 async function redirectAfterLogin(){clearAuthCache();const profile=await getProfile();if(!profile)throw new Error("プロフィールを取得できませんでした。");redirectByRole(profile.role);}
 async function goByRole(){return redirectAfterLogin();}
 async function requireRole(requiredRole){
-  const [user,profile]=await Promise.all([getCurrentUser(),getProfile()]);
-  if(!user||!profile){location.replace("/login");return null;}
-  const roleMatches=!requiredRole||profile.role===normalizeRole(requiredRole);
-  if(!roleMatches){redirectByRole(profile.role);return null;}
-  const context={user,profile};APP_AUTH_CACHE.context=context;window.__APP_AUTH_CONTEXT__=context;return context;
+ try{
+  const user=await getCurrentUser();
+  if(!user){
+   if(APP_IS_ADMIN_PATH){const next=encodeURIComponent(location.pathname+location.search+location.hash);location.replace("/admin/login?next="+next);}
+   else location.replace("/login");
+   return null;
+  }
+  const profile=await getProfile();
+  if(!profile||!profile.role){
+   renderAccessDenied("403 · 利用者情報がありません","プロフィールが登録されていないため、アクセスを許可できません。");
+   return null;
+  }
+  const normalizedRequired=normalizeRole(requiredRole);
+  const roleMatches=!normalizedRequired||profile.role===normalizedRequired;
+  if(!roleMatches){
+   if(APP_IS_ADMIN_PATH){renderAccessDenied("403 · 管理コンソールへのアクセスは禁止されています","管理コンソールを利用できるのは先生アカウントのみです。現在のアカウントには管理権限がありません。");}
+   else redirectByRole(profile.role);
+   return null;
+  }
+  const context={user,profile};APP_AUTH_CACHE.context=context;window.__APP_AUTH_CONTEXT__=context;releaseAuthGate();return context;
+ }catch(error){
+  console.error("Access verification failed:",error);
+  if(APP_IS_ADMIN_PATH){const next=encodeURIComponent(location.pathname+location.search+location.hash);location.replace("/admin/login?next="+next);}
+  else renderAccessDenied("認証を確認できませんでした","認証サーバーへの接続を確認できません。安全のため画面を表示していません。");
+  return null;
+ }
 }
 async function login(email,password){
-  clearAuthCache();
-  const {data,error}=await getSupabaseClient().auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
-  if(error)throw error;if(data?.user)APP_AUTH_CACHE.userPromise=Promise.resolve(data.user);return data;
+ clearAuthCache();
+ const {data,error}=await getSupabaseClient().auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
+ if(error)throw error;if(data?.user)APP_AUTH_CACHE.userPromise=Promise.resolve(data.user);return data;
 }
 let logoutInProgress=false;
 async function signOut(){
-  if(logoutInProgress)return;logoutInProgress=true;const client=getSupabaseClient();
-  try{
-    const {error}=await client.auth.signOut({scope:"global"});
-    if(error){console.warn("Global sign out failed; clearing this device session.",error);const local=await client.auth.signOut({scope:"local"});if(local.error)console.error("Local sign out failed:",local.error);}
-  }catch(error){console.error("signOut:",error);try{await client.auth.signOut({scope:"local"});}catch(localError){console.error("Local sign out failed:",localError);}}
-  finally{clearAuthCache();location.replace("/login?logged_out=1");}
+ if(logoutInProgress)return;logoutInProgress=true;const client=getSupabaseClient();
+ try{const {error}=await client.auth.signOut({scope:"global"});if(error){console.warn("Global sign out failed; clearing this device session.",error);const local=await client.auth.signOut({scope:"local"});if(local.error)console.error("Local sign out failed:",local.error);}}
+ catch(error){console.error("signOut:",error);try{await client.auth.signOut({scope:"local"});}catch(localError){console.error("Local sign out failed:",localError);}}
+ finally{clearAuthCache();location.replace("/login?logged_out=1");}
 }
 async function logout(){return signOut();}
-window.getSession=getSession;window.getCurrentUser=getCurrentUser;window.getProfile=getProfile;window.getStudentForUser=getStudentForUser;window.requireStudent=requireStudent;window.requireRole=requireRole;window.login=login;window.goByRole=goByRole;window.redirectAfterLogin=redirectAfterLogin;window.signOut=signOut;window.logout=logout;window.clearAuthCache=clearAuthCache;
+window.getSession=getSession;window.getCurrentUser=getCurrentUser;window.getProfile=getProfile;window.getStudentForUser=getStudentForUser;window.requireStudent=requireStudent;window.requireRole=requireRole;window.login=login;window.goByRole=goByRole;window.redirectAfterLogin=redirectAfterLogin;window.signOut=signOut;window.logout=logout;window.clearAuthCache=clearAuthCache;window.renderAccessDenied=renderAccessDenied;

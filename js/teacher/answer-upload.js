@@ -485,7 +485,15 @@ async function prepareSelectedFiles() {
           errorText = "設定されたQR枠から読み取れませんでした。QR枠の位置・大きさを確認してください。";
         }
         student = findStudentByQr(qrValues);
-        if (!student) errorText = qrValues.length ? "QRの生徒番号が登録されていません。必要な場合のみ手動選択してください。" : "QRを読み取れません。必要な場合のみ手動選択してください。";
+        // QR枠で文字列は読めても生徒番号に一致しない場合、ページ全体を再走査する。
+        if (!student) {
+          const recoveryValues = await scanQrAcrossPages(parsed);
+          const recoveredStudent = findStudentByQr(recoveryValues);
+          if (recoveredStudent) { qrValues = recoveryValues; student = recoveredStudent; }
+        }
+        if (!student) errorText = qrValues.length
+          ? "QRコードは読み取れましたが、登録済みの生徒番号と一致しません。生徒番号とQRシールの内容を確認してください。"
+          : "QRコードを自動認識できませんでした。QR枠の位置・大きさ、答案画像の向き・解像度を確認してください。";
       } catch (e) {
         errorText = e.message || "答案を解析できませんでした。";
       }
@@ -578,13 +586,16 @@ async function scanQrAcrossPages(pages) {
 }
 
 function findStudentByQr(values) {
+  const matched = new Map();
   for (const raw of values || []) {
     const value = String(raw || "").replace(/^STUDENT:/i, "").trim();
+    if (!value) continue;
     const found = students.filter(s => String(s.student_no || "").trim() === value);
-    if (found.length > 1) throw new Error(`生徒番号「${value}」が重複しています。`);
-    if (found.length === 1) return found[0];
+    if (found.length > 1) throw new Error(`生徒番号「${value}」が重複しています。生徒管理で重複を解消してください。`);
+    if (found.length === 1) matched.set(found[0].id, found[0]);
   }
-  return null;
+  if (matched.size > 1) throw new Error("答案内に異なる生徒番号のQRコードが複数あります。誤紐付け防止のため登録を停止しました。");
+  return matched.size === 1 ? [...matched.values()][0] : null;
 }
 
 function testsForStudent(student) {

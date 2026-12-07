@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
   const { data: callerProfile, error: profileError } = await adminClient
     .from("profiles").select("role").eq("id", callerData.user.id).maybeSingle();
   if (profileError) return json({ error: "操作権限を確認できません。" }, 500);
-  if (!callerProfile || !["teacher", "admin"].includes(callerProfile.role)) {
+  if (!callerProfile || callerProfile.role !== "teacher") {
     return json({ error: "生徒パスワードを変更する権限がありません。" }, 403);
   }
 

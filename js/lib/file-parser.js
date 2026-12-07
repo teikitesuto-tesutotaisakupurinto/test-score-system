@@ -48,7 +48,7 @@
   async function parseImage(file) {
     const image = await loadImage(file);
     // 画像は再エンコードせず原本Blobを使用し、CPU・メモリ・転送量を削減する。
-    return [{ type: "image", name: file.name, pageNo: 1, blob: file, mimeType: file.type || mimeTypeForName(file.name), width: image.naturalWidth, height: image.naturalHeight }];
+    return [{ type: "image", name: file.name, pageNo: 1, blob: file, image, mimeType: file.type || mimeTypeForName(file.name), width: image.naturalWidth, height: image.naturalHeight }];
   }
 
   async function parsePdf(file) {

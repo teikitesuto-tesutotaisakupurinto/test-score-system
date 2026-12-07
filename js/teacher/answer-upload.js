@@ -337,7 +337,7 @@ function updateState() {
   if (!uploadButton) return;
   const ready = !!selectedTestId && (fileInput?.files?.length || stagedFiles.length) > 0 && !uploading && !preparing;
   uploadButton.disabled = !ready;
-  uploadButton.textContent = preparing ? "QR認識・登録準備中..." : uploading ? "アップロード中..." : "アップロード開始";
+  uploadButton.textContent = preparing ? "QR照合中..." : uploading ? "アップロード中..." : "アップロード開始";
 }
 
 
@@ -403,7 +403,7 @@ async function uploadFiles() {
   let success = 0, failed = 0;
   try {
     await ensureJsQR();
-    setProgress(0, files.length, "答案の解析とQR認識を開始しています。");
+    setProgress(0, files.length, "答案全体・全ページのQR照合を開始しています。");
     await prepareFilesForUpload();
     preparing = false; updateState();
     let cursor = 0;

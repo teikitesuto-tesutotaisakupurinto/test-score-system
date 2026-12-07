@@ -1,5 +1,5 @@
--- Administrator-wide operational access, academic-year archive, and guarded data reset.
--- Existing student and historical test data are preserved unless an admin explicitly resets a test.
+-- Teacher-wide operational access, academic-year archive, and guarded data reset.
+-- Existing student and historical test data are preserved unless an teacher explicitly resets a test.
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.academic_years (
@@ -69,7 +69,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $function$
-  SELECT COALESCE(public.my_role()::text IN ('teacher', 'admin'), false);
+  SELECT COALESCE(public.my_role()::text = 'teacher', false);
 $function$;
 
 REVOKE ALL ON FUNCTION public.is_teacher_or_admin() FROM PUBLIC, anon;
@@ -139,7 +139,7 @@ DECLARE
     v_max_points numeric;
     v_existing_score_id uuid;
 BEGIN
-    IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin') THEN
+    IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') NOT = 'teacher' THEN
         RAISE EXCEPTION '先生権限が必要です。';
     END IF;
 
@@ -279,7 +279,7 @@ DECLARE
     v_updated_count integer;
     v_results_published boolean;
 BEGIN
-    IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin') THEN
+    IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') NOT = 'teacher' THEN
         RAISE EXCEPTION '先生権限が必要です。';
     END IF;
 
@@ -377,7 +377,7 @@ BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'ログインが必要です。';
     END IF;
-    IF COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin') THEN
+    IF COALESCE(public.my_role()::text, '') NOT = 'teacher' THEN
         RAISE EXCEPTION '先生権限が必要です。';
     END IF;
     PERFORM 1 FROM public.tests AS t WHERE t.id = p_test_id FOR UPDATE;
@@ -493,7 +493,7 @@ BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'ログインが必要です。';
     END IF;
-    IF COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin') THEN
+    IF COALESCE(public.my_role()::text, '') NOT = 'teacher' THEN
         RAISE EXCEPTION '先生権限が必要です。';
     END IF;
     IF p_enabled IS NULL THEN
@@ -547,8 +547,8 @@ AS $function$
 DECLARE
   v_id uuid;
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
-    RAISE EXCEPTION '管理者権限が必要です。';
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
+    RAISE EXCEPTION '先生権限が必要です。';
   END IF;
   IF NULLIF(BTRIM(p_name), '') IS NULL OR p_start_date IS NULL OR p_end_date IS NULL OR p_start_date > p_end_date THEN
     RAISE EXCEPTION '年度名と正しい開始日・終了日を指定してください。';
@@ -574,8 +574,8 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $function$
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
-    RAISE EXCEPTION '管理者権限が必要です。';
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
+    RAISE EXCEPTION '先生権限が必要です。';
   END IF;
   PERFORM 1 FROM public.academic_years WHERE id = p_year_id;
   IF NOT FOUND THEN RAISE EXCEPTION '年度が見つかりません。'; END IF;
@@ -595,8 +595,8 @@ SECURITY DEFINER
 SET search_path = public, storage, pg_temp
 AS $function$
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
-    RAISE EXCEPTION '管理者権限が必要です。';
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
+    RAISE EXCEPTION '先生権限が必要です。';
   END IF;
   IF to_regclass('public.answer_sheets') IS NOT NULL THEN
     RETURN QUERY EXECUTE
@@ -649,8 +649,8 @@ DECLARE
     'qr_stickers','qr_sticker_batches','answer_sheets'
   ];
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
-    RAISE EXCEPTION '管理者権限が必要です。';
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
+    RAISE EXCEPTION '先生権限が必要です。';
   END IF;
   IF p_confirmation IS DISTINCT FROM 'RESET TEST DATA' THEN
     RAISE EXCEPTION '確認文字列が一致しません。';
@@ -708,8 +708,8 @@ DECLARE
   v_test_id uuid;
   v_count integer := 0;
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
-    RAISE EXCEPTION '管理者権限が必要です。';
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
+    RAISE EXCEPTION '先生権限が必要です。';
   END IF;
   IF p_confirmation IS DISTINCT FROM 'RESET ALL TEST DATA' THEN
     RAISE EXCEPTION '確認文字列が一致しません。';

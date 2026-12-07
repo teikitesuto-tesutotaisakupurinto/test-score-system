@@ -10,6 +10,29 @@
   const PDF_EXTENSIONS = ["pdf"];
   const ZIP_EXTENSIONS = ["zip"];
   const OFFICE_EXTENSIONS = ["docx", "xlsx", "xls", "pptx", "csv", "txt"];
+  const libraryPromises = new Map();
+
+  function ensureLibrary(name, url) {
+    if (window[name]) return Promise.resolve(window[name]);
+    if (libraryPromises.has(name)) return libraryPromises.get(name);
+    const promise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = url;
+      script.async = true;
+      script.onload = () => window[name] ? resolve(window[name]) : reject(new Error(name + "ライブラリを初期化できませんでした。"));
+      script.onerror = () => reject(new Error(name + "ライブラリを読み込めませんでした。通信環境を確認してください。"));
+      document.head.appendChild(script);
+    }).catch(error => { libraryPromises.delete(name); throw error; });
+    libraryPromises.set(name, promise);
+    return promise;
+  }
+
+  const LIBRARY_URLS = {
+    JSZip: "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+    mammoth: "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",
+    XLSX: "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+    html2canvas: "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
+  };
 
   function getExtension(filename) {
     const clean = String(filename || "").split("?")[0].toLowerCase();
@@ -24,8 +47,8 @@
 
   async function parseImage(file) {
     const image = await loadImage(file);
-    const png = await imageToPng(image);
-    return [{ type: "image", name: file.name, pageNo: 1, blob: png, width: image.naturalWidth, height: image.naturalHeight }];
+    // 画像は再エンコードせず原本Blobを使用し、CPU・メモリ・転送量を削減する。
+    return [{ type: "image", name: file.name, pageNo: 1, blob: file, mimeType: file.type || mimeTypeForName(file.name), width: image.naturalWidth, height: image.naturalHeight }];
   }
 
   async function parsePdf(file) {
@@ -44,7 +67,10 @@
       return renderHtmlPages(result.value, file.name, "word");
     }
     if (["xlsx", "xls", "csv"].includes(ext)) {
-      if (!window.XLSX) throw new Error("Excel変換ライブラリが読み込まれていません。");
+      await Promise.all([
+        ensureLibrary("XLSX", LIBRARY_URLS.XLSX),
+        ensureLibrary("html2canvas", LIBRARY_URLS.html2canvas)
+      ]);
       const workbook = window.XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
       const result = [];
       for (const sheetName of workbook.SheetNames) {
@@ -57,6 +83,7 @@
       return result;
     }
     if (ext === "txt") {
+      await ensureLibrary("html2canvas", LIBRARY_URLS.html2canvas);
       const text = await file.text();
       const html = "<pre class='plain-text'>" + escapeHtml(text) + "</pre>";
       return renderHtmlPages(html, file.name, "text");
@@ -66,7 +93,10 @@
   }
 
   async function parsePowerPoint(file) {
-    if (typeof JSZip === "undefined") throw new Error("PowerPoint展開ライブラリが読み込まれていません。");
+    await Promise.all([
+      ensureLibrary("JSZip", LIBRARY_URLS.JSZip),
+      ensureLibrary("html2canvas", LIBRARY_URLS.html2canvas)
+    ]);
     const zip = await JSZip.loadAsync(file);
     const names = Object.keys(zip.files).filter(path => /^ppt\/slides\/slide\d+\.xml$/i.test(path));
     names.sort((a, b) => Number(a.match(/slide(\d+)/i)[1]) - Number(b.match(/slide(\d+)/i)[1]));
@@ -133,7 +163,7 @@
   }
 
   async function parseZip(file, depth = 0, context = null, parentPath = "") {
-    if (typeof JSZip === "undefined") throw new Error("ZIP処理ライブラリが読み込まれていません。");
+    await ensureLibrary("JSZip", LIBRARY_URLS.JSZip);
     if (depth > 4) throw new Error("ZIPの入れ子が深すぎます（最大5階層）。");
     context = context || { files: 0, totalBytes: 0 };
     const zip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });

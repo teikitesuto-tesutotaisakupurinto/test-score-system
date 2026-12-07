@@ -11,7 +11,7 @@ begin;
 alter table public.mark_objects
   add column if not exists font_family text not null default 'sans-serif';
 
--- Remove permissive legacy policies that allowed admin to perform teacher work,
+-- Use the unified teacher role for all management and marking operations.
 -- and remove student SELECT policies that did not consistently require publication.
 drop policy if exists regions_teacher_all on public.answer_regions;
 drop policy if exists teacher_all_answer_regions on public.answer_regions;
@@ -274,7 +274,7 @@ end $$;
 drop policy if exists teacher_only_application_storage on storage.objects;
 drop policy if exists student_own_published_answer_storage on storage.objects;
 
--- Teachers and administrators can operate the application file buckets.
+-- Authenticated teachers can operate the application file buckets.
 create policy teacher_only_application_storage
 on storage.objects for all to authenticated
 using (

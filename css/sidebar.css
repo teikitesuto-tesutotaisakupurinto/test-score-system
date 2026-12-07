@@ -98,3 +98,10 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
 /* 管理コンソールへの切替ボタン */
 .app-sidebar-admin-entry{width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
 .app-sidebar-admin-entry:hover{background:#eaf1f7;color:#164f79}
+
+/* Management account page uses the same sidebar offset as other application screens. */
+@media(min-width:701px){
+ body.has-app-sidebar:not(.app-sidebar-collapsed)>.account-page{margin-left:270px!important;width:calc(100% - 270px)!important}
+ body.has-app-sidebar.app-sidebar-collapsed>.account-page{margin-left:0!important;width:100%!important}
+}
+@media(max-width:700px){body.has-app-sidebar>.account-page{margin-left:0!important;width:100%!important}}

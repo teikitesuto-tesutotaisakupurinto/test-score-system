@@ -447,12 +447,12 @@ async function uploadFiles() {
 async function uploadOriginalSource(file, testId) {
   const safeName = String(file.name || "answer").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100) || "answer";
   const token = window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const path = [testId, "originals", `${token}-${safeName}`].join("/");
-  const { error } = await DB.storage.from("test-files").upload(path, file, {
+  const originalPath = [testId, "originals", `${token}-${safeName}`].join("/");
+  const { error } = await DB.storage.from("test-files").upload(originalPath, file, {
     contentType: file.type || "application/octet-stream", cacheControl: "3600", upsert: false
   });
   if (error) throw error;
-  return path;
+  return originalPath;
 }
 
 async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null) {

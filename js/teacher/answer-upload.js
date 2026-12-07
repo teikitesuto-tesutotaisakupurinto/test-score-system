@@ -562,6 +562,7 @@ async function scanQrAcrossPages(pages) {
   };
 
   for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    const pageDecodedStart = decoded.length;
     const page = pages[pageIndex];
     const image = await blobToImage(page.blob);
     const maxSide = 1600;

@@ -39,11 +39,11 @@ async function removeStorage(paths){
  }
 }
 async function resetOne(){
- const id=document.getElementById("resetTestSelect").value,phrase=document.getElementById("resetTestConfirm").value;
+ const id=document.getElementById("resetTestSelect").value;
  if(!id)return status("resetTestStatus","初期化するテストを選択してください。",true);
- if(phrase!=="RESET TEST DATA")return status("resetTestStatus","確認文字列が一致しません。",true);
  const test=tests.find(x=>x.id===id);
- if(!confirm("「"+(test?.name||"選択テスト")+"」の答案・採点・設問・テスト設定を削除します。元に戻せません。続行しますか？"))return;
+ const ok=window.confirm("「"+(test?.name||"選択テスト")+"」を削除します。\n\n削除対象：答案画像・答案ページ・採点結果・採点記号・設問・枠設定・模範解答・テスト設定\n保持対象：生徒・クラス・ログイン情報・年度\n\nこの操作は取り消せません。実行しますか？");
+ if(!ok)return;
  const button=document.getElementById("resetTestButton");button.disabled=true;let dbDone=false;
  try{
   status("resetTestStatus","関連ファイルを確認しています...");
@@ -51,13 +51,13 @@ async function resetOne(){
   const {data,error}=await DB.rpc("reset_test_data",{p_test_id:id,p_confirmation:"RESET TEST DATA"});if(error)throw error;dbDone=true;
   status("resetTestStatus","データベースを初期化しました。ファイルを削除しています...");
   await removeStorage(paths);status("resetTestStatus","初期化しました。削除行数："+(data?.deleted_rows??"—"));
-  document.getElementById("resetTestConfirm").value="";await loadTests();
+  await loadTests();
  }catch(e){status("resetTestStatus",(dbDone?"データベース初期化済み。Storageの後処理が未完了です: ":"初期化に失敗しました: ")+e.message,true);if(dbDone)await loadTests();}
  finally{button.disabled=false;}
 }
 async function resetAll(){
- if(document.getElementById("resetAllConfirm").value!=="RESET ALL TEST DATA")return status("resetAllStatus","確認文字列が一致しません。",true);
- if(!confirm("全テスト・全答案・全採点・模範解答・テスト設定を削除します。生徒・クラス・ログイン情報・年度は保持します。この操作は取り消せません。続行しますか？"))return;
+ const ok=window.confirm("全テストのデータを削除します。\n\n削除対象：全テスト・答案画像・答案ページ・採点結果・採点記号・設問・枠設定・模範解答・テスト設定\n保持対象：生徒・クラス・ログイン情報・年度・生徒用QR情報\n\nこの操作は取り消せません。実行しますか？");
+ if(!ok)return;
  const button=document.getElementById("resetAllButton");button.disabled=true;let dbDone=false;
  try{
   status("resetAllStatus","関連ファイルを確認しています...");
@@ -65,7 +65,7 @@ async function resetAll(){
   const {data,error}=await DB.rpc("reset_all_test_data",{p_confirmation:"RESET ALL TEST DATA"});if(error)throw error;dbDone=true;
   status("resetAllStatus","データベースを初期化しました。保存ファイルを削除しています...");
   await removeStorage(paths);status("resetAllStatus","全初期化が完了しました。削除テスト数："+data+"件");
-  document.getElementById("resetAllConfirm").value="";await loadTests();
+  await loadTests();
  }catch(e){status("resetAllStatus",(dbDone?"データベース初期化済み。Storageの後処理が未完了です: ":"初期化に失敗しました: ")+e.message,true);if(dbDone)await loadTests();}
  finally{button.disabled=false;}
 }

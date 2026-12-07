@@ -6,7 +6,7 @@
 -- It does NOT delete student, class, account, test, answer or score records.
 -- IMPORTANT: take a database backup before applying. Do not run manual_reset_all_test_data.sql
 -- as part of setup; that file is intentionally destructive and is not required here.
--- Storage files are not deleted by SQL; use the admin reset screen for intentional resets.
+-- Storage files are not deleted by SQL; use the management console for intentional resets.
 
 
 
@@ -2627,8 +2627,8 @@ COMMIT;
 -- =====================================================================
 -- SOURCE: supabase/migrations/20261206_admin_year_archive_reset.sql
 -- =====================================================================
--- Administrator-wide operational access, academic-year archive, and guarded data reset.
--- Existing student and historical test data are preserved unless an admin explicitly resets a test.
+-- Teacher-wide operational access, academic-year archive, and guarded data reset.
+-- Existing student and historical test data are preserved unless a teacher explicitly resets a test.
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.academic_years (
@@ -3179,7 +3179,7 @@ AS $function$
 DECLARE
   v_id uuid;
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
     RAISE EXCEPTION '管理者権限が必要です。';
   END IF;
   IF NULLIF(BTRIM(p_name), '') IS NULL OR p_start_date IS NULL OR p_end_date IS NULL OR p_start_date > p_end_date THEN
@@ -3206,7 +3206,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $function$
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
     RAISE EXCEPTION '管理者権限が必要です。';
   END IF;
   PERFORM 1 FROM public.academic_years WHERE id = p_year_id;
@@ -3253,7 +3253,7 @@ DECLARE
     'qr_stickers','qr_sticker_batches','answer_sheets'
   ];
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
     RAISE EXCEPTION '管理者権限が必要です。';
   END IF;
   IF p_confirmation IS DISTINCT FROM 'RESET TEST DATA' THEN
@@ -3312,7 +3312,7 @@ DECLARE
   v_test_id uuid;
   v_count integer := 0;
 BEGIN
-  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'admin' THEN
+  IF auth.uid() IS NULL OR COALESCE(public.my_role()::text, '') <> 'teacher' THEN
     RAISE EXCEPTION '管理者権限が必要です。';
   END IF;
   IF p_confirmation IS DISTINCT FROM 'RESET ALL TEST DATA' THEN

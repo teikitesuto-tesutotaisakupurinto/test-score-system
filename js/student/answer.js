@@ -89,6 +89,8 @@
         );
 
 
+      setupAnswerZoom();
+
       if (!testId) {
 
         showError(
@@ -175,18 +177,36 @@
       "";
 
 
-    // 生徒には採点前の原本答案を表示しない。
-    // 公開後の採点済み答案は成績画面に統合して表示する。
+    // アップロード直後から原本答案を本人に表示する。
+    // 成績公開後は採点済み答案・成績画面へ移動する。
     if (data.results_published) {
       location.replace("/student/tests/result.html?test=" + encodeURIComponent(testId));
       return false;
     }
-
-    showError("このテストの成績はまだ公開されていません。");
-    return false;
+    return true;
 
   }
 
+
+  let answerZoom = 100;
+  function setupAnswerZoom() {
+    document.getElementById("answerZoomOut")?.addEventListener("click", () => setAnswerZoom(answerZoom - 10));
+    document.getElementById("answerZoomIn")?.addEventListener("click", () => setAnswerZoom(answerZoom + 10));
+    document.getElementById("answerZoomReset")?.addEventListener("click", () => setAnswerZoom(100));
+    applyAnswerZoom();
+  }
+  function setAnswerZoom(value) {
+    answerZoom = Math.max(50, Math.min(200, value));
+    applyAnswerZoom();
+  }
+  function applyAnswerZoom() {
+    const label = document.getElementById("answerZoomValue");
+    if (label) label.textContent = answerZoom + "%";
+    document.querySelectorAll(".student-answer-image").forEach(image => {
+      image.style.width = answerZoom + "%";
+      image.style.maxWidth = "none";
+    });
+  }
 
   function renderAnswerStatus() {
     const container = document.getElementById("answerPages");
@@ -518,6 +538,8 @@
       );
 
 
+      image.style.width = answerZoom + "%";
+      image.style.maxWidth = "none";
       wrapper.appendChild(
         image
       );

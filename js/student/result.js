@@ -273,9 +273,12 @@
       }
 
 
-      await loadAnswer();
-      await loadPreviousComparison();
-      await loadStandardScores();
+      // 互いに依存しない結果データは並列取得し、初期表示までの待ち時間を短縮する。
+      await Promise.all([
+        loadAnswer(),
+        loadPreviousComparison(),
+        loadStandardScores()
+      ]);
 
 
     } catch (error) {

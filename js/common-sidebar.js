@@ -21,10 +21,10 @@
   const isManagementConsole=current==="/admin"||current.startsWith("/admin/");
   const menus={
     teacher:[
-      ["ホーム","/teacher"],["生徒管理","/teacher/students"],
-      ["クラス管理","/teacher/classes"],["テスト管理","/teacher/tests"],["答案登録・照合","/teacher/answers/upload"],
+      ["採点ホーム","/teacher"],["答案登録・照合","/teacher/answers/upload"],
       ["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],
-      ["結果総括・返却","/teacher/results/summary"],["成績公開","/teacher/tests/publish"]
+      ["結果総括表","/teacher/results/summary"],["答案返却","/teacher/results/return"],
+      ["成績公開","/teacher/tests/publish"]
     ],
     management:[
       ["管理コンソール","/admin"],["生徒アカウント管理","/admin/accounts"],["生徒情報管理","/admin/students"],

@@ -25,12 +25,13 @@
       ["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],
       ["結果総括・返却","/teacher/results/summary"],["成績公開","/teacher/tests/publish"]
     ],
-    student:[["テスト・成績","/student/tests"]],
+    student:[["ホーム","/student/"],["成績閲覧","/student/tests"]],
     admin:[["システム管理","/admin"]]
   };
   const render=role=>{
     if(role==="admin"){nav.innerHTML='<p class="app-sidebar-note">管理者はシステム管理・メンテナンス専用です。</p><a class="app-sidebar-link '+(current==="/admin"?"active":"")+'" href="/admin">システム管理</a>';return;}
-    nav.innerHTML=(menus[role]||[]).map(([label,url])=>'<a class="app-sidebar-link '+(current===url||current.startsWith(url+"/")?"active":"")+'" href="'+url+'">'+label+'</a>').join("")+'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>ログアウト</button>';
+    const items=(menus[role]||[]).filter(([label])=>!(role==="teacher"&&current==="/teacher/tests/publish"&&label==="結果総括・返却"));
+    nav.innerHTML=items.map(([label,url])=>'<a class="app-sidebar-link '+(current===url||current.startsWith(url+"/")?"active":"")+'" href="'+url+'">'+label+'</a>').join("")+'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>ログアウト</button>';
   };
   root.addEventListener("click",async event=>{
     const button=event.target.closest("[data-app-logout]");if(!button)return;

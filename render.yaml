@@ -80,6 +80,10 @@ services:
       - type: rewrite
         source: /teacher/reset-data
         destination: /teacher/reset-data.html
+      - type: redirect
+        source: /teacher/dashboard
+        destination: /teacher/
+        status: 301
       - type: rewrite
         source: /teacher/tests/new
         destination: /teacher/tests/new.html

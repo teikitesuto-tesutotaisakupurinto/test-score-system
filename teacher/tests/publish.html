@@ -161,32 +161,10 @@ type="button"
 
 
 <div class="sidebar-title">
-  成績
+  公開管理
 </div>
 
-
-<a
-href="/teacher/results/summary"
-class="menu-link"
->
-結果総括表
-</a>
-
-
-<a
-href="/teacher/results/return"
-class="menu-link"
->
-答案返却
-</a>
-
-
-<a
-href="/teacher/tests/publish"
-class="menu-link active"
->
-公開状態
-</a>
+<a href="/teacher/tests/publish" class="menu-link active">成績・答案公開</a>
 
 
 </aside>
@@ -267,22 +245,7 @@ disabled
 </button>
 
 
-<a
-id="summaryButton"
-href="/teacher/tests"
-class="btn"
->
-結果総括表
-</a>
-
-
-<a
-id="returnButton"
-href="/teacher/tests"
-class="btn"
->
-答案返却
-</a>
+ 
 
 
 </div>
@@ -316,52 +279,11 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/test-publish.js?v=20261129download-setting2"
+src="/js/teacher/test-publish.js?v=20261207-publish-only1"
 ></script>
 
 
-<script>
 
-"use strict";
-
-
-const params =
-  new URLSearchParams(
-    location.search
-  );
-
-
-const testId =
-  params.get(
-    "test"
-  ) ||
-  params.get(
-    "id"
-  );
-
-
-if (testId) {
-
-  const encoded =
-    encodeURIComponent(
-      testId
-    );
-
-
-  document.getElementById(
-    "summaryButton"
-  ).href =
-    `/teacher/results/summary?test=${encoded}`;
-
-
-  document.getElementById(
-    "returnButton"
-  ).href =
-    `/teacher/results/return?test=${encoded}`;
-
-}
-
-</script>
 
 
 <script src="/js/common-sidebar.js?v=20261126completefix"></script>

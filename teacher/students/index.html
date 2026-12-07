@@ -395,47 +395,6 @@
 
 
 
-<dialog id="studentAccountDialog" class="password-reset-dialog">
-  <form id="studentAccountForm">
-    <div class="password-reset-heading"><h2>生徒ログインアカウント作成</h2><button type="button" id="closeStudentAccount" class="password-reset-close" aria-label="閉じる">×</button></div>
-    <p class="password-reset-target">対象：<strong id="createStudentName">-</strong></p>
-    <input id="createStudentId" type="hidden">
-    <div class="form-group"><label for="studentAccountEmail">ログイン用メールアドレス</label><input id="studentAccountEmail" type="email" autocomplete="off" required></div>
-    <div class="form-group"><label for="studentAccountPassword">初期パスワード</label><input id="studentAccountPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required><small>8〜72文字。作成後、本人へ安全な方法で伝えてください。</small></div>
-    <div class="form-group"><label for="studentAccountPasswordConfirm">初期パスワード（確認）</label><input id="studentAccountPasswordConfirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
-    <p id="studentAccountMessage" class="password-reset-message" aria-live="polite"></p>
-    <div class="password-reset-actions"><button type="button" id="cancelStudentAccount" class="btn">キャンセル</button><button type="submit" id="submitStudentAccount" class="btn btn-primary">アカウントを作成</button></div>
-  </form>
-</dialog>
-
-<dialog id="passwordResetDialog" class="password-reset-dialog">
-  <form id="passwordResetForm">
-    <div class="password-reset-heading">
-      <div><p class="password-reset-eyebrow">ACCOUNT SECURITY</p><h2>ログイン情報の再設定</h2></div>
-      <button type="button" id="closePasswordReset" class="password-reset-close" aria-label="閉じる">×</button>
-    </div>
-    <p class="password-reset-description">対象の生徒アカウントに、新しいパスワードを設定します。</p>
-    <div class="password-reset-target"><span>対象アカウント</span><strong id="resetStudentName">-</strong></div>
-    <input id="resetStudentId" type="hidden">
-    <div class="password-reset-section-title">新しいログインパスワード</div>
-    <div class="form-group">
-      <label for="newStudentPassword">新しいパスワード</label>
-      <div class="password-reset-input-row"><input id="newStudentPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="8文字以上で入力" required><button type="button" id="generateStudentPassword" class="btn">自動生成</button></div>
-      <small>8〜72文字。英字・数字・記号を組み合わせたパスワードを推奨します。</small>
-    </div>
-    <div class="form-group">
-      <label for="confirmStudentPassword">新しいパスワード（確認）</label>
-      <input id="confirmStudentPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="同じパスワードを再入力" required>
-    </div>
-    <label class="password-reset-show"><input type="checkbox" id="showStudentPassword">入力内容を表示する</label>
-    <div class="password-reset-notice"><strong>ご確認ください</strong><p>再設定後は、これまでのパスワードでログインできなくなります。新しいパスワードは、生徒本人に安全な方法で伝えてください。</p></div>
-    <p id="passwordResetMessage" class="password-reset-message" aria-live="polite"></p>
-    <div class="password-reset-actions">
-      <button type="button" id="cancelPasswordReset" class="btn">キャンセル</button>
-      <button type="submit" id="submitPasswordReset" class="btn btn-primary">この内容で再設定</button>
-    </div>
-  </form>
-</dialog>
 
 </main>
 

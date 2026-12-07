@@ -90,10 +90,9 @@ services:
       - type: rewrite
         source: /teacher/tests/new
         destination: /teacher/tests/new.html
-      - type: redirect
+      - type: rewrite
         source: /teacher/account-management
-        destination: /admin/accounts
-        status: 302
+        destination: /teacher/account-management.html
       - type: rewrite
         source: /admin/accounts
         destination: /teacher/account-management.html

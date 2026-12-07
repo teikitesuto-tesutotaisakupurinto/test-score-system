@@ -208,25 +208,6 @@
     });
   }
 
-  function renderAnswerStatus() {
-    const container = document.getElementById("answerPages");
-    if (!container || !answer) return;
-
-    const notice = document.createElement("div");
-    notice.style.cssText = "margin-bottom:14px;padding:12px 14px;border:1px solid #d5dbe0;border-radius:7px;background:#f5f8fc;color:#334155;";
-    const published = Boolean(test?.results_published && answer.status === "published");
-    const statusText = published
-      ? "採点結果が公開されています。"
-      : answer.status === "marked"
-        ? "採点が完了しました。先生の公開操作をお待ちください。"
-        : answer.status === "marking"
-          ? "先生が採点中です。"
-          : "答案を受け付けました。現在、採点前です。";
-    notice.textContent = statusText + " この画面では採点記号・点数は表示しません。";
-    container.before(notice);
-  }
-
-
   /* =======================================================
      ANSWER
   ======================================================= */
@@ -291,8 +272,6 @@
 
     answer =
       data;
-
-    renderAnswerStatus();
 
     await loadPages();
 

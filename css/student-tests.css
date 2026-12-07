@@ -25,3 +25,6 @@ body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;backgroun
 .empty-state{padding:38px 18px;border:1px dashed #cbd5e1;border-radius:9px;background:#f8fafc;color:#667085;text-align:center}
 @media(max-width:700px){body:has(.student-main) .topbar{min-height:58px;padding:0 12px;gap:8px}body:has(.student-main) .system-name{font-size:13px}.student-main{padding:16px 12px 34px}.student-main .page-header{padding:17px;border-radius:9px}.student-main .page-header h1{font-size:20px}.student-test-section{padding:12px}.student-test-grid{grid-template-columns:1fr;gap:10px}.student-test-card{min-height:0;padding:15px}.student-test-actions .btn{width:100%}}
 @media print{body:has(.student-main){background:#fff!important}body:has(.student-main) .topbar,#appSidebarRoot,.section-header button{display:none!important}.student-main{max-width:none;padding:0}.student-test-card{box-shadow:none;border:1px solid #bbb;break-inside:avoid}}
+
+/* Keep the fixed hamburger control clear of the student header content. */
+body.has-app-sidebar .topbar{padding-left:64px!important}

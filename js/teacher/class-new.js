@@ -295,7 +295,7 @@ async function createClass(
       () => {
 
         location.href =
-          "/teacher/classes";
+          "/admin/classes";
 
       },
       300

@@ -680,9 +680,10 @@ async function loadQuestions() {
         // override labels reserved for QR/name/subtotals/major-question rows.
         const role = String(box.box_role || "answer").trim();
         const label = String(box.label || "").trim();
-        return role === "answer" &&
+        // 大問枠は集計用の親、小問枠と独立解答枠を実際の採点対象として扱う。
+        return ["answer", "minor"].includes(role) &&
           !excluded.has(label) &&
-          !/^(大問|小問|問[0-9])/.test(label);
+          !/^大問/.test(label);
       })
       .map(
         (

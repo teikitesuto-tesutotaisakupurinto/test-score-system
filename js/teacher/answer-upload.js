@@ -13,7 +13,7 @@
    6. layout_boxes の box_type = "qr" の範囲だけ読む
    7. QRが読めなければ unmatched
    8. QRが読めれば matched
-   9. 手動紐付けも unmatched → matched
+   9. QRで本人確認できない答案は登録しない
 ========================================================= */
 
 
@@ -434,10 +434,15 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student) {
     }).eq("id", answer.id);
     if (matchError) throw matchError;
   } catch (error) {
-    const { error: keepError } = await DB.from("answer_sheets").update({ status: "unmatched" }).eq("id", answer.id);
-    if (keepError) console.error("答案を未紐付け状態に保持できませんでした。", keepError);
-    console.error("答案処理は途中で停止しました。", { answerId: answer.id, uploadedPaths, cause: error });
-    throw new Error(`答案は未紐付けとして保存しました。手動紐付け画面で確認してください。詳細: ${error.message || error}`);
+    // ページ保存に失敗した答案を採点対象・手動紐付け対象として残さない。
+    const { error: pageDeleteError } = await DB.from("answer_sheet_pages").delete().eq("answer_sheet_id", answer.id);
+    if (pageDeleteError) console.error("途中作成した答案ページを削除できませんでした。", pageDeleteError);
+    const { error: storageDeleteError } = await DB.storage.from("test-files").remove(uploadedPaths);
+    if (storageDeleteError) console.error("途中アップロードしたファイルを削除できませんでした。", storageDeleteError);
+    const { error: answerDeleteError } = await DB.from("answer_sheets").delete().eq("id", answer.id);
+    if (answerDeleteError) console.error("途中作成した答案レコードを削除できませんでした。", answerDeleteError);
+    console.error("答案処理は途中で停止し、採点対象への登録を取り消しました。", { answerId: answer.id, cause: error });
+    throw new Error(`答案の登録を取り消しました。QR本人確認後に再アップロードしてください。詳細: ${error.message || error}`);
   }
 }
 
@@ -670,12 +675,6 @@ function handleStagedSelectionChange(event) {
   const index = Number(select.dataset.fileIndex);
   const item = stagedFiles[index];
   if (!item) return;
-  if (select.dataset.kind === "student") {
-    item.student = students.find(s => s.id === select.value) || null;
-    item.testId = "";
-    renderStagedFiles();
-    return;
-  }
   if (select.dataset.kind === "test") {
     item.testId = select.value || "";
     item.test = tests.find(t => t.id === item.testId) || null;

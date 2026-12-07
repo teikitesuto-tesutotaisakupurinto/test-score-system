@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", callerData.user.id).maybeSingle();
   if (profileError) return json({ error: "操作権限を確認できません。" }, 500);
-  if (!profile || !["teacher", "admin"].includes(profile.role)) return json({ error: "生徒アカウントを作成する権限がありません。" }, 403);
+  if (!profile || profile.role !== "teacher") return json({ error: "生徒アカウントを作成する権限がありません。" }, 403);
 
   let body: { student_id?: string; email?: string; password?: string };
   try { body = await req.json(); } catch { return json({ error: "入力内容が正しくありません。" }, 400); }

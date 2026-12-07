@@ -26,6 +26,11 @@ async function getAllStoragePaths(){
  if(error)throw error;
  return data||[];
 }
+async function getStoragePathsForTest(testId){
+ const {data,error}=await DB.rpc("get_test_storage_paths",{p_test_id:testId});
+ if(error)throw error;
+ return data||[];
+}
 async function removeStorage(paths){
  const buckets=new Map();
  (paths||[]).forEach(x=>{if(!x.bucket_id||!x.object_path)return;if(!buckets.has(x.bucket_id))buckets.set(x.bucket_id,new Set());buckets.get(x.bucket_id).add(x.object_path);});
@@ -42,7 +47,7 @@ async function resetOne(){
  const button=document.getElementById("resetTestButton");button.disabled=true;let dbDone=false;
  try{
   status("resetTestStatus","関連ファイルを確認しています...");
-  const paths=await getAllStoragePaths();
+  const paths=await getStoragePathsForTest(id);
   const {data,error}=await DB.rpc("reset_test_data",{p_test_id:id,p_confirmation:"RESET TEST DATA"});if(error)throw error;dbDone=true;
   status("resetTestStatus","データベースを初期化しました。ファイルを削除しています...");
   await removeStorage(paths);status("resetTestStatus","初期化しました。削除行数："+(data?.deleted_rows??"—"));

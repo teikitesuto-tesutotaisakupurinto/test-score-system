@@ -38,7 +38,7 @@
   const adminButton=event.target.closest("[data-open-admin-console]");
   if(adminButton){
    const ok=window.confirm("管理コンソールを別のタブで開きます。現在の採点画面はこのタブに残ります。よろしいですか？");
-   if(ok){const opened=window.open("/admin","_blank","noopener,noreferrer");if(!opened)alert("新しいタブを開けませんでした。ブラウザのポップアップブロックを確認してください。");}
+   if(ok)window.open("/admin","_blank","noopener,noreferrer");
    return;
   }
   const button=event.target.closest("[data-app-logout]");if(!button)return;

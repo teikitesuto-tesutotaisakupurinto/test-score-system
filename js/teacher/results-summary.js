@@ -1629,6 +1629,41 @@ async function exportExcel() {
     });
     roster.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: rosterHeaders.length } };
 
+    // 大問・小問・小計・総計を同じ階層情報から出力する。
+    const hierarchy = workbook.addWorksheet("問題別得点一覧", { views: [{ state: "frozen", ySplit: 1, xSplit: 3 }] });
+    const majorGroups = [...new Set(boxes.map(box => Number(box.major_no)).filter(Number.isFinite).filter(value => value > 0))].sort((a,b) => a-b);
+    const questionColumns = [];
+    majorGroups.forEach(majorNo => {
+      boxes.forEach((box, index) => {
+        if (Number(box.major_no) === majorNo) questionColumns.push({ type: "question", index, majorNo, label: box.label || "小問" });
+      });
+      questionColumns.push({ type: "subtotal", majorNo, label: "大問" + majorNo + " 小計" });
+    });
+    boxes.forEach((box,index) => {
+      if (!(Number(box.major_no) > 0)) questionColumns.push({ type: "question", index, label: box.label || ("設問" + (index+1)) });
+    });
+    const hierarchyHeaders = ["順位","生徒番号","氏名", ...questionColumns.map(column => column.label), "総計（合計点数）"];
+    hierarchy.addRow(hierarchyHeaders);
+    rows.forEach((row, rowIndex) => {
+      const excelRow = rowIndex + 2;
+      const values = [row.rank, row.student.student_no || "", row.student.name || ""];
+      questionColumns.forEach(column => {
+        if (column.type === "question") values.push(Number(row.questionScores[column.index]) || 0);
+        else {
+          const start = 4;
+          const indexes = questionColumns.map((item, i) => item.type === "question" && item.majorNo === column.majorNo ? start + i : null).filter(Boolean);
+          values.push(indexes.length ? { formula: "SUM(" + indexes.map(col => hierarchy.getColumn(col).letter + excelRow).join(",") + ")" } : 0);
+        }
+      });
+      const totalCols = questionColumns.map((column,i) => column.type === "subtotal" ? 4+i : (column.type === "question" && !column.majorNo ? 4+i : null)).filter(Boolean);
+      values.push({ formula: totalCols.length ? "SUM(" + totalCols.map(col => hierarchy.getColumn(col).letter + excelRow).join(",") + ")" : "0" });
+      hierarchy.addRow(values);
+    });
+    hierarchy.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    hierarchy.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    hierarchy.columns = hierarchyHeaders.map((header,index) => ({ width: index < 3 ? 18 : 15 }));
+    hierarchy.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: hierarchyHeaders.length } };
+
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const url = URL.createObjectURL(blob);

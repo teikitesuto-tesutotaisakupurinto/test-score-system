@@ -26,7 +26,7 @@ function getSupabaseClient(){
 }
 async function getSession(){const {data,error}=await getSupabaseClient().auth.getSession();if(error)throw error;return data?.session||null;}
 async function getCurrentUser(){
- if(!APP_AUTH_CACHE.userPromise)APP_AUTH_CACHE.userPromise=(async()=>{const {data,error}=await getSupabaseClient().auth.getUser();if(error)throw error;return data?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
+ if(!APP_AUTH_CACHE.userPromise)APP_AUTH_CACHE.userPromise=(async()=>{const {data,error}=await getSupabaseClient().auth.getUser();if(error&&(error.name==="AuthSessionMissingError"||/auth session missing/i.test(error.message||"")))return null;if(error)throw error;return data?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
  return APP_AUTH_CACHE.userPromise;
 }
 async function getProfile(){

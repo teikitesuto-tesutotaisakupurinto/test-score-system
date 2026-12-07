@@ -59,9 +59,11 @@
 
   async function parseOffice(file) {
     const ext = getExtension(file.name);
-    if (typeof html2canvas !== "function") throw new Error("文書変換ライブラリが読み込まれていません。画面を再読み込みしてください。");
     if (ext === "docx") {
-      if (!window.mammoth) throw new Error("Word変換ライブラリが読み込まれていません。");
+      await Promise.all([
+        ensureLibrary("mammoth", LIBRARY_URLS.mammoth),
+        ensureLibrary("html2canvas", LIBRARY_URLS.html2canvas)
+      ]);
       const result = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
       if (!result.value || !result.value.trim()) throw new Error("Word文書から本文を読み取れませんでした。");
       return renderHtmlPages(result.value, file.name, "word");

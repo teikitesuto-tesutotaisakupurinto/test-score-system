@@ -583,7 +583,7 @@ async function scanQrAcrossPages(pages) {
       const fullData = baseContext.getImageData(0, 0, base.width, base.height);
       const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
       if (fullResult?.data) addValue(fullResult.data);
-      if (decoded.length) return decoded;
+      if (decoded.length && findStudentByQr(decoded)) return decoded;
     } catch (error) {
       console.warn("QR全体スキャンをスキップしました。", error);
     }

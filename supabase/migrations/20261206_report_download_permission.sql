@@ -14,7 +14,7 @@ BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'ログインが必要です。';
     END IF;
-    IF COALESCE(public.my_role()::text, '') NOT IN ('teacher', 'admin') THEN
+    IF COALESCE(public.my_role()::text, '') <> 'teacher' THEN
         RAISE EXCEPTION '先生権限が必要です。';
     END IF;
     IF p_enabled IS NULL THEN

@@ -262,13 +262,14 @@
 
 
         <div class="student-test-status-line">
-          <span class="student-test-status published">成績公開済み</span>
-          <span class="student-test-published-at">${escapeHtml(publishedAt)}</span>
+          ${test.results_published
+            ? '<span class="student-test-status published">成績公開済み</span><span class="student-test-published-at">' + escapeHtml(publishedAt) + '</span>'
+            : '<span class="student-test-status pending">結果公開待ち</span>'}
         </div>
 
-        <div class="student-test-actions">
-          <a href="/student/tests/result.html?test=${encodeURIComponent(test.id)}" class="btn btn-primary">成績・答案を見る</a>
-        </div>
+        ${test.results_published
+          ? '<div class="student-test-actions"><a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">成績・答案を見る</a></div>'
+          : ''}
 
       </article>
 

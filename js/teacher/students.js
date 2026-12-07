@@ -549,7 +549,7 @@ function createStudentRow(
       <td>
 
         <div class="student-row-actions">
-        <a href="/teacher/students/edit?id=${encodeURIComponent(student.id)}" class="btn">編集</a>
+        <a href="/admin/students/edit?id=${encodeURIComponent(student.id)}" class="btn">編集</a>
         <a href="/teacher/account-management" class="btn">アカウント管理</a>
         </div>
 

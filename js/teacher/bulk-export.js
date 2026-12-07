@@ -182,6 +182,8 @@
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "テスト成績システム";
     workbook.created = new Date();
+    // Excelを開いた際に小計・総計の数式を必ず再計算する。
+    workbook.calcProperties = { calcMode: "auto", fullCalcOnLoad: true, forceFullCalc: true };
     const maxScore = Number(rows[0].maxScore) || 0;
     const totals = rows.map(row => Number(row.total) || 0);
     const average = totals.reduce((a, b) => a + b, 0) / Math.max(1, totals.length);

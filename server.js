@@ -8,7 +8,7 @@ const CONFIG=fs.readFileSync(path.join(ROOT,"js/config.js"),"utf8");
 const SUPABASE_URL=(process.env.SUPABASE_URL||CONFIG.match(/const SUPABASE_URL\s*=\s*["']([^"']+)/)?.[1]||"").replace(/\/$/,"");
 const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUPABASE_PUBLISHABLE_KEY\s*=\s*["']([^"']+)/)?.[1]||"";
 if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("Supabase URL / Publishable Key is not configured.");
-const PUBLIC_PATHS=new Set(["/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
+const PUBLIC_PATHS=new Set(["/","/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
 const ADMIN_DENY_PREFIXES=["/admin/tests","/admin/answers","/admin/marking","/admin/results"];
 const ALIASES={
  "/admin":"/admin/index.html","/admin/":"/admin/index.html","/admin/accounts":"/admin/accounts/index.html","/admin/students":"/admin/students/index.html","/admin/classes":"/admin/classes/index.html","/admin/data-management":"/admin/data-management/index.html",
@@ -48,7 +48,7 @@ const server=http.createServer(async(req,res)=>{try{
   const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
  }
  if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
- if(PUBLIC_PATHS.has(pathname)||/\\.(?:css|js|mjs|svg|png|jpe?g|webp|ico|woff2?|pdf)$/i.test(pathname)){
+ if(PUBLIC_PATHS.has(pathname)||/\.(?:css|js|mjs|svg|png|jpe?g|webp|ico|woff2?|pdf)$/i.test(pathname)){
   const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
   return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
  }

@@ -9,6 +9,7 @@ const SUPABASE_URL=(process.env.SUPABASE_URL||CONFIG.match(/const SUPABASE_URL\s
 const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUPABASE_PUBLISHABLE_KEY\s*=\s*["']([^"']+)/)?.[1]||"";
 if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("Supabase URL / Publishable Key is not configured.");
 const PUBLIC_PATHS=new Set(["/","/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
+const PUBLIC_ASSETS=new Set(["/css/common.css","/css/login.css","/js/config.js","/js/auth.js","/js/login.js","/js/admin-login.js"]);
 const ADMIN_DENY_PREFIXES=["/admin/tests","/admin/answers","/admin/marking","/admin/results"];
 const ALIASES={
  "/admin":"/admin/index.html","/admin/":"/admin/index.html","/admin/accounts":"/admin/accounts/index.html","/admin/students":"/admin/students/index.html","/admin/classes":"/admin/classes/index.html","/admin/data-management":"/admin/data-management/index.html",
@@ -34,7 +35,7 @@ async function validateSession(req,res){const cookies=parseCookies(req.headers.c
  const profile=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(userResult.data.id),access);if(!profile.response.ok||!Array.isArray(profile.data)||!profile.data[0])return null;
  return {user:userResult.data,role:profile.data[0].role==="admin"?"teacher":profile.data[0].role,access};
 }
-function roleAllowed(urlPath,role){if(urlPath==="/admin"||urlPath.startsWith("/admin/"))return role==="teacher";if(urlPath==="/teacher"||urlPath.startsWith("/teacher/"))return role==="teacher";if(urlPath==="/student"||urlPath.startsWith("/student/"))return role==="student";return role==="teacher"||role==="student";}
+function roleAllowed(urlPath,role){if(urlPath.startsWith("/js/teacher/")||urlPath.startsWith("/js/admin-")||urlPath.startsWith("/admin")||urlPath.startsWith("/teacher"))return role==="teacher";if(urlPath.startsWith("/js/student/")||urlPath.startsWith("/student"))return role==="student";if(urlPath.startsWith("/css/teacher/"))return role==="teacher";if(urlPath.startsWith("/css/student/"))return role==="student";return role==="teacher"||role==="student";}
 function resolveFile(urlPath){if(Object.hasOwn(ALIASES,urlPath))return path.join(ROOT,ALIASES[urlPath]);let clean=decodeURIComponent(urlPath.split("?")[0]);if(clean==="/")return path.join(ROOT,"index.html");let target=path.resolve(ROOT,"."+clean);if(!target.startsWith(ROOT+path.sep)&&target!==ROOT)return null;if(fs.existsSync(target)&&fs.statSync(target).isFile())return target;if(!path.extname(target)){for(const candidate of [target+".html",path.join(target,"index.html")])if(fs.existsSync(candidate)&&fs.statSync(candidate).isFile())return candidate;}return null;}
 const server=http.createServer(async(req,res)=>{try{
  const parsed=new URL(req.url,"http://localhost"),pathname=decodeURIComponent(parsed.pathname);
@@ -48,7 +49,12 @@ const server=http.createServer(async(req,res)=>{try{
   const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
  }
  if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
- if(PUBLIC_PATHS.has(pathname)||/\.(?:css|js|mjs|svg|png|jpe?g|webp|ico|woff2?|pdf)$/i.test(pathname)){
+ if(PUBLIC_PATHS.has(pathname)||PUBLIC_ASSETS.has(pathname)){
+  const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+  return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
+ }
+ if(/\.(?:css|js|mjs|svg|png|jpe?g|webp|ico|woff2?|pdf)$/i.test(pathname)){
+  const assetSession=await validateSession(req,res);if(!assetSession||!roleAllowed(pathname,assetSession.role))return forbidden(res,"この機能ファイルを取得する権限がありません。ログイン状態と利用権限を確認してください。");
   const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
   return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
  }

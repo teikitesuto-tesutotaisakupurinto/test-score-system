@@ -454,21 +454,22 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student) {
 
   const uploadedPaths = [originalPath];
   try {
-    for (let index = 0; index < parsed.length; index++) {
-      const page = parsed[index], pageNo = index + 1;
+    const pageRows = await Promise.all(parsed.map(async (page, index) => {
+      const pageNo = index + 1;
       const path = [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.png`].join("/");
       const { error } = await DB.storage.from("test-files").upload(path, page.blob, {
         contentType: "image/png", cacheControl: "3600", upsert: false
       });
       if (error) throw error;
       uploadedPaths.push(path);
-      const { error: pageError } = await DB.from("answer_sheet_pages").insert({
+      return {
         answer_sheet_id: answer.id, page_no: pageNo, file_path: path,
         file_type: "image/png", original_name: page.sourcePath || page.name || file.name,
         width_px: Number(page.width) || null, height_px: Number(page.height) || null
-      });
-      if (pageError) throw pageError;
-    }
+      };
+    }));
+    const { error: pageRowsError } = await DB.from("answer_sheet_pages").insert(pageRows);
+    if (pageRowsError) throw pageRowsError;
     // QRで自動特定した生徒だけを登録時点で紐付ける。
     const { error: matchError } = await DB.from("answer_sheets").update({
       student_id: student.id, qr_value: qrValues?.[0] || student.student_no || null, status: "matched"

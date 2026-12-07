@@ -107,7 +107,7 @@ services:
         destination: /teacher/index.html
       - type: rewrite
         source: /student
-        destination: /student/tests/index.html
+        destination: /student/index.html
       - type: rewrite
         source: /login
         destination: /login.html

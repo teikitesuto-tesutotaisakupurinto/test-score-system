@@ -1,0 +1,8 @@
+{
+  "name": "test-score-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authenticated test scoring management application",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "check": "node --check server.js" }
+}

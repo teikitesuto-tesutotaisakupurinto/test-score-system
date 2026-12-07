@@ -1146,20 +1146,19 @@
       );
 
 
-    pageBoxes.forEach(
-      box => {
-
-        // 生徒向け答案には採点記号（○・×・△・◎・ペン）を一切描画しない。
-        // 点数は、先生が明示的に設定した小計枠・総点枠の内側だけに表示する。
-        const role = String(box.box_role || "").trim();
-        if (role === "subtotal" || role === "total") {
-          const score = calculateConfiguredBoxScore(box);
-          if (score != null) drawScore(context, box, score);
-        }
-
+    pageBoxes.forEach(box => {
+      const role = String(box.box_role || "").trim();
+      if (role === "subtotal" || role === "total") {
+        const score = calculateConfiguredBoxScore(box);
+        if (score != null) drawScore(context, box, score);
       }
-    );
+    });
 
+    // 保存済みの採点記号を、その記号が属する解答欄のページに描画する。
+    const pageBoxIds = new Set(pageBoxes.map(box => box.id));
+    marks
+      .filter(mark => mark.layout_box_id && pageBoxIds.has(mark.layout_box_id))
+      .forEach(mark => drawMark(context, mark));
 
     return canvas;
 

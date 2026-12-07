@@ -21,16 +21,16 @@
  const menus={
   teacher:[["採点ホーム","/teacher"],["答案登録・照合","/teacher/answers/upload"],["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],["結果総括表","/teacher/results/summary"],["答案返却","/teacher/results/return"]],
   management:[
-   ["生徒アカウント管理","/admin/accounts/index.html"],
-   ["アカウント操作履歴","/admin/accounts/index.html#events"],
-   ["生徒情報管理","/admin/students/index.html"],
-   ["生徒登録","/admin/students/new.html"],
-   ["生徒CSV一括登録","/admin/students/import.html"],
-   ["クラス管理","/admin/classes/index.html"],
-   ["クラス新規登録","/admin/classes/new.html"],
-   ["データ管理・削除","/admin/data-management/index.html"],
-   ["選択テストデータ削除","/admin/data-management/index.html#single"],
-   ["全テストデータ削除","/admin/data-management/index.html#all"]
+   ["生徒アカウント管理","/admin/accounts"],
+   ["アカウント操作履歴","/admin/accounts#events"],
+   ["生徒情報管理","/admin/students"],
+   ["生徒登録","/admin/students/new"],
+   ["生徒CSV一括登録","/admin/students/import"],
+   ["クラス管理","/admin/classes"],
+   ["クラス新規登録","/admin/classes/new"],
+   ["データ管理・削除","/admin/data-management"],
+   ["選択テストデータ削除","/admin/data-management#single"],
+   ["全テストデータ削除","/admin/data-management#all"]
   ],
   student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]]
  };

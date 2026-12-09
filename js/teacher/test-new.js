@@ -255,7 +255,7 @@ async function createTest(
      */
 
     location.href =
-      `/admin/tests/pages?test=${encodeURIComponent(
+      `/teacher/tests/pages?test=${encodeURIComponent(
         data.id
       )}`;
 

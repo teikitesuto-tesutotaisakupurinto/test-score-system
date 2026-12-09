@@ -86,7 +86,7 @@
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: [] }
+        pagebreak: { mode: ["css", "legacy"] }
       }).from(report).save();
     } catch (error) {
       console.error("student report pdf:", error);
@@ -103,7 +103,7 @@
   function buildStudentReportElement() {
     const report = document.createElement("article");
     report.className = "formal-student-report";
-    report.style.cssText = "width:794px;height:1123px;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:hidden;";
+    report.style.cssText = "width:794px;min-height:1123px;height:auto;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:hidden;";
     const excluded = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
     const isAnswerBox = box => {
       const role = String(box.box_role || "answer").trim();
@@ -135,7 +135,7 @@
           const marker = bucket === ownBucket ? " ★" : "";
           return `<div class="dist-row"><span class="dist-name">${label}${marker}</span><span class="dist-score">${count}人</span><span class="dist-bar"><i style="width:${count / maxBucket * 100}%"></i></span></div>`;
         }).join("")
-      : answerBoxes.slice(0, 24).map((box, index) => {
+      : answerBoxes.map((box, index) => {
           const score = scoreMap.get(box.id) ?? 0;
           const points = readBoxPoints(box.points);
           const pct = points > 0 ? Math.max(0, Math.min(100, score / points * 100)) : 0;
@@ -174,17 +174,17 @@
       <div class="date">${date(new Date().toISOString())}</div>
       <div class="brand">成績表</div>
       <table class="meta">
-        <tr><th>教場</th><th>学年</th><th>クラス</th><th>氏名</th><th>在学校</th></tr>
-        <tr><td>—</td><td>${safe(student.grade || test.grade)}</td><td>${safe(student.class_name || test.class_name)}</td><td>${safe(student.name || "生徒")}</td><td>${safe(school)}</td></tr>
+        <tr><th>学年</th><th>クラス</th><th>氏名</th><th>学校</th></tr>
+        <tr><td>${safe(student.grade || test.grade)}</td><td>${safe(student.class_name || test.class_name)}</td><td>${safe(student.name || "生徒")}</td><td>${safe(school)}</td></tr>
       </table>
       <div class="testline">テスト名　${safe(test.name)}</div>
       <div class="testdate">実施日　${date(test.test_date)}</div>
       <h2>●今回の成績</h2>
       <table class="scoretable">
         <thead><tr><th>科目</th><th>配点</th><th>得点</th><th>受験者平均点</th><th>偏差値</th><th>順位 / 受験者数</th></tr></thead>
-        <tbody><tr><td>${safe(test.subject || "—")}</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${reportStats?.average_score == null ? "—" : fmt(reportStats.average_score)}</td><td>${standard}</td><td>${reportStats?.student_rank == null || !reportStats?.examinee_count ? "—" : fmt(reportStats.student_rank) + " / " + fmt(reportStats.examinee_count)}</td></tr><tr class="total"><td>総合計</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${reportStats?.average_score == null ? "—" : fmt(reportStats.average_score)}</td><td>${standard}</td><td>${reportStats?.student_rank == null || !reportStats?.examinee_count ? "—" : fmt(reportStats.student_rank) + " / " + fmt(reportStats.examinee_count)}</td></tr></tbody>
+        <tbody><tr class="total"><td>${safe(test.subject || "総合")}</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${reportStats?.average_score == null ? "—" : fmt(reportStats.average_score)}</td><td>${standard}</td><td>${reportStats?.student_rank == null || !reportStats?.examinee_count ? "—" : fmt(reportStats.student_rank) + " / " + fmt(reportStats.examinee_count)}</td></tr></tbody>
       </table>
-      <h2>●度数分布表　（受験者の得点分布・★は本人の位置）</h2>
+      <h2>${distribution.length ? "●得点分布（★は本人の位置）" : "●設問別得点"}</h2>
       <div class="distribution">${rows || '<div>設問別データはありません。</div>'}</div>
       <h2 style="margin-top:14px">◆あなたの過去の成績推移</h2>
       <table class="trend"><thead><tr><th>テスト名称</th><th>実施日</th><th>得点</th><th>偏差値</th></tr></thead><tbody><tr><td>${safe(test.name)}</td><td>${date(test.test_date)}</td><td>${fmt(total)} / ${fmt(max)}</td><td>${standard}</td></tr><tr><td colspan="4">${safe(trendText)}</td></tr></tbody></table>

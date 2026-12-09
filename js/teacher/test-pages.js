@@ -3957,9 +3957,9 @@ instruction:
     const params = new URLSearchParams(window.location.search);
     const testId = params.get("test") || selectedTestId;
     if (testId) {
-      window.location.href = "/admin/tests/preview?test=" + encodeURIComponent(testId);
+      window.location.href = "/teacher/tests/preview?test=" + encodeURIComponent(testId);
     } else {
-      window.location.href = "/admin/tests";
+      window.location.href = "/teacher/tests";
     }
   }
 

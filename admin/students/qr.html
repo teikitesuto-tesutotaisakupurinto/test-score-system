@@ -1,0 +1,240 @@
+
+<!doctype html>
+<html lang="ja">
+
+<head>
+
+<meta charset="utf-8">
+
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+>
+
+<title>
+  生徒QR発行 - テスト成績システム
+</title>
+
+<link
+  rel="stylesheet"
+  href="/css/common.css?v=20261126layout"
+>
+
+<style>
+.qr-main{max-width:1200px;margin:0 auto;padding:22px}
+.page-header{margin-bottom:18px}.page-header h1{margin:0;font-size:24px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px}
+.filter-panel{background:#fff;border:1px solid #d5dbe0;padding:16px;margin:0 0 16px}
+.filter-panel h2{font-size:17px;margin:0 0 12px}
+.filter-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,1fr) minmax(220px,1.5fr);gap:12px}
+.filter-row label,.logo-controls label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:400}
+.filter-row select,.filter-row input,.logo-controls input[type=text]{width:100%;min-height:38px;padding:7px;border:1px solid #cbd2d9;background:#fff;font:inherit}
+.filter-row select[multiple]{height:100px}
+.selection-tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.selection-tools strong{margin-left:auto;font-size:13px;font-weight:400}
+.student-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;max-height:260px;overflow:auto;border:1px solid #e0e4e8;padding:10px}
+.student-choice{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;padding:5px;font-weight:400}
+.student-choice span{overflow-wrap:anywhere}
+.filter-note,.filter-empty{font-size:12px;color:#667085;margin:9px 0 0}
+.logo-settings-row{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.logo-preview{width:180px;height:90px;border:1px dashed #b8c1cc;background:#f8fafc;display:flex;align-items:center;justify-content:center;color:#667085;font-size:12px;overflow:hidden}
+.logo-preview img{max-width:100%;max-height:100%;object-fit:contain}
+.logo-preview.has-image{border-style:solid;background:#fff}
+.logo-controls{flex:1;min-width:260px;display:grid;gap:8px}
+.status{padding:10px 12px;margin-bottom:15px;background:#f5f6f7;border:1px solid #d5dbe0;font-size:13px;font-weight:400}
+.status.error{color:#b42318}
+.qr-grid{display:none}
+.qr-print-sheets{position:absolute;left:-20000px;top:0}
+.qr-print-page{box-sizing:border-box;width:794px;height:1123px;margin:0;padding:0;background:#fff;display:grid;grid-template-rows:repeat(3,374.333px);overflow:hidden;break-after:page;page-break-after:always;font-family:"Noto Sans JP","Yu Gothic","Meiryo",sans-serif;font-weight:400!important}
+.qr-print-band{box-sizing:border-box;position:relative;width:794px;height:374.333px;min-height:374.333px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden;background:#fff;font-weight:400!important}
+.qr-print-header{box-sizing:border-box;position:relative;width:794px;height:90.72px;flex:0 0 90.72px;margin:0;padding:0;font-weight:400!important}
+.qr-print-header-left{position:absolute;left:75.6px;top:0;width:300px;height:75.6px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5mm;font-weight:400!important}
+.qr-print-logo{width:132.3px;height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:flex-start;overflow:hidden}
+.qr-print-logo img{display:block;max-width:132.3px;max-height:40px;width:auto;height:auto;object-fit:contain;object-position:left center}
+.qr-print-test-name{box-sizing:border-box;width:255px;height:18px;margin:0;font-size:13px;line-height:18px;font-weight:400!important;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#000}
+.qr-print-student-meta{box-sizing:border-box;position:absolute;left:376px;right:auto;top:0;width:190px;height:75.6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;font-size:8.5px;line-height:1.2;color:#000;font-weight:400!important}
+.qr-print-student-meta div{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400!important}
+.qr-print-label-grid{box-sizing:border-box;width:642.52px;height:264.57px;display:grid;grid-template-columns:repeat(5,113.39px);grid-template-rows:repeat(3,75.59px);column-gap:18.9px;row-gap:18.9px;justify-content:center;align-content:center;margin:0}
+.qr-print-sticker{box-sizing:border-box;width:113.39px;height:75.59px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7.5px;padding:3.78px;border:0;background:#fff;color:#000;overflow:hidden;font-weight:400!important}
+.qr-print-code{box-sizing:border-box;width:44px;height:44px;flex:0 0 44px;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff}
+.qr-print-code svg{display:block!important;width:44px!important;height:44px!important;max-width:44px!important;max-height:44px!important;shape-rendering:crispEdges}
+.qr-print-text{box-sizing:border-box;width:49px;height:68px;display:flex;flex:0 0 49px;flex-direction:column;align-items:flex-start;justify-content:center;overflow:hidden;color:#000;font-weight:400!important}
+.qr-print-no{font-size:8px;line-height:1.15;font-weight:400!important;max-width:100%;overflow-wrap:anywhere;word-break:break-all}
+.qr-print-name{font-size:9px;line-height:1.15;font-weight:400!important;max-width:100%;max-height:34px;margin-top:3px;overflow:hidden;overflow-wrap:anywhere;word-break:break-all}
+.qr-print-page *{font-weight:400!important}
+@media(max-width:700px){.filter-row,.student-choices{grid-template-columns:1fr}.selection-tools strong{margin-left:0}}
+@media print{@page{size:A4 portrait;margin:0}html,body{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{width:210mm!important;margin:0!important;padding:0!important;background:#fff!important}body *{visibility:hidden!important}#qrPrintSheets,#qrPrintSheets *{visibility:visible!important}#qrPrintSheets{display:block!important;position:absolute!important;left:0!important;top:0!important;width:210mm!important}.qr-print-page{width:210mm!important;height:297mm!important;margin:0!important;break-after:page;page-break-after:always}.qr-print-band{width:210mm!important;height:99mm!important}.qr-print-header{width:210mm!important;height:24mm!important;flex-basis:24mm!important}.qr-print-label-grid{width:170mm!important;height:70mm!important}.qr-print-sticker{width:30mm!important;height:20mm!important}}
+</style>
+
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+</head>
+
+
+<body>
+
+
+<header class="topbar">
+
+  <div class="system-name">
+    テスト成績システム
+  </div>
+
+
+  <div class="topbar-space"></div>
+
+
+  <span id="teacherName">
+    -
+  </span>
+
+
+  <button
+    id="logoutButton"
+    class="logout-button"
+    type="button"
+  >
+    ログアウト
+  </button>
+
+</header>
+
+
+<main class="qr-main">
+
+
+<div class="page-header">
+
+  <h1>
+    生徒QR発行
+  </h1>
+
+
+
+
+</div>
+
+
+<div class="toolbar">
+
+
+<a
+  href="/admin"
+  class="btn"
+>
+  ホーム
+</a>
+
+
+<a
+  href="/admin/students"
+  class="btn"
+>
+  生徒一覧
+</a>
+
+
+<button
+  id="reloadButton"
+  class="btn"
+  type="button"
+>
+  更新
+</button>
+
+
+<button
+  id="printButton"
+  class="btn btn-primary"
+  type="button"
+>
+  PDFを作成
+</button>
+
+
+</div>
+
+
+<section class="filter-panel logo-settings">
+<h2>塾ロゴ・印刷テスト名</h2>
+<div class="logo-settings-row">
+  <div id="logoPreview" class="logo-preview">ロゴ未登録</div>
+  <div class="logo-controls">
+    <label for="logoFile">塾ロゴ画像</label>
+    <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp">
+    <div class="selection-tools">
+      <button id="saveLogoButton" class="btn btn-primary" type="button">ロゴを保存</button>
+      <button id="deleteLogoButton" class="btn" type="button">ロゴを削除</button>
+    </div>
+    <label for="testName">テスト名</label>
+    <input id="testName" type="text" maxlength="80" >
+
+  </div>
+</div>
+</section>
+
+<section class="filter-panel">
+<h2>印刷する生徒を絞り込む</h2>
+<div class="filter-row">
+<label>学年<select id="gradeFilter"><option value="">すべての学年</option></select></label>
+<label>クラス<select id="classFilter" multiple size="4"></select></label>
+<label>生徒検索<input id="studentSearch" type="search" placeholder="生徒番号・氏名・クラス"></label>
+</div>
+<div class="selection-tools"><button id="selectVisibleButton" class="btn" type="button">表示中をすべて選択</button><button id="clearSelectionButton" class="btn" type="button">選択をすべて解除</button><strong id="selectionCount">選択中：0名</strong></div>
+<div id="studentChoices" class="student-choices"></div>
+
+</section>
+
+<div
+  id="status"
+  class="status"
+>
+  生徒一覧を取得しています...
+</div>
+
+
+<section
+  id="qrGrid"
+  class="qr-grid"
+>
+
+  <div class="empty">
+    読み込み中...
+  </div>
+
+</section>
+
+
+<div id="qrPrintSheets" hidden aria-hidden="true"></div>
+
+
+
+</main>
+
+
+<script
+  src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+></script>
+
+
+
+
+
+<script
+  src="/js/config.js?v=20261116"
+></script>
+
+
+<script
+  src="/js/auth.js?v=20261126"
+></script>
+
+
+<script src="/js/lib/qrcode.js?v=20261128local1"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="/js/teacher/qr.js?v=20261206-qr-gothic-underlogo5"></script>
+
+
+<script src="/js/common-sidebar.js?v=20261126layout"></script>
+</body>
+
+</html>

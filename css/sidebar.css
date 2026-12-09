@@ -116,3 +116,7 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
 .app-sidebar-link.active .app-sidebar-icon{font-variation-settings:"FILL" 1}
 .app-sidebar-admin-entry,.app-sidebar-logout{font-size:14px}
 .app-sidebar-logout{display:flex;align-items:center;gap:12px}
+
+/* All direct page-level main elements reserve space for the shared drawer. */
+@media(min-width:701px){body.has-app-sidebar:not(.app-sidebar-collapsed)>main{margin-left:270px!important;width:calc(100% - 270px)!important;min-width:0}body.has-app-sidebar.app-sidebar-collapsed>main{margin-left:0!important;width:100%!important}}
+@media(max-width:700px){body.has-app-sidebar>main{margin-left:0!important;width:100%!important}}

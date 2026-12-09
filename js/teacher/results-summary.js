@@ -612,6 +612,7 @@ async function loadBoxes() {
     new Set([
       "QR",
       "氏名",
+      "生徒番号",
       "合計",
       "小計"
     ]);
@@ -621,11 +622,11 @@ async function loadBoxes() {
     (data || [])
       .filter(box => {
         if (String(box.box_type || "").trim().toLowerCase() !== "answer") return false;
-        const role = String(box.box_role || "").trim();
+        const role = String(box.box_role || "answer").trim();
         const label = String(box.label || "").trim();
-        return (role || "answer") === "answer" &&
+        return ["answer", "minor"].includes(role) &&
           !excluded.has(label) &&
-          !/^(大問|小問|問[0-9])/.test(label);
+          !/^大問/.test(label);
       });
 
 }

@@ -10,7 +10,8 @@ const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUP
 if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("Supabase URL / Publishable Key is not configured.");
 const PUBLIC_PATHS=new Set(["/","/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
 const PUBLIC_ASSETS=new Set(["/css/common.css","/css/login.css","/js/config.js","/js/auth.js","/js/login.js","/js/admin-login.js"]);
-const ADMIN_DENY_PREFIXES=["/admin/tests","/admin/answers","/admin/marking","/admin/results"];
+const ADMIN_DENY_PREFIXES=["/admin/answers","/admin/marking","/admin/results"];
+const LEGACY_ADMIN_TEST_REDIRECTS={"/admin/tests":"/teacher/tests","/admin/tests/":"/teacher/tests","/admin/tests/new":"/teacher/tests/new","/admin/tests/edit":"/teacher/tests/edit","/admin/tests/layout":"/teacher/tests/layout","/admin/tests/pages":"/teacher/tests/pages","/admin/tests/points":"/teacher/tests/points","/admin/tests/model-answer":"/teacher/tests/model-answer","/admin/tests/preview":"/teacher/tests/preview","/admin/tests/publish":"/teacher/tests/publish"};
 const ALIASES={
  "/admin":"/admin/index.html","/admin/":"/admin/index.html","/admin/accounts":"/admin/accounts/index.html","/admin/students":"/admin/students/index.html","/admin/classes":"/admin/classes/index.html","/admin/data-management":"/admin/data-management/index.html",
  "/admin/login":"/admin/login.html","/admin/login/":"/admin/login.html","/403":"/403.html",
@@ -73,6 +74,7 @@ const server=http.createServer(async(req,res)=>{try{
   const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
  }
  if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+  if(Object.hasOwn(LEGACY_ADMIN_TEST_REDIRECTS,pathname)){res.writeHead(302,{Location:LEGACY_ADMIN_TEST_REDIRECTS[pathname]+parsed.search, "Cache-Control":"no-store"});return res.end();}
  if(PUBLIC_ASSETS.has(pathname))return serveCachedAsset(res,pathname);
  if(PUBLIC_PATHS.has(pathname)){
   const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});

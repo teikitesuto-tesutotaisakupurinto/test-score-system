@@ -32,7 +32,7 @@
   teacher:[
    ["ホーム","/teacher","dashboard"],
    ["答案を登録","/teacher/answers/upload","upload_file"],
-   ["答案を確認","/teacher/answers/processing","fact_check"],
+   ["答案確認・枠設定","/teacher/answers/processing","fact_check"],
    ["採点","/teacher/marking","edit_note"],
    ["成績一覧","/teacher/results/summary","assessment"],
    ["答案返却","/teacher/results/return","assignment_return"]
@@ -63,17 +63,17 @@
   const items=menus[managementMode?"management":role]||[];
   nav.innerHTML=items.map(([label,url,symbol])=>{const target=url.split("#")[0].replace(/\/$/,"");const active=current===target||current.startsWith(target+"/");return '<a class="app-sidebar-link '+(active?"active":"")+'" href="'+url+'">'+icon(symbol)+'<span class="app-sidebar-link-label">'+label+'</span></a>';}).join("");
   if(role==="teacher"&&!managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-admin-entry" type="button" data-open-admin-console>'+icon("admin_panel_settings")+'<span class="app-sidebar-link-label">管理コンソール</span></button>');
-  if(managementMode)nav.insertAdjacentHTML("beforeend",'<a class="app-sidebar-link app-sidebar-return" href="/teacher">'+icon("arrow_back")+'<span class="app-sidebar-link-label">採点画面へ戻る</span></a>');
+  if(managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-return" type="button" data-return-marking>'+icon("arrow_back")+'<span class="app-sidebar-link-label">採点画面へ戻る</span></button>');
   nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>'+icon("logout")+'<span class="app-sidebar-link-label">ログアウト</span></button>');
  };
  root.addEventListener("click",async event=>{
   const adminButton=event.target.closest("[data-open-admin-console]");
   if(adminButton){
    const ok=window.confirm("管理コンソールを別のタブで開きます。現在の採点画面はこのタブに残ります。よろしいですか？");
-   if(ok)window.open("/admin","_blank","noopener,noreferrer");
+   if(ok)window.open("/admin","_blank");
    return;
   }
-  const button=event.target.closest("[data-app-logout]");if(!button)return;
+  const returnButton=event.target.closest("[data-return-marking]");\n  if(returnButton){\n   try{if(window.opener&&!window.opener.closed){window.opener.focus();return;}}catch(error){}\n   window.open("/teacher","_blank");\n   return;\n  }\n  const button=event.target.closest("[data-app-logout]");if(!button)return;
   button.disabled=true;button.querySelector(".app-sidebar-link-label").textContent="ログアウト中...";
   if(typeof window.logout==="function")await window.logout();else location.replace("/login");
  });

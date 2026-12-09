@@ -16,7 +16,7 @@
   <button class="app-menu-toggle" id="appMenuToggle" type="button" aria-label="メニューを閉じる" aria-expanded="true"><span></span><span></span><span></span></button>
   <div class="app-sidebar-backdrop" id="appSidebarBackdrop"></div>
   <aside class="app-sidebar-drawer" id="appSidebarDrawer" aria-hidden="false">
-   <div class="app-sidebar-brand"><span class="app-sidebar-brand-name">テスト成績システム</span><span class="app-sidebar-brand-mark material-symbols-rounded" aria-hidden="true">grading</span></div>
+   <div class="app-sidebar-brand"><span class="app-sidebar-brand-name">テスト成績システム</span></div>
    <nav id="appSidebarLinks" aria-label="メインメニュー"></nav>
   </aside>`;
  document.body.appendChild(root);document.body.classList.add("has-app-sidebar");

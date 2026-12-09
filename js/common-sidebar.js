@@ -24,6 +24,16 @@
    <nav id="appSidebarLinks" aria-label="メインメニュー"></nav>
   </aside>`;
  document.body.appendChild(root);document.body.classList.add("has-app-sidebar");
+ // Remove an accidental leading standalone ">" text node left by legacy page markup.
+ for(const node of Array.from(document.body.childNodes)){
+  if(node.nodeType===Node.TEXT_NODE&&!node.textContent.trim())continue;
+  if(node.nodeType===Node.TEXT_NODE&&node.textContent.trim().startsWith(">")){
+   node.textContent=node.textContent.replace(/^\\s*>\\s?/,"");
+   if(!node.textContent.trim())node.remove();
+  }
+  break;
+ }
+
  const toggle=root.querySelector("#appMenuToggle"),drawer=root.querySelector("#appSidebarDrawer"),backdrop=root.querySelector("#appSidebarBackdrop"),nav=root.querySelector("#appSidebarLinks");
  const desktop=()=>window.matchMedia("(min-width:701px)").matches;
  const setOpen=value=>{root.classList.toggle("is-open",value);document.body.classList.toggle("app-sidebar-collapsed",!value);toggle.setAttribute("aria-expanded",String(value));toggle.setAttribute("aria-label",value?"メニューを閉じる":"メニューを開く");drawer.setAttribute("aria-hidden",String(!value));};

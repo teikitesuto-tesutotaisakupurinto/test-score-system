@@ -106,9 +106,9 @@
     report.style.cssText = "width:794px;height:1123px;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:hidden;";
     const excluded = new Set(["QR", "氏名", "小計", "合計"]);
     const isAnswerBox = box => {
-      const role = String(box.box_role || "answer");
+      const role = String(box.box_role || "answer").trim();
       const label = String(box.label || "").trim();
-      return (role || "answer") === "answer" && !excluded.has(label);
+      return ["answer", "minor"].includes(role) && !excluded.has(label) && !/^大問/.test(label);
     };
     const answerBoxes = boxes.filter(isAnswerBox);
     const scoreMap = new Map(scores.map(row => [row.layout_box_id, Number(row.score) || 0]));
@@ -692,7 +692,7 @@
     boxes =
       (data || []).filter(box => {
         const role = String(box.box_role || "").trim();
-        return ["answer", "subtotal", "total"].includes(role);
+        return ["answer", "minor", "subtotal", "total"].includes(role);
       });
 
   }

@@ -11,19 +11,19 @@
 <body class="admin-console-page">
 <header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="teacherName">-</span><button id="logoutButton" class="logout-button" type="button">ログアウト</button></header>
 <main class="account-page">
-  <div class="account-page-heading"><div><div class="eyebrow">ACCOUNT MANAGEMENT</div><h1>生徒アカウント管理</h1><p>生徒のログインアカウント作成・パスワード再設定・操作履歴を管理します。</p></div><button id="refreshAccounts" class="account-button secondary">再読み込み</button></div>
+  <div class="account-page-heading"><div><div class="eyebrow">ACCOUNT MANAGEMENT</div><h1>生徒アカウント管理</h1></div><button id="refreshAccounts" class="account-button secondary">再読み込み</button></div>
   <section class="account-metrics">
     <article class="metric-card"><span>登録生徒数</span><strong id="totalCount">-</strong></article>
     <article class="metric-card"><span>ログイン設定済み</span><strong id="linkedCount">-</strong></article>
     <article class="metric-card"><span>未設定</span><strong id="unlinkedCount">-</strong></article>
   </section>
   <section class="account-panel">
-    <div class="panel-heading"><div><h2>生徒アカウント</h2><p>アカウント状態を確認し、必要な操作を行えます。</p></div><input id="accountSearch" type="search" placeholder="生徒番号・氏名で検索"></div>
+    <div class="panel-heading"><div><h2>生徒アカウント</h2></div><input id="accountSearch" type="search" placeholder="生徒番号・氏名で検索"></div>
     <div class="account-table-wrap"><table class="account-table"><thead><tr><th>生徒番号</th><th>氏名</th><th>学年・クラス</th><th>ログイン状態</th><th>操作</th></tr></thead><tbody id="accountRows"><tr><td colspan="5" class="empty">読み込み中...</td></tr></tbody></table></div>
     <p id="accountMessage" class="account-message" aria-live="polite"></p>
   </section>
   <section class="account-panel" id="events">
-    <div class="panel-heading"><div><h2>操作履歴</h2><p>アカウント作成・パスワード再設定の記録です。パスワードそのものは保存しません。</p></div></div>
+    <div class="panel-heading"><div><h2>操作履歴</h2></div></div>
     <div class="account-table-wrap"><table class="account-table"><thead><tr><th>日時</th><th>生徒</th><th>操作</th><th>実行者</th></tr></thead><tbody id="eventRows"><tr><td colspan="4" class="empty">読み込み中...</td></tr></tbody></table></div>
   </section>
 </main>

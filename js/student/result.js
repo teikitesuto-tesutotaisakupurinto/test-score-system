@@ -103,7 +103,7 @@
   function buildStudentReportElement() {
     const report = document.createElement("article");
     report.className = "formal-student-report";
-    report.style.cssText = "width:794px;min-height:1123px;height:auto;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:hidden;";
+    report.style.cssText = "width:794px;min-height:1123px;height:auto;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:visible;";
     const excluded = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
     const isAnswerBox = box => {
       const role = String(box.box_role || "answer").trim();

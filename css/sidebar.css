@@ -105,3 +105,14 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
  body.has-app-sidebar.app-sidebar-collapsed>.account-page{margin-left:0!important;width:100%!important}
 }
 @media(max-width:700px){body.has-app-sidebar>.account-page{margin-left:0!important;width:100%!important}}
+
+/* Google Material Symbols：サイドバーの全メニューで統一 */
+.app-sidebar-brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app-sidebar-brand-name{min-width:0}
+.app-sidebar-brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:#e8f0f7;color:#17649a;font-size:23px}
+.app-sidebar-link{gap:12px;width:100%;text-align:left;line-height:1.45}
+.app-sidebar-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 21px;width:21px;height:21px;font-size:21px;line-height:1;font-weight:400;font-style:normal;white-space:nowrap;direction:ltr;font-feature-settings:"liga";-webkit-font-feature-settings:"liga";-webkit-font-smoothing:antialiased}
+.app-sidebar-link-label{min-width:0;flex:1}
+.app-sidebar-link.active .app-sidebar-icon{font-variation-settings:"FILL" 1}
+.app-sidebar-admin-entry,.app-sidebar-logout{font-size:14px}
+.app-sidebar-logout{display:flex;align-items:center;gap:12px}

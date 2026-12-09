@@ -689,10 +689,10 @@
     }
 
 
-    boxes =
-      (data || []).filter(box => {
-        const role = String(box.box_role || "").trim();
-        return ["answer", "minor", "subtotal", "total"].includes(role);
+    boxes = (data || []).filter(box => {
+        const type = String(box.box_type || "answer").trim().toLowerCase();
+        const role = String(box.box_role || "answer").trim().toLowerCase();
+        return type === "answer" && ["answer", "minor", "subtotal", "total"].includes(role);
       });
 
   }

@@ -120,3 +120,12 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
 /* All direct page-level main elements reserve space for the shared drawer. */
 @media(min-width:701px){body.has-app-sidebar:not(.app-sidebar-collapsed)>main{margin-left:270px!important;width:calc(100% - 270px)!important;min-width:0}body.has-app-sidebar.app-sidebar-collapsed>main{margin-left:0!important;width:100%!important}}
 @media(max-width:700px){body.has-app-sidebar>main{margin-left:0!important;width:100%!important}}
+
+/* Desktop drawer must not place a full-screen backdrop over the working area. */
+@media(min-width:701px){
+  #appSidebarRoot .app-sidebar-backdrop{display:none!important}
+}
+@media(max-width:700px){
+  #appSidebarRoot.is-open .app-sidebar-backdrop{display:block;opacity:1;visibility:visible}
+  #appSidebarRoot:not(.is-open) .app-sidebar-backdrop{opacity:0;visibility:hidden}
+}

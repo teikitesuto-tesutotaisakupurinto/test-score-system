@@ -395,20 +395,12 @@ function setupEvents() {
 ========================================================= */
 
 function setupNavigationLinks() {
+  const testQuery = `?test=${encodeURIComponent(testId)}`;
+  const points = $("pointsButton");
+  const layout = $("layoutButton");
 
-  const points =
-    $("pointsButton");
-
-
-  if (points) {
-
-    points.href =
-      `/teacher/tests/points?test=${encodeURIComponent(
-        testId
-      )}`;
-
-  }
-
+  if (points) points.href = `/teacher/tests/points${testQuery}`;
+  if (layout) layout.href = `/teacher/tests/layout${testQuery}`;
 }
 
 
@@ -518,7 +510,7 @@ async function loadEverything() {
   if (!questions.length) {
 
     throw new Error(
-      "採点対象の解答欄がありません。"
+      "採点対象の解答欄がありません。枠設定で解答欄を登録してください。"
     );
 
   }

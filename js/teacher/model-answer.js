@@ -181,7 +181,7 @@ function setLinks() {
       `/teacher/tests/pages?test=${id}`,
 
     layoutLink:
-      `/admin/tests/layout?test=${id}`,
+      `/teacher/tests/layout?test=${id}`,
 
     modelAnswerLink:
       `/teacher/tests/model-answer?test=${id}`,

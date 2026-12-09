@@ -557,6 +557,41 @@ async function prepareSelectedFiles() {
   }
 }
 
+let nativeQrDetectorPromise = null;
+
+async function getNativeQrDetector() {
+  if (!("BarcodeDetector" in window)) return null;
+  if (!nativeQrDetectorPromise) {
+    nativeQrDetectorPromise = (async () => {
+      try {
+        const supported = typeof window.BarcodeDetector.getSupportedFormats === "function"
+          ? await window.BarcodeDetector.getSupportedFormats()
+          : ["qr_code"];
+        if (!supported.includes("qr_code")) return null;
+        return new window.BarcodeDetector({ formats: ["qr_code"] });
+      } catch (_) {
+        return null;
+      }
+    })();
+  }
+  return nativeQrDetectorPromise;
+}
+
+async function detectNativeQrValues(source) {
+  const detector = await getNativeQrDetector();
+  if (!detector || !source) return [];
+  try {
+    const results = await detector.detect(source);
+    return [...new Set((results || [])
+      .map(item => normalizeQr(item.rawValue || ""))
+      .map(value => value.replace(/^STUDENT:/i, "").trim())
+      .filter(Boolean))];
+  } catch (error) {
+    console.warn("高速QR検出を利用できないため互換読取へ切り替えます。", error);
+    return [];
+  }
+}
+
 async function scanQrAcrossPages(pages) {
   await ensureJsQR();
   const decoded = [], seen = new Set();
@@ -584,25 +619,32 @@ async function scanQrAcrossPages(pages) {
     baseContext.imageSmoothingQuality = "high";
     baseContext.drawImage(image, 0, 0, base.width, base.height);
 
-    // まずページ全体を標準条件で確認する。
-      try {
-      const fullData = baseContext.getImageData(0, 0, base.width, base.height);
-      const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
-      if (fullResult?.data) { pageFound = true; addValue(fullResult.data); }
-    } catch (error) {
-      console.warn("QR全体スキャンをスキップしました。", error);
-    }
-    // 全体画像で1つ検出できても、同一ページ内の複数QRを取りこぼさないよう
-    // 続けて分割領域も走査する。
+    // Chromiumのネイティブ検出器が利用できる場合はページ全体を一括検出する。
+    // BarcodeDetectorは複数QRも配列で返すため、全コードを照合してから採用する。
+    const nativeValues = await detectNativeQrValues(base);
+    nativeValues.forEach(addValue);
+    if (nativeValues.length) pageFound = true;
 
-    // 小さなQRや余白の多い答案に対応。重なりを持たせた3×3領域で検出する。
+    // ネイティブ検出が利用できない／検出できない場合だけjsQRで全体・分割走査する。
+    if (!pageFound) {
+      try {
+        const fullData = baseContext.getImageData(0, 0, base.width, base.height);
+        const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
+        if (fullResult?.data) { pageFound = true; addValue(fullResult.data); }
+      } catch (error) {
+        console.warn("QR全体スキャンをスキップしました。", error);
+      }
+    }
+
+    // 小さなQRや余白の多い答案に対応。ネイティブ検出できなかったページだけ
+    // 重なりを持たせた3×3領域で検出する。
     // 各領域は個別に拡大・回転・反転・濃淡補正して読む。
     const tileWidth = Math.max(1, Math.ceil(base.width * 0.56));
     const tileHeight = Math.max(1, Math.ceil(base.height * 0.56));
     const xPositions = [...new Set([0, Math.round((base.width - tileWidth) / 2), Math.max(0, base.width - tileWidth)])];
     const yPositions = [...new Set([0, Math.round((base.height - tileHeight) / 2), Math.max(0, base.height - tileHeight)])];
 
-    for (const y of yPositions) {
+    if (!pageFound) for (const y of yPositions) {
       for (const x of xPositions) {
         const tile = document.createElement("canvas");
         tile.width = Math.min(tileWidth, base.width - x);
@@ -896,6 +938,8 @@ async function readQrFromRegion(page, box, cachedImage = null) {
   if (!context) throw new Error("QR読み取り用Canvasを作成できませんでした。");
   context.imageSmoothingEnabled = false;
   context.drawImage(image, cropX, cropY, actualWidth, actualHeight, 0, 0, canvas.width, canvas.height);
+  const nativeValues = await detectNativeQrValues(canvas);
+  if (nativeValues.length) return nativeValues[0];
   const fastValue = scanQrCanvasFast(canvas);
   if (fastValue) return normalizeQr(fastValue);
   return normalizeQr(scanQrCanvasEnhanced(canvas) || scanQrCanvasEnhanced(canvas, true) || "");

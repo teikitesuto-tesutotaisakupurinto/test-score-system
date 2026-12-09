@@ -104,7 +104,7 @@
     const report = document.createElement("article");
     report.className = "formal-student-report";
     report.style.cssText = "width:794px;height:1123px;padding:24px 28px;background:#fff;color:#111;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;overflow:hidden;";
-    const excluded = new Set(["QR", "氏名", "小計", "合計"]);
+    const excluded = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
     const isAnswerBox = box => {
       const role = String(box.box_role || "answer").trim();
       const label = String(box.label || "").trim();
@@ -1342,7 +1342,7 @@
   function calculateConfiguredBoxScore(targetBox) {
     const role = String(targetBox.box_role || "").trim();
     if (role === "total") {
-      const answerIds = new Set(boxes.filter(box => String(box.box_role || "answer") === "answer").map(box => box.id));
+      const answerIds = new Set(boxes.filter(box => ["answer", "minor"].includes(String(box.box_role || "answer").trim())).map(box => box.id));
       return scores.filter(row => answerIds.has(row.layout_box_id))
         .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
     }
@@ -1362,7 +1362,7 @@
     let subtotalRows = scores.filter(row => childIds.has(row.layout_box_id));
     if (!subtotalRows.length && targetBox.subtotal_group != null) {
       const groupIds = new Set(boxes.filter(box =>
-        String(box.box_role || "") === "answer" &&
+        ["answer", "minor"].includes(String(box.box_role || "").trim()) &&
         Number(box.subtotal_group) === Number(targetBox.subtotal_group)
       ).map(box => box.id));
       subtotalRows = scores.filter(row => groupIds.has(row.layout_box_id));

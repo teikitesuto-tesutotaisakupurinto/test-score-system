@@ -17,7 +17,7 @@
 
 <link
   rel="stylesheet"
-  href="/css/common.css?v=20261126layout"
+  href="/css/common.css?v=20261209-global"
 >
 
 <style>
@@ -210,7 +210,7 @@ class="test-meta"
 <a
 id="layoutButton"
 class="btn"
-href="/admin/tests"
+href="/teacher/tests"
 >
 枠設定へ戻る
 </a>
@@ -219,7 +219,7 @@ href="/admin/tests"
 <a
 id="modelAnswerButton"
 class="btn"
-href="/admin/tests"
+href="/teacher/tests"
 >
 模範解答
 </a>
@@ -228,7 +228,7 @@ href="/admin/tests"
 <a
 id="markingButton"
 class="btn btn-primary"
-href="/admin/tests"
+href="/teacher/tests"
 >
 採点へ
 </a>
@@ -251,7 +251,7 @@ class="table-wrap"
 <div class="next-area">
 
 <a
-href="/admin/tests"
+href="/teacher/tests"
 class="btn"
 >
 テスト一覧へ戻る
@@ -260,7 +260,7 @@ class="btn"
 
 <a
 id="previewButton"
-href="/admin/tests"
+href="/teacher/tests"
 class="btn"
 >
 テスト確認
@@ -431,13 +431,13 @@ function setLinks() {
   document.getElementById(
     "layoutButton"
   ).href =
-    `/admin/tests/pages?test=${encoded}`;
+    `/teacher/tests/pages?test=${encoded}`;
 
 
   document.getElementById(
     "modelAnswerButton"
   ).href =
-    `/admin/tests/model-answer?test=${encoded}`;
+    `/teacher/tests/model-answer?test=${encoded}`;
 
 
   document.getElementById(
@@ -449,7 +449,7 @@ function setLinks() {
   document.getElementById(
     "previewButton"
   ).href =
-    `/admin/tests/preview?test=${encoded}`;
+    `/teacher/tests/preview?test=${encoded}`;
 
 }
 
@@ -629,7 +629,7 @@ function render() {
         <br><br>
 
         <a
-          href="/admin/tests/pages?test=${encodeURIComponent(
+          href="/teacher/tests/pages?test=${encodeURIComponent(
             testId
           )}"
           class="btn"
@@ -1123,7 +1123,7 @@ function showError(
 </script>
 
 
-<script src="/js/common-sidebar.js?v=20261209-sidebarfix"></script>
+<script src="/js/common-sidebar.js?v=20261209-global"></script>
 </body>
 
 </html>

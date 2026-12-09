@@ -32,7 +32,7 @@
   teacher:[
    ["ホーム","/teacher","dashboard"],
    ["答案を登録","/teacher/answers/upload","upload_file"],
-   ["答案確認","/teacher/answers/processing","fact_check"],\n   ["枠設定","/teacher/answers/regions","crop"],
+   ["答案確認","/teacher/answers/processing","fact_check"],\n   ["枠設定","/teacher/tests/layout","crop"],
    ["採点","/teacher/marking","edit_note"],
    ["成績一覧","/teacher/results/summary","assessment"],
    ["答案返却","/teacher/results/return","assignment_return"]

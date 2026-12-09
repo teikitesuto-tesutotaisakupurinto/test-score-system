@@ -32,7 +32,7 @@
   teacher:[
    ["ホーム","/teacher","dashboard"],
    ["答案を登録","/teacher/answers/upload","upload_file"],
-   ["答案確認・枠設定","/teacher/answers/processing","fact_check"],
+   ["答案確認","/teacher/answers/processing","fact_check"],\n   ["枠設定","/teacher/answers/regions","crop"],
    ["採点","/teacher/marking","edit_note"],
    ["成績一覧","/teacher/results/summary","assessment"],
    ["答案返却","/teacher/results/return","assignment_return"]
@@ -73,7 +73,7 @@
    if(ok)window.open("/admin","_blank");
    return;
   }
-  const returnButton=event.target.closest("[data-return-marking]");\n  if(returnButton){\n   try{if(window.opener&&!window.opener.closed){window.opener.focus();return;}}catch(error){}\n   window.open("/teacher","_blank");\n   return;\n  }\n  const button=event.target.closest("[data-app-logout]");if(!button)return;
+  const returnButton=event.target.closest("[data-return-marking]");\n  if(returnButton){\n   try{if(window.opener&&!window.opener.closed){window.opener.focus();window.close();return;}}catch(error){}\n   window.open("/teacher","_blank");\n   return;\n  }\n  const button=event.target.closest("[data-app-logout]");if(!button)return;
   button.disabled=true;button.querySelector(".app-sidebar-link-label").textContent="ログアウト中...";
   if(typeof window.logout==="function")await window.logout();else location.replace("/login");
  });

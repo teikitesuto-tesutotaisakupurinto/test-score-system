@@ -2,6 +2,10 @@
 (()=>{
  if(document.getElementById("appSidebarRoot"))return;
 
+ // Ensure the shared sidebar stylesheet is present even on legacy pages with cached or missing common.css imports.
+ if(!document.querySelector('link[data-app-sidebar-style]')){
+  const style=document.createElement("link");style.rel="stylesheet";style.href="/css/sidebar.css?v=20261209-global";style.dataset.appSidebarStyle="true";document.head.appendChild(style);
+ }
  // Google Material Symbols Rounded
  if(!document.querySelector('link[data-material-symbols="sidebar"]')){
   const font=document.createElement("link");
@@ -11,7 +15,7 @@
   document.head.appendChild(font);
  }
  const icon=(name)=>'<span class="material-symbols-rounded app-sidebar-icon" aria-hidden="true">'+name+'</span>';
- const root=document.createElement("div");root.id="appSidebarRoot";
+ const root=document.createElement("div");root.id="appSidebarRoot";root.classList.add("is-open");
  root.innerHTML=`
   <button class="app-menu-toggle" id="appMenuToggle" type="button" aria-label="メニューを閉じる" aria-expanded="true"><span></span><span></span><span></span></button>
   <div class="app-sidebar-backdrop" id="appSidebarBackdrop"></div>

@@ -178,19 +178,19 @@ function setLinks() {
   const links = {
 
     pagesLink:
-      `/admin/tests/pages?test=${id}`,
+      `/teacher/tests/pages?test=${id}`,
 
     layoutLink:
       `/admin/tests/layout?test=${id}`,
 
     modelAnswerLink:
-      `/admin/tests/model-answer?test=${id}`,
+      `/teacher/tests/model-answer?test=${id}`,
 
     previewLink:
-      `/admin/tests/preview?test=${id}`,
+      `/teacher/tests/preview?test=${id}`,
 
     pointsLink:
-      `/admin/tests/points?test=${id}`
+      `/teacher/tests/points?test=${id}`
 
   };
 

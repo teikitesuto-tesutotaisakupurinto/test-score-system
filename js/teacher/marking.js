@@ -667,6 +667,7 @@ async function loadQuestions() {
     new Set([
       "QR",
       "氏名",
+      "生徒番号",
       "合計",
       "小計"
     ]);

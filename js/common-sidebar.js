@@ -1,12 +1,22 @@
 "use strict";
 (()=>{
  if(document.getElementById("appSidebarRoot"))return;
+
+ // Google Material Symbols Rounded
+ if(!document.querySelector('link[data-material-symbols="sidebar"]')){
+  const font=document.createElement("link");
+  font.rel="stylesheet";
+  font.href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0&display=block";
+  font.dataset.materialSymbols="sidebar";
+  document.head.appendChild(font);
+ }
+ const icon=(name)=>'<span class="material-symbols-rounded app-sidebar-icon" aria-hidden="true">'+name+'</span>';
  const root=document.createElement("div");root.id="appSidebarRoot";
  root.innerHTML=`
   <button class="app-menu-toggle" id="appMenuToggle" type="button" aria-label="メニューを閉じる" aria-expanded="true"><span></span><span></span><span></span></button>
   <div class="app-sidebar-backdrop" id="appSidebarBackdrop"></div>
   <aside class="app-sidebar-drawer" id="appSidebarDrawer" aria-hidden="false">
-   <div class="app-sidebar-brand">テスト成績システム</div>
+   <div class="app-sidebar-brand"><span class="app-sidebar-brand-name">テスト成績システム</span><span class="app-sidebar-brand-mark material-symbols-rounded" aria-hidden="true">grading</span></div>
    <nav id="appSidebarLinks" aria-label="メインメニュー"></nav>
   </aside>`;
  document.body.appendChild(root);document.body.classList.add("has-app-sidebar");
@@ -19,20 +29,31 @@
  const current=location.pathname.replace(/\/$/,"")||"/";
  const isManagementConsole=current==="/admin"||current.startsWith("/admin/");
  const menus={
-  teacher:[["採点ホーム","/teacher"],["答案登録・照合","/teacher/answers/upload"],["答案処理・枠設定","/teacher/answers/processing"],["デジタル採点","/teacher/marking"],["結果総括表","/teacher/results/summary"],["答案返却","/teacher/results/return"]],
-  management:[
-   ["生徒アカウント管理","/admin/accounts"],
-   ["アカウント操作履歴","/admin/accounts#events"],
-   ["生徒情報管理","/admin/students"],
-   ["生徒登録","/admin/students/new"],
-   ["生徒CSV一括登録","/admin/students/import"],
-   ["クラス管理","/admin/classes"],
-   ["クラス新規登録","/admin/classes/new"],
-   ["データ管理・削除","/admin/data-management"],
-   ["選択テストデータ削除","/admin/data-management#single"],
-   ["全テストデータ削除","/admin/data-management#all"]
+  teacher:[
+   ["採点ホーム","/teacher","dashboard"],
+   ["答案登録・照合","/teacher/answers/upload","upload_file"],
+   ["答案処理・枠設定","/teacher/answers/processing","fact_check"],
+   ["デジタル採点","/teacher/marking","edit_note"],
+   ["結果総括表","/teacher/results/summary","assessment"],
+   ["答案返却","/teacher/results/return","assignment_return"]
   ],
-  student:[["ホーム","/student/"],["成績閲覧","/student/tests"],["パスワード設定","/student/settings"]]
+  management:[
+   ["生徒アカウント管理","/admin/accounts","manage_accounts"],
+   ["アカウント操作履歴","/admin/accounts#events","history"],
+   ["生徒情報管理","/admin/students","person"],
+   ["生徒登録","/admin/students/new","person_add"],
+   ["生徒CSV一括登録","/admin/students/import","drive_folder_upload"],
+   ["クラス管理","/admin/classes","groups"],
+   ["クラス新規登録","/admin/classes/new","group_add"],
+   ["データ管理・削除","/admin/data-management","database"],
+   ["選択テストデータ削除","/admin/data-management#single","delete_sweep"],
+   ["全テストデータ削除","/admin/data-management#all","delete_forever"]
+  ],
+  student:[
+   ["ホーム","/student/","home"],
+   ["成績閲覧","/student/tests","school"],
+   ["パスワード設定","/student/settings","password"]
+  ]
  };
  const render=role=>{
   role=role==="admin"?"teacher":role;
@@ -40,10 +61,10 @@
   if(role!=="teacher"&&role!=="student")return;
   const managementMode=role==="teacher"&&isManagementConsole;
   const items=menus[managementMode?"management":role]||[];
-  nav.innerHTML=items.map(([label,url])=>{const target=url.split("#")[0].replace(/\/$/,"");const active=current===target||current.startsWith(target+"/");return '<a class="app-sidebar-link '+(active?"active":"")+'" href="'+url+'">'+label+'</a>';}).join("");
-  if(role==="teacher"&&!managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-admin-entry" type="button" data-open-admin-console>管理コンソール</button>');
-  if(managementMode)nav.insertAdjacentHTML("beforeend",'<a class="app-sidebar-link app-sidebar-return" href="/teacher">採点画面へ戻る</a>');
-  nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>ログアウト</button>');
+  nav.innerHTML=items.map(([label,url,symbol])=>{const target=url.split("#")[0].replace(/\/$/,"");const active=current===target||current.startsWith(target+"/");return '<a class="app-sidebar-link '+(active?"active":"")+'" href="'+url+'">'+icon(symbol)+'<span class="app-sidebar-link-label">'+label+'</span></a>';}).join("");
+  if(role==="teacher"&&!managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-admin-entry" type="button" data-open-admin-console>'+icon("admin_panel_settings")+'<span class="app-sidebar-link-label">管理コンソール</span></button>');
+  if(managementMode)nav.insertAdjacentHTML("beforeend",'<a class="app-sidebar-link app-sidebar-return" href="/teacher">'+icon("arrow_back")+'<span class="app-sidebar-link-label">採点画面へ戻る</span></a>');
+  nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>'+icon("logout")+'<span class="app-sidebar-link-label">ログアウト</span></button>');
  };
  root.addEventListener("click",async event=>{
   const adminButton=event.target.closest("[data-open-admin-console]");
@@ -53,7 +74,7 @@
    return;
   }
   const button=event.target.closest("[data-app-logout]");if(!button)return;
-  button.disabled=true;button.textContent="ログアウト中...";
+  button.disabled=true;button.querySelector(".app-sidebar-link-label").textContent="ログアウト中...";
   if(typeof window.logout==="function")await window.logout();else location.replace("/login");
  });
  const start=async()=>{

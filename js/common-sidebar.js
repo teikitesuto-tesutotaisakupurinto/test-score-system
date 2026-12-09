@@ -28,7 +28,7 @@
  for(const node of Array.from(document.body.childNodes)){
   if(node.nodeType===Node.TEXT_NODE&&!node.textContent.trim())continue;
   if(node.nodeType===Node.TEXT_NODE&&node.textContent.trim().startsWith(">")){
-   node.textContent=node.textContent.replace(/^\\s*>\\s?/,"");
+   node.textContent=node.textContent.replace(/^\s*>\s?/,"");
    if(!node.textContent.trim())node.remove();
   }
   break;

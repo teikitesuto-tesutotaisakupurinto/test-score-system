@@ -643,8 +643,9 @@ async function scanQrAcrossPages(pages) {
 }
 
 async function identifyStudentFromWholeAnswer(pages) {
-  // 本人確認はQRコードだけで行う。氏名・答案本文・生徒番号欄OCRは一切参照しない。
-  const qrValues = await scanQrAcrossPages(pages);
+  // 本人確認はQRコードのみ。設定済みQR枠を先に読むことで全ページ分割走査を避ける。
+  // QR枠で読めない場合だけ、全ページ自動検出へフォールバックする。
+  const qrValues = await readQrOnlyFromConfiguredRegions(pages);
   if (!qrValues.length) {
     return { student: null, qrValues: [], reason: "答案全体・全ページからQRコードを検出できませんでした。登録を停止しました。" };
   }
@@ -834,7 +835,7 @@ async function readQrOnlyFromConfiguredRegions(pages) {
           width: candidate.width * sourceWidth / candidate.pageWidth,
           height: candidate.height * sourceHeight / candidate.pageHeight
         };
-        const value = await readQrFromRegion(page, scaledBox);
+        const value = await readQrFromRegion(page, scaledBox, image);
         const normalized = normalizeQr(value || "");
         if (normalized && !seenValues.has(normalized)) {
           seenValues.add(normalized);
@@ -843,7 +844,6 @@ async function readQrOnlyFromConfiguredRegions(pages) {
         // このページで登録済み生徒番号を認識できたら、残りの回転候補は省略する。
         if (findStudentByQr(decodedValues.slice(pageDecodedStart))) break;
       }
-      if (findStudentByQr(decodedValues.slice(pageDecodedStart))) break;
     }
 
     // 各ページの本人番号を確認し、異なる生徒のQRが混在していないか検査する。
@@ -861,9 +861,9 @@ async function readQrOnlyFromConfiguredRegions(pages) {
    QR REGION
 ========================================================= */
 
-async function readQrFromRegion(page, box) {
+async function readQrFromRegion(page, box, cachedImage = null) {
   if (typeof window.jsQR !== "function") return null;
-  const image = await blobToImage(page.blob);
+  const image = cachedImage || await blobToImage(page.blob);
   const sourceWidth = image.naturalWidth;
   const sourceHeight = image.naturalHeight;
   if (!sourceWidth || !sourceHeight) return null;

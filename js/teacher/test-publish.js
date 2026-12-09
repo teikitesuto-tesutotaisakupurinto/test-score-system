@@ -440,11 +440,11 @@ async function checkReadiness() {
     .order("sort_order", { ascending: true })
     .order("id", { ascending: true }));
 
-  const excludedLabels = new Set(["QR", "氏名", "小計", "合計"]);
+  const excludedLabels = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
   const answerBoxIds = boxes.filter(box => {
     const role = String(box.box_role || "answer").trim();
     const label = String(box.label || "").trim();
-    return role === "answer" && !excludedLabels.has(label) && !/^(大問|小問|問[0-9])/.test(label);
+    return ["answer", "minor"].includes(role) && !excludedLabels.has(label) && !/^大問/.test(label);
   }).map(box => box.id).filter(Boolean);
 
   if (!answerBoxIds.length) {

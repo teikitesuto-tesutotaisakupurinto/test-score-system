@@ -551,6 +551,7 @@ async function load() {
         label,
         question_id,
         points,
+        box_role,
         sort_order,
         created_at
         `
@@ -596,15 +597,13 @@ async function load() {
 
   boxes =
     (data || [])
-      .filter(
-        box =>
-          !excludedLabels.has(
-            String(
-              box.label ||
-              ""
-            ).trim()
-          )
-      );
+      .filter(box => {
+        const role = String(box.box_role || "answer").trim();
+        const label = String(box.label || "").trim();
+        return ["answer", "minor"].includes(role) &&
+          !excludedLabels.has(label) &&
+          !/^大問/.test(label);
+      });
 
 
   render();
@@ -790,9 +789,7 @@ function render() {
 
 
       input.value =
-        Number(
-          box.points
-        ) || 0;
+        readPointValue(box.points);
 
 
       input.addEventListener(
@@ -882,7 +879,7 @@ function render() {
 
 async function syncTestMaximumScore() {
   const total = boxes.reduce((sum, box) => {
-    const value = Number(box.points);
+    const value = readPointValue(box.points);
     return sum + (Number.isFinite(value) && value >= 0 ? value : 0);
   }, 0);
 
@@ -895,6 +892,14 @@ async function syncTestMaximumScore() {
   updateTotal();
 }
 
+
+function readPointValue(value) {
+  if (value && typeof value === "object") {
+    value = value.value ?? value.points ?? value.score ?? value.max_points ?? 0;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : 0;
+}
 
 function updateTotal() {
 

@@ -328,10 +328,10 @@ instruction: {
     );
 
 
-    boxRole?.addEventListener(
-      "change",
-      updateRoleHelp
-    );
+    boxRole?.addEventListener("change", () => {
+      refreshParentOptions(getSelectedBox());
+      updateRoleHelp();
+    });
 
 
     parentBoxSelect?.addEventListener("change", applyParentSelection);
@@ -2454,7 +2454,7 @@ instruction: {
   function updateParent(box) {
     const parent = boxes.find(item => item.id === box.parent_box_id);
     const allowed = box.box_role === "minor" ? ["major"] : ["major", "minor"];
-    if (!parent || !allowed.includes(parent.box_role) || Number(parent.page_no) !== Number(box.page_no)) {
+    if (!parent || !allowed.includes(parent.box_role) ||  ) {
       clearParent(box); return;
     }
     const major = parent.box_role === "major" ? parent : boxes.find(item => item.id === parent.parent_box_id && item.box_role === "major");
@@ -2514,11 +2514,11 @@ instruction: {
         return `大問${toJapaneseNumber(box.major_no || 1)}`;
       case "minor":
       case "answer":
-        return `大問${toJapaneseNumber(box.major_no || 1)}（${box.minor_no || 1}）`;
+        return `大問${box.major_no || 1}（${box.minor_no || 1}）`;
       case "qr":
         return "QR";
       case "subtotal":
-        return `大問${toJapaneseNumber(box.major_no || 1)} 小問${box.minor_no || 1}`;
+        return `大問${box.major_no || 1} 小問${box.minor_no || 1}`;
       case "total":
         return "総計";
       case "name":
@@ -2750,7 +2750,7 @@ instruction: {
           const allowedParents = box.box_role === "minor" ? ["major"] : ["major", "minor"];
 
           if (!parent || !allowedParents.includes(parent.box_role) ||
-              Number(parent.page_no) !== Number(box.page_no)) {
+               ) {
             throw new Error("親枠の種類またはページが不正です。");
           }
 
@@ -2787,14 +2787,13 @@ instruction: {
 
   function refreshParentOptions(box) {
     if (!parentBoxSelect) return;
-    const role = box?.box_role || boxRole?.value || "answer";
-    const pageNo = Number(box?.page_no);
+    const role = boxRole?.value || box?.box_role || "answer";
     const allowed = role === "minor" ? ["major"] : ["major", "minor"];
-    const options = boxes.filter(item => item.id !== box?.id && allowed.includes(item.box_role) && Number(item.page_no) === pageNo)
+    const options = boxes.filter(item => item.id !== box?.id && allowed.includes(item.box_role))
       .sort((a,b) => ((a.box_role === "major" ? 0 : 1) - (b.box_role === "major" ? 0 : 1)) || compareBoxes(a,b));
     parentBoxSelect.replaceChildren();
     const empty = document.createElement("option"); empty.value = ""; empty.textContent = "紐づけ先を選択"; parentBoxSelect.appendChild(empty);
-    options.forEach(parent => { const option = document.createElement("option"); option.value = parent.id; option.textContent = automaticLabel(parent.box_role,parent); parentBoxSelect.appendChild(option); });
+    options.forEach(parent => { const option = document.createElement("option"); option.value = parent.id; option.textContent = automaticLabel(parent.box_role,parent) + "（" + Number(parent.page_no) + "ページ）"; parentBoxSelect.appendChild(option); });
     parentBoxSelect.value = box?.parent_box_id || "";
     parentBoxSelect.disabled = !box || !["minor","answer","subtotal"].includes(role);
   }
@@ -2804,7 +2803,7 @@ instruction: {
     const id = parentBoxSelect?.value || "";
     const parent = boxes.find(item => item.id === id);
     if (!id) clearParent(box);
-    else if (!parent || !["major","minor"].includes(parent.box_role) || Number(parent.page_no) !== Number(box.page_no) || (box.box_role === "minor" && parent.box_role !== "major")) {
+    else if (!parent || !["major","minor"].includes(parent.box_role) || (box.box_role === "minor" && parent.box_role !== "major")) {
       setStatus("同じページの有効な大問・小問を選択してください。", true); refreshParentOptions(box); return;
     } else box.parent_box_id = parent.id;
     rebuildHierarchy(); refreshParentOptions(box); updateAllLabels();

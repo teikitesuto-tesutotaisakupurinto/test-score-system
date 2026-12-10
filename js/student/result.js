@@ -108,7 +108,7 @@
     const isAnswerBox = box => {
       const role = String(box.box_role || "answer").trim();
       const label = String(box.label || "").trim();
-      return ["answer", "minor"].includes(role) && !excluded.has(label) && !/^大問/.test(label);
+      return ["answer", "minor"].includes(role) && !excluded.has(label);
     };
     const answerBoxes = boxes.filter(isAnswerBox);
     const scoreMap = new Map(scores.map(row => [row.layout_box_id, Number(row.score) || 0]));

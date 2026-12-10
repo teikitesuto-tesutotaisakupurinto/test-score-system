@@ -2454,7 +2454,7 @@ instruction: {
   function updateParent(box) {
     const parent = boxes.find(item => item.id === box.parent_box_id);
     const allowed = box.box_role === "minor" ? ["major"] : ["major", "minor"];
-    if (!parent || !allowed.includes(parent.box_role) ||  ) {
+    if (!parent || !allowed.includes(parent.box_role)) {
       clearParent(box); return;
     }
     const major = parent.box_role === "major" ? parent : boxes.find(item => item.id === parent.parent_box_id && item.box_role === "major");
@@ -2749,8 +2749,7 @@ instruction: {
           const parent = boxes.find(item => item.id === box.parent_box_id);
           const allowedParents = box.box_role === "minor" ? ["major"] : ["major", "minor"];
 
-          if (!parent || !allowedParents.includes(parent.box_role) ||
-               ) {
+          if (!parent || !allowedParents.includes(parent.box_role)) {
             throw new Error("親枠の種類またはページが不正です。");
           }
 
@@ -2804,7 +2803,7 @@ instruction: {
     const parent = boxes.find(item => item.id === id);
     if (!id) clearParent(box);
     else if (!parent || !["major","minor"].includes(parent.box_role) || (box.box_role === "minor" && parent.box_role !== "major")) {
-      setStatus("同じページの有効な大問・小問を選択してください。", true); refreshParentOptions(box); return;
+      setStatus("有効な大問・小問を選択してください。", true); refreshParentOptions(box); return;
     } else box.parent_box_id = parent.id;
     rebuildHierarchy(); refreshParentOptions(box); updateAllLabels();
     setStatus(parent ? automaticLabel(box.box_role,box)+"に紐づけました。保存ボタンで確定してください。" : "紐づけを解除しました。");

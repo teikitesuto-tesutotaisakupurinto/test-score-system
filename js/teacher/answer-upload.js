@@ -691,17 +691,35 @@ async function scanQrAcrossPages(pages) {
 }
 
 async function identifyStudentFromWholeAnswer(pages) {
-  // 本人確認はQRコードのみ。設定済みQR枠を先に読むことで全ページ分割走査を避ける。
-  // QR枠で読めない場合だけ、全ページ自動検出へフォールバックする。
-  const qrValues = await readQrOnlyFromConfiguredRegions(pages);
-  if (!qrValues.length) {
-    return { student: null, qrValues: [], reason: "答案全体・全ページからQRコードを検出できませんでした。登録を停止しました。" };
+  // まず設定済みQR枠を読む。枠の座標ずれや答案の傾きで読めなかった場合は、
+  // QR枠の読み取り値を本人確認済みと誤認せず、答案全ページを再走査する。
+  let configuredValues = [];
+  let configuredError = null;
+  try {
+    configuredValues = await readQrOnlyFromConfiguredRegions(pages);
+    const student = findStudentByQr(configuredValues);
+    if (student) return { student, qrValues: configuredValues, reason: "" };
+  } catch (error) {
+    configuredError = error;
   }
-  const student = findStudentByQr(qrValues);
-  if (!student) {
-    return { student: null, qrValues, reason: "検出したQRコードが登録済み生徒番号と完全一致しません。登録を停止しました。" };
+
+  const fullPageValues = await scanQrAcrossPages(pages);
+  try {
+    const student = findStudentByQr(fullPageValues);
+    if (student) return { student, qrValues: fullPageValues, reason: "" };
+  } catch (error) {
+    return {
+      student: null,
+      qrValues: [...new Set([...configuredValues, ...fullPageValues])],
+      reason: `QR本人確認に失敗しました。設定QR枠: ${configuredError?.message || "一致する生徒番号なし"}。全ページ再走査: ${error.message || error}`
+    };
   }
-  return { student, qrValues, reason: "" };
+
+  return {
+    student: null,
+    qrValues: [...new Set([...configuredValues, ...fullPageValues])],
+    reason: "答案全体・全ページから登録済み生徒番号のQRコードを確認できませんでした。"
+  };
 }
 
 function findStudentByQr(values) {
@@ -890,7 +908,8 @@ async function readQrOnlyFromConfiguredRegions(pages) {
           decodedValues.push(normalized);
         }
         // このページで登録済み生徒番号を認識できたら、残りの回転候補は省略する。
-        if (findStudentByQr(decodedValues.slice(pageDecodedStart))) break;
+        const currentPageHasKnownStudent = decodedValues.slice(pageDecodedStart).some(value => students.some(student => student.active === true && String(student.student_no || "").trim() === value));
+        if (currentPageHasKnownStudent) break;
       }
     }
 

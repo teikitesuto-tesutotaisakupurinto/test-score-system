@@ -2466,7 +2466,7 @@ instruction: {
 
   function rebuildHierarchy() {
     const majors = boxes.filter(box => box.box_role === "major").sort(compareBoxes);
-    majors.forEach((major,index) => { major.major_no = index + 1; clearParent(major); });
+    majors.forEach((major,index) => { clearParent(major); major.major_no = index + 1; });
     const minorBoxes = boxes.filter(box => box.box_role === "minor");
     minorBoxes.forEach(updateParent);
     majors.forEach(major => {

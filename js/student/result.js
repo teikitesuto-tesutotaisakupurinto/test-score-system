@@ -101,6 +101,21 @@
     }
   }
 
+
+  function downloadStudentReportCsv() {
+    const report = multiSubjectReport;
+    if (!report?.overall) { showError("全教科の成績データがありません。"); return; }
+    const info = report.test || test || {};
+    const rows = [["テスト名",info.name || ""],["実施日",info.test_date || ""],["学年",student.grade || info.grade || ""],["クラス",student.class_name || info.class_name || ""],["氏名",student.name || ""],[],["教科","得点","満点","平均点","偏差値","順位","受験者数"],...(report.subjects || []).map(row => [row.subject_name,row.score,row.max_score,row.average_score,row.standard_score,row.student_rank,row.examinee_count]),["総合",report.overall.score,report.overall.max_score,report.overall.average_score,report.overall.standard_score,report.overall.student_rank,report.overall.examinee_count]];
+    const csv = "\uFEFF" + rows.map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = String(info.name || "成績表") + "_全教科成績.csv";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
   function buildStudentReportElement() {
     const report = document.createElement("article");
     report.className = "formal-student-report";
@@ -235,6 +250,7 @@
         );
 
       document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
+      document.getElementById("downloadCsvButton")?.addEventListener("click", downloadStudentReportCsv);
 
 
       if (!testId) {

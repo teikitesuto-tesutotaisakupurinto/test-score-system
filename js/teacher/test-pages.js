@@ -2325,20 +2325,7 @@ instruction: {
         : null;
 
 
-    if (["minor", "answer", "subtotal"].includes(role)) {
-      const parentId = parentBoxSelect?.value || "";
-      const parent = boxes.find(item => item.id === parentId);
-      if (parentId && (!parent || !["major", "minor"].includes(parent.box_role))) {
-        setStatus("紐づけ先の大問・小問を選択し直してください。", true);
-        return;
-      }
-      if (parent) box.parent_box_id = parent.id;
-      else if (boxes.some(item => item.box_role === "major")) {
-        setStatus("この枠の紐づけ先を選択してください。", true);
-        return;
-      } else clearParent(box);
-    } else clearParent(box);
-
+    clearParent(box);
     rebuildHierarchy();
 
     // 枠の種類変更で画像を再取得しない。既存レイヤー内の枠だけを差し替える。
@@ -2432,68 +2419,112 @@ instruction: {
      HIERARCHY
   ======================================================= */
 
-  function clearParent(
-    box
-  ) {
-
-    box.parent_box_id =
-      null;
-
-    box.major_no =
-      null;
-
-    box.minor_no =
-      null;
-
-    box.subtotal_group =
-      null;
-
+  function clearParent(box) {
+    box.parent_box_id = null;
+    box.major_no = null;
+    box.minor_no = null;
+    box.subtotal_group = null;
   }
 
+  function fullyInside(child, parent) {
+    if (Number(child.page_no) !== Number(parent.page_no)) return false;
+    const cx = Number(child.x), cy = Number(child.y), cw = Number(child.width), ch = Number(child.height);
+    const px = Number(parent.x), py = Number(parent.y), pw = Number(parent.width), ph = Number(parent.height);
+    if (![cx,cy,cw,ch,px,py,pw,ph].every(Number.isFinite) || cw <= 0 || ch <= 0 || pw <= 0 || ph <= 0) return false;
+    const tolerance = 1;
+    return cx >= px - tolerance && cy >= py - tolerance &&
+      cx + cw <= px + pw + tolerance && cy + ch <= py + ph + tolerance;
+  }
+
+  function findGeometricParent(box) {
+    if (!["minor","answer","subtotal"].includes(box.box_role)) return null;
+    const candidates = boxes.filter(parent =>
+      parent.id !== box.id &&
+      (box.box_role === "minor" ? parent.box_role === "major" : ["major","minor"].includes(parent.box_role)) &&
+      fullyInside(box, parent)
+    );
+    candidates.sort((a,b) => {
+      const areaA = Number(a.width) * Number(a.height);
+      const areaB = Number(b.width) * Number(b.height);
+      return areaA - areaB || compareBoxes(a,b);
+    });
+    return candidates[0] || null;
+  }
 
   function updateParent(box) {
-    const parent = boxes.find(item => item.id === box.parent_box_id);
-    const allowed = box.box_role === "minor" ? ["major"] : ["major", "minor"];
-    if (!parent || !allowed.includes(parent.box_role)) {
-      clearParent(box); return;
+    const parent = findGeometricParent(box);
+    if (!parent) { clearParent(box); return; }
+    box.parent_box_id = parent.id;
+    if (parent.box_role === "major") {
+      box.major_no = parent.major_no;
+      box.minor_no = null;
+      box.subtotal_group = parent.major_no;
+    } else {
+      const major = boxes.find(item => item.id === parent.parent_box_id && item.box_role === "major");
+      if (!major) { clearParent(box); return; }
+      box.major_no = major.major_no;
+      box.minor_no = parent.minor_no;
+      box.subtotal_group = major.major_no;
     }
-    const major = parent.box_role === "major" ? parent : boxes.find(item => item.id === parent.parent_box_id && item.box_role === "major");
-    if (!major) { clearParent(box); return; }
-    box.major_no = major.major_no;
-    box.minor_no = parent.box_role === "minor" ? parent.minor_no : null;
-    box.subtotal_group = major.major_no;
   }
 
   function rebuildHierarchy() {
     const majors = boxes.filter(box => box.box_role === "major").sort(compareBoxes);
-    majors.forEach((major,index) => { clearParent(major); major.major_no = index + 1; });
-    const minorBoxes = boxes.filter(box => box.box_role === "minor");
-    minorBoxes.forEach(updateParent);
-    majors.forEach(major => {
-      minorBoxes.filter(box => Number(box.major_no) === Number(major.major_no)).sort(compareBoxes)
-        .forEach((box,index) => { box.minor_no = index + 1; box.subtotal_group = major.major_no; });
+    majors.forEach((major,index) => {
+      clearParent(major);
+      major.major_no = index + 1;
     });
-    const childBoxes = boxes.filter(box => ["answer", "subtotal"].includes(box.box_role));
-    childBoxes.forEach(updateParent);
+
+    // 所属は枠の完全な内包関係だけで決定する。ドロップダウン選択や近接位置では推測しない。
+    const minors = boxes.filter(box => box.box_role === "minor");
+    minors.forEach(box => updateParent(box));
     majors.forEach(major => {
-      let nextNo = minorBoxes.filter(box => Number(box.major_no) === Number(major.major_no)).length;
-      childBoxes.filter(box => Number(box.major_no) === Number(major.major_no)).sort(compareBoxes).forEach(box => {
+      minors.filter(box => box.parent_box_id === major.id).sort(compareBoxes)
+        .forEach((box,index) => {
+          box.major_no = major.major_no;
+          box.minor_no = index + 1;
+          box.subtotal_group = major.major_no;
+        });
+    });
+
+    const children = boxes.filter(box => ["answer","subtotal"].includes(box.box_role));
+    children.forEach(box => updateParent(box));
+
+    majors.forEach(major => {
+      const directItems = [
+        ...minors.filter(box => box.parent_box_id === major.id),
+        ...children.filter(box => box.parent_box_id === major.id)
+      ].sort(compareBoxes);
+      directItems.forEach((box,index) => {
+        box.major_no = major.major_no;
+        box.minor_no = index + 1;
+        box.subtotal_group = major.major_no;
+      });
+      children.filter(box => {
         const parent = boxes.find(item => item.id === box.parent_box_id);
-        box.minor_no = parent?.box_role === "minor" ? parent.minor_no : ++nextNo;
+        return parent?.box_role === "minor" && parent.parent_box_id === major.id;
+      }).forEach(box => {
+        box.major_no = major.major_no;
+        box.minor_no = boxes.find(item => item.id === box.parent_box_id)?.minor_no || null;
         box.subtotal_group = major.major_no;
       });
     });
-    let independentNo = 0;
-    childBoxes.filter(box => !box.parent_box_id).sort(compareBoxes).forEach(box => {
-      box.major_no = 1; box.minor_no = ++independentNo; box.subtotal_group = 1;
+
+    // 大問枠の外にある解答欄は大問番号を付けない。
+    const independent = [...minors.filter(box => !box.parent_box_id), ...children.filter(box => !box.parent_box_id)].sort(compareBoxes);
+    independent.forEach((box,index) => {
+      box.major_no = null;
+      box.minor_no = index + 1;
+      box.subtotal_group = null;
     });
+
     boxes.filter(box => box.box_role === "total").forEach(box => {
       box.parent_box_id = null; box.major_no = null; box.minor_no = null; box.subtotal_group = -1;
     });
     boxes.filter(box => ["qr","name","student_no","instruction","other"].includes(box.box_role)).forEach(clearParent);
   }
 
-    function toJapaneseNumber(value) {
+      function toJapaneseNumber(value) {
     const n = Number(value);
     const digits = ["〇", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
     if (!Number.isInteger(n) || n < 0) return String(value ?? "");
@@ -2514,11 +2545,11 @@ instruction: {
         return `大問${box.major_no || 1}`;
       case "minor":
       case "answer":
-        return `大問${box.major_no || 1}（${box.minor_no || 1}）`;
+        return box.major_no != null ? `大問${box.major_no}（${box.minor_no || 1}）` : `小問${box.minor_no || 1}`;
       case "qr":
         return "QR";
       case "subtotal":
-        return `大問${box.major_no || 1} 小問${box.minor_no || 1}`;
+        return box.major_no != null ? `大問${box.major_no} 小問${box.minor_no || 1}` : "小計";
       case "total":
         return "総計";
       case "name":
@@ -2766,8 +2797,8 @@ instruction: {
           }
         }
 
-        if (["minor", "answer", "subtotal"].includes(box.box_role) && boxes.some(item => item.box_role === "major") && !box.parent_box_id) {
-          throw new Error("「" + ROLE_INFO[box.box_role].label + "」の紐づけ先を選択してください。");
+        if (box.parent_box_id && !fullyInside(box, boxes.find(item => item.id === box.parent_box_id))) {
+          throw new Error("親枠の内側に完全に入っていないため、大問・小問との紐づけを解除しました。");
         }
 
         if (box.box_role === "total" && Number(box.subtotal_group) !== -1) {
@@ -3186,40 +3217,17 @@ instruction:
   }
 
 
-  function compareBoxes(
-    a,
-    b
-  ) {
-
-    const page =
-      Number(a.page_no) -
-      Number(b.page_no);
-
-
-    if (page !== 0) {
-
-      return page;
-
-    }
-
-
-    const y =
-      Number(a.y) -
-      Number(b.y);
-
-
-    if (y !== 0) {
-
-      return y;
-
-    }
-
-
-    return (
-      Number(a.x) -
-      Number(b.x)
-    );
-
+  function compareBoxes(a,b) {
+    const page = Number(a.page_no) - Number(b.page_no);
+    if (page) return page;
+    const ay = Number(a.y) || 0, by = Number(b.y) || 0;
+    const ah = Math.max(1, Number(a.height) || 1), bh = Math.max(1, Number(b.height) || 1);
+    // 同じ行とみなす範囲を設け、わずかな上下ズレで左右の順番が入れ替わらないようにする。
+    const rowTolerance = Math.max(3, Math.min(ah,bh) * 0.35);
+    if (Math.abs(ay - by) > rowTolerance) return ay - by;
+    const x = (Number(a.x) || 0) - (Number(b.x) || 0);
+    if (x) return x;
+    return String(a.id || "").localeCompare(String(b.id || ""));
   }
 
 

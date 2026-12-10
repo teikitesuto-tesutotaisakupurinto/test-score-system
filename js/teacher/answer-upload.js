@@ -463,7 +463,7 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
   const { data: answer, error: answerError } = await DB.from("answer_sheets").insert({
     test_id: testId, student_id: student.id, uploaded_by: authUserId,
     uploaded_at: new Date().toISOString(), page_count: parsed.length,
-    status: "matched", original_file_path: originalPath,
+    status: "unmatched", original_file_path: originalPath,
     qr_value: student.student_no || null
   }).select("id,test_id,status").single();
   if (answerError) {
@@ -498,6 +498,9 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
     }));
     const { error: pageRowsError } = await DB.from("answer_sheet_pages").insert(pageRows);
     if (pageRowsError) throw pageRowsError;
+    // 全ページ保存が完了してからmatchedへ変更。生徒画面には完成した答案だけを公開する。
+    const { error: matchError } = await DB.from("answer_sheets").update({ status: "matched" }).eq("id", answer.id).eq("status", "unmatched");
+    if (matchError) throw matchError;
   } catch (error) {
     // ページ保存に失敗した答案を採点対象・手動紐付け対象として残さない。
     const { error: pageDeleteError } = await DB.from("answer_sheet_pages").delete().eq("answer_sheet_id", answer.id);

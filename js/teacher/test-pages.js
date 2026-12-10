@@ -2511,7 +2511,7 @@ instruction: {
   function automaticLabel(role, box) {
     switch (role) {
       case "major":
-        return `大問${toJapaneseNumber(box.major_no || 1)}`;
+        return `大問${box.major_no || 1}`;
       case "minor":
       case "answer":
         return `大問${box.major_no || 1}（${box.minor_no || 1}）`;
@@ -2750,7 +2750,7 @@ instruction: {
           const allowedParents = box.box_role === "minor" ? ["major"] : ["major", "minor"];
 
           if (!parent || !allowedParents.includes(parent.box_role)) {
-            throw new Error("親枠の種類またはページが不正です。");
+            throw new Error("親枠の種類が不正です。");
           }
 
           const ownerMajor = parent.box_role === "major"

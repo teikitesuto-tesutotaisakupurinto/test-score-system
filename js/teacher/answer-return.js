@@ -1474,7 +1474,7 @@ function renderReturnStudentChecks() {
     const student = answer.students || {};
     const label = [student.student_no, student.name].filter(Boolean).join(" / ") || "生徒";
     return '<label class="return-student-check"><input type="checkbox" data-return-student="' +
-      escapeHtml(answer.id) + '"><span>' + escapeHtml(label) + '</span></label>';
+      escapeHtml(answer.student_id) + '"><span>' + escapeHtml(label) + '</span></label>';
   }).join("");
   if (returnSelectAll) returnSelectAll.checked = false;
   updateReturnSelectionCount();

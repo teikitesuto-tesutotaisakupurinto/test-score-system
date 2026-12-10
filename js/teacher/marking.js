@@ -2845,8 +2845,8 @@ async function applyBulkMark(type) {
   try {
     for (const card of selected) {
       const answer = card._answer;
-      const area = card.querySelector(".answer-image-area");
-      const rect = area?.getBoundingClientRect() || { width: 220, height: 60 };
+      const markArea = card.querySelector(".answer-image-area");
+      const rect = markArea?.getBoundingClientRect() || { width: 220, height: 60 };
       const fittedSize = Math.max(10, Math.min(32, rect.width * 0.72, rect.height * 0.72));
       const mark = {
         id: crypto.randomUUID(),

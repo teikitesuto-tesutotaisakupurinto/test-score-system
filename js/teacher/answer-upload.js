@@ -27,7 +27,7 @@ let tests = [];
 let students = [];
 let stagedFiles = [];
 let preparing = false;
-let selectedTestId = null;
+let selectedTestId = null;\nlet testSubjects = [];\nlet selectedSubjectId = null;
 
 let uploading = false;
 let authUserId = null;
@@ -192,13 +192,13 @@ async function initialize() {
 function setupEvents() {
   testSelect?.addEventListener("change", () => {
     selectedTestId = testSelect.value || null;
-    stagedFiles.forEach(item => { item.testId = selectedTestId || ""; item.test = tests.find(t => t.id === item.testId) || null; });
+    selectedSubjectId = null;\n    loadSubjectsForSelectedTest().catch(error => showMessage(error.message, true));\n    stagedFiles.forEach(item => { item.testId = selectedTestId || ""; item.test = tests.find(t => t.id === item.testId) || null; item.subjectId = ""; });
     renderUploadQueue();
     updateModelAnswerLink();
     updateState();
   });
   fileInput?.addEventListener("change", () => { stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: selectedTestId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText: "" })); renderUploadQueue(); updateState(); clearMessage(); });
-  uploadButton?.addEventListener("click", uploadFiles);
+  subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; stagedFiles.forEach(item => item.subjectId = selectedSubjectId || ""); updateState(); });\n  uploadButton?.addEventListener("click", uploadFiles);
   clearButton?.addEventListener("click", clearFiles);
   document.getElementById("logoutButton")?.addEventListener("click", async () => await logout());
 }
@@ -335,7 +335,7 @@ async function renderFileList() {
 
 function updateState() {
   if (!uploadButton) return;
-  const ready = !!selectedTestId && (fileInput?.files?.length || stagedFiles.length) > 0 && !uploading && !preparing;
+  const ready = !!selectedTestId && !!selectedSubjectId && (fileInput?.files?.length || stagedFiles.length) > 0 && !uploading && !preparing;
   uploadButton.disabled = !ready;
   uploadButton.textContent = preparing ? "QR照合中..." : uploading ? "アップロード中..." : "アップロード開始";
 }
@@ -380,7 +380,7 @@ async function prepareFilesForUpload() {
         }
         originalPath = null;
       }
-      results[index] = { file, parsed, qrValues, student, originalPath, testId: selectedTestId, test: tests.find(t => t.id === selectedTestId) || null, errorText };
+      results[index] = { file, parsed, qrValues, student, originalPath, testId: selectedTestId, subjectId: selectedSubjectId, test: tests.find(t => t.id === selectedTestId) || null, errorText };
       setProgress(index + 1, files.length, `QR照合・原本保存: ${index + 1}/${files.length}件`);
     }
   };
@@ -391,7 +391,7 @@ async function prepareFilesForUpload() {
 
 async function uploadFiles() {
   if (uploading || preparing) return;
-  if (!selectedTestId) { showMessage("先に対象テストを選択してください。", true); return; }
+  if (!selectedTestId) { showMessage("先に対象テストを選択してください。", true); return; }\n  if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
   const files = [...(fileInput?.files || [])];
   if (!files.length) { showMessage("答案ファイルを選択してください。", true); return; }
   uploading = true; preparing = true; updateState(); showProcessing(); clearMessage();
@@ -415,7 +415,7 @@ async function uploadFiles() {
       while (cursor < validItems.length) {
         const index = cursor++, item = validItems[index];
         try {
-          await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student, item.originalPath);
+          await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student, item.originalPath, item.subjectId);
           success++; addLog(`完了: ${item.file.name} / ${item.student.name} / ${formatTestName(item.test)}`);
         } catch (error) {
           failed++; console.error(item.file.name, error); addLog(`答案保存失敗: ${item.file.name} — ${error.message}`, true);
@@ -455,13 +455,13 @@ async function uploadOriginalSource(file, testId) {
   return originalPath;
 }
 
-async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null) {
+async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null, subjectId = null) {
   if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
   selectedTestId = testId;
-  const originalPath = preuploadedOriginalPath || await uploadOriginalSource(file, testId);
+  if (!subjectId) throw new Error("教科が選択されていません。");\n  const originalPath = preuploadedOriginalPath || await uploadOriginalSource(file, testId);
 
   const { data: answer, error: answerError } = await DB.from("answer_sheets").insert({
-    test_id: testId, student_id: student.id, uploaded_by: authUserId,
+    test_id: testId, subject_id: subjectId, student_id: student.id, uploaded_by: authUserId,
     uploaded_at: new Date().toISOString(), page_count: parsed.length,
     status: "unmatched", original_file_path: originalPath,
     qr_value: student.student_no || null

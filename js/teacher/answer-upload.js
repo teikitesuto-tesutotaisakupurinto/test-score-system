@@ -362,36 +362,31 @@ async function prepareFilesForUpload() {
       const index = cursor++;
       const file = files[index];
       let parsed = [], qrValues = [], student = null, errorText = "", originalPath = null;
-      const originalUploadPromise = uploadOriginalSource(file, selectedTestId).then(path => ({ path })).catch(error => ({ error }));
       try {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
         const identity = await identifyStudentFromWholeAnswer(parsed);
-        qrValues = identity.qrValues;
-        student = identity.student;
-        if (!student) throw new Error(identity.reason || "答案全体から本人を特定できませんでした。");
-        const uploadResult = await originalUploadPromise;
-        if (uploadResult.error) throw uploadResult.error;
-        originalPath = uploadResult.path;
+        qrValues = identity.qrValues || [];
+        student = identity.student || null;
+        if (!student) throw new Error(identity.reason || "QRコードから本人を特定できませんでした。");
+        // QR本人確認に成功した答案だけ原本を保存する。
+        originalPath = await uploadOriginalSource(file, selectedTestId);
+        if (!originalPath) throw new Error("原本ファイルの保存先を取得できませんでした。");
       } catch (error) {
-        errorText = error.message || "答案を解析できませんでした。";
-        const uploadResult = await originalUploadPromise;
-        originalPath = uploadResult.path || null;
-        if (originalPath) await DB.storage.from("test-files").remove([originalPath]);
+        errorText = error?.message || String(error) || "答案の解析に失敗しました。";
+        if (originalPath) {
+          const { error: cleanupError } = await DB.storage.from("test-files").remove([originalPath]);
+          if (cleanupError) console.error("一時原本の削除に失敗しました。", cleanupError);
+        }
         originalPath = null;
       }
       results[index] = { file, parsed, qrValues, student, originalPath, testId: selectedTestId, test: tests.find(t => t.id === selectedTestId) || null, errorText };
-      setProgress(index + 1, files.length, `答案全体のQR読み取り: ${index + 1}/${files.length}件`);
+      setProgress(index + 1, files.length, `QR照合・原本保存: ${index + 1}/${files.length}件`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
   stagedFiles = results;
-  const invalid = results.filter(item => !item.student || !item.parsed?.length || !item.originalPath);
-  if (invalid.length) {
-    const temporaryPaths = results.map(item => item.originalPath).filter(Boolean);
-    if (temporaryPaths.length) await DB.storage.from("test-files").remove(temporaryPaths);
-    throw new Error(`QRで本人確認できない答案、または原本アップロードに失敗した答案が${invalid.length}件あります。誤登録防止のため、登録を中止しました。`);
-  }
+  return results;
 }
 
 async function uploadFiles() {
@@ -406,24 +401,35 @@ async function uploadFiles() {
     setProgress(0, files.length, "答案全体・全ページのQR照合を開始しています。");
     await prepareFilesForUpload();
     preparing = false; updateState();
+    const validItems = stagedFiles.filter(item => item.student && item.parsed?.length && item.originalPath);
+    const invalidItems = stagedFiles.filter(item => !item.student || !item.parsed?.length || !item.originalPath);
+    invalidItems.forEach(item => addLog(`本人確認・保存失敗: ${item.file.name} — ${item.errorText || "原因不明"}`, true));
+    if (!validItems.length) {
+      const details = invalidItems.map(item => `${item.file.name}: ${item.errorText || "QR本人確認できません"}`).join(" / ");
+      showMessage(`登録できる答案はありません。失敗理由：${details}`, true);
+      if (processingTitle) processingTitle.textContent = "登録できる答案がありません";
+      return;
+    }
     let cursor = 0;
     const worker = async () => {
-      while (cursor < stagedFiles.length) {
-        const index = cursor++, item = stagedFiles[index];
+      while (cursor < validItems.length) {
+        const index = cursor++, item = validItems[index];
         try {
           await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student, item.originalPath);
           success++; addLog(`完了: ${item.file.name} / ${item.student.name} / ${formatTestName(item.test)}`);
         } catch (error) {
-          failed++; console.error(item.file.name, error); addLog(`失敗: ${item.file.name} - ${error.message}`, true);
+          failed++; console.error(item.file.name, error); addLog(`答案保存失敗: ${item.file.name} — ${error.message}`, true);
         }
-        setProgress(success + failed, stagedFiles.length, `アップロード: ${success + failed}/${stagedFiles.length}件`);
+        setProgress(success + failed, validItems.length, `答案登録: ${success + failed}/${validItems.length}件`);
         await nextFrame();
       }
     };
-    await Promise.all(Array.from({ length: Math.min(4, stagedFiles.length) }, worker));
-    setProgress(stagedFiles.length, stagedFiles.length, "処理完了");
+    await Promise.all(Array.from({ length: Math.min(4, validItems.length) }, worker));
+    setProgress(validItems.length, validItems.length, "処理完了");
     if (processingTitle) processingTitle.textContent = "処理完了";
-    showMessage(failed ? `${success}件完了、${failed}件失敗しました。` : `${success}件の答案を登録しました。`, !!failed);
+    const failedCount = failed + invalidItems.length;
+    const summary = `${success}件登録、${failedCount}件失敗`;
+    showMessage(summary + (invalidItems.length ? "。失敗答案の詳細は処理ログを確認してください。" : ""), failedCount > 0);
   } catch (error) {
     showMessage(error.message || "答案の解析に失敗しました。", true);
     if (processingTitle) processingTitle.textContent = "処理を中止しました";

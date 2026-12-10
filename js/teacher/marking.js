@@ -2762,6 +2762,11 @@ async function saveCardScore(
     updateProgress();
     updateAllCardTotals();
 
+    // 最後の採点が保存された時点で、成績処理を自動実行する。
+    if (isAllMarked() && !finalized) {
+      await finalizeAnswerStatuses();
+    }
+
     /*
      * 同じ設問の次の答案へ。
      */
@@ -2967,96 +2972,32 @@ function findScore(
 ========================================================= */
 
 function updateProgress() {
+  const total = answers.length * questions.length;
+  let completed = 0;
+  const missingPoints = questions.filter(question => !(Number(question.points) > 0)).length;
 
-  const total =
-    answers.length *
-    questions.length;
+  answers.forEach(answer => questions.forEach(question => {
+    if (Number(question.points) > 0 && findScore(answer.id, question.id)?.status === "marked") completed++;
+  }));
 
-
-  let completed =
-    0;
-
-
-  answers.forEach(
-    answer => {
-
-      questions.forEach(
-        question => {
-
-          const score =
-            findScore(
-              answer.id,
-              question.id
-            );
-
-
-          if (
-            score?.status ===
-            "marked"
-          ) {
-
-            completed++;
-
-          }
-
-        }
-      );
-
-    }
-  );
-
-
-  const percent =
-    total > 0
-      ? Math.round(
-          completed /
-          total *
-          100
-        )
-      : 0;
-
-
-  if (progressBar) {
-
-    progressBar.style.width =
-      `${percent}%`;
-
-  }
-
-
+  const percent = total > 0 ? Math.round(completed / total * 100) : 0;
+  if (progressBar) progressBar.style.width = percent + "%";
   if (progressText) {
-
-    progressText.textContent =
-      `${completed} / ${total}件`;
-
+    progressText.textContent = missingPoints
+      ? completed + " / " + total + "件　配点未設定 " + missingPoints + "件"
+      : completed + " / " + total + "件";
   }
 
-
-  if (
-    total > 0 &&
-    completed === total
-  ) {
-
-    completeElement
-      ?.classList.add(
-        "show"
-      );
-
-
-    // 全採点完了後も自動確定しない。先生が確定ボタンを押す。
-
-
-  } else {
-
-    completeElement
-      ?.classList.remove(
-        "show"
-      );
-
+  const ready = total > 0 && completed === total && missingPoints === 0;
+  completeElement?.classList.toggle("show", ready);
+  const finalizeButton = $("finalizeButton");
+  if (finalizeButton) {
+    finalizeButton.disabled = !ready || finalizing || finalized;
+    finalizeButton.textContent = finalized ? "成績処理済み" : "成績処理を確認";
   }
-
+  if (missingPoints) setStatus("配点が未設定の解答欄があります。配点を登録してから採点してください。", true);
+  else if (ready && !finalized && !finalizing) setStatus("全答案の採点が完了しました。成績処理を開始します。");
 }
-
 
 /* =========================================================
    FINALIZE ANSWER STATUS
@@ -3076,6 +3017,10 @@ async function finalizeAnswerStatuses() {
     if (error) throw error;
 
     const finalizedCount = Number(data) || 0;
+    if (finalizedCount <= 0) {
+      setStatus("成績処理は保留中です。配点・全答案・採点状況を確認してください。", true);
+      return;
+    }
     finalized = true;
     answers.forEach(answer => {
       answer.status = "marked";
@@ -3083,7 +3028,7 @@ async function finalizeAnswerStatuses() {
     const finalizeButton = $("finalizeButton");
     if (finalizeButton) {
       finalizeButton.disabled = true;
-      finalizeButton.textContent = "採点確定済み";
+      finalizeButton.textContent = "成績処理済み";
     }
     const summaryLink = $("summaryLink");
     if (summaryLink) {
@@ -3093,8 +3038,8 @@ async function finalizeAnswerStatuses() {
 
     setStatus(
       finalizedCount > 0
-        ? `全答案・全設問の採点が完了しました（答案 ${finalizedCount} 件を確定）。`
-        : "全答案・全設問の採点が完了しています。"
+        ? `成績処理が完了しました（教科別答案 ${finalizedCount} 件）。公開準備が整いました。公開は先生が手動で行ってください。`
+        : "成績処理が完了しました。公開は先生が手動で行ってください。"
     );
   } catch (error) {
     console.error("finalize answer statuses:", {
@@ -3136,13 +3081,8 @@ function isQuestionMarked(
   }
 
 
-  return answers.every(
-    answer =>
-      findScore(
-        answer.id,
-        question.id
-      )?.status ===
-      "marked"
+  return Number(question.points) > 0 && answers.every(answer =>
+    findScore(answer.id, question.id)?.status === "marked"
   );
 
 }
@@ -3154,12 +3094,7 @@ function isQuestionMarked(
 
 function isAllMarked() {
 
-  return questions.every(
-    question =>
-      isQuestionMarked(
-        question
-      )
-  );
+  return questions.length > 0 && questions.every(question => isQuestionMarked(question));
 
 }
 

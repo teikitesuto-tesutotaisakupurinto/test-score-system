@@ -1152,7 +1152,6 @@ function renderTable() {
     const subjectCells = row.subjectResults.map(item => "<td>" + (item.hasAnswer ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : "未受験") + "</td>").join("");
     return "<tr><td>" + escapeHtml(row.student.student_no || "") + "</td><td>" + escapeHtml(row.student.name || "") + "</td>" + subjectCells + "<td><strong>" + formatNumber(row.total) + " / " + formatNumber(row.maxScore) + "</strong></td><td>" + row.average.toFixed(2) + "</td><td>" + row.percentage.toFixed(1) + "%</td><td>" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td><td>" + (row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)) + "</td><td>" + (row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)) + "</td><td>" + row.rank + "</td><td><button type=\"button\" class=\"btn\" data-download-student-report=\"" + index + "\">PDF</button></td></tr>";
   }).join("");
-
   summaryTableCard.style.display =
     "block";
 

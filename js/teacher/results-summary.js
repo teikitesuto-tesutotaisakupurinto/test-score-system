@@ -664,7 +664,7 @@ async function fetchAllSummaryRows(buildQuery, pageSize = 1000) {
 async function loadAnswerSheets() {
   const data = await fetchAllSummaryRows(() => DB
     .from("answer_sheets")
-    .select("id,student_id,status,uploaded_at,created_at")
+    .select("id,student_id,subject_id,status,uploaded_at,created_at")
     .eq("test_id", testId)
     .not("student_id", "is", null)
     .order("created_at", { ascending: false })

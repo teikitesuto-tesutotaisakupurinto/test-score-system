@@ -981,10 +981,13 @@ async function loadReferencePages() {
   if (templateError) throw templateError;
   (templates || []).forEach(page => templatePages.set(Number(page.page_no), page));
 
+  // 模範解答はテスト単位ではなく、選択中の教科単位で取得する。
+  // 複数教科テストで別教科の同じページ番号に上書きされるのを防ぐ。
   const { data: models, error: modelError } = await DB
     .from("test_model_pages")
-    .select("page_no,file_path,width_px,height_px,original_name")
+    .select("page_no,file_path,width_px,height_px,original_name,subject_id")
     .eq("test_id", testId)
+    .eq("subject_id", subjectId)
     .order("page_no", { ascending: true });
   if (modelError) throw modelError;
   (models || []).forEach(page => modelPages.set(Number(page.page_no), page));
@@ -1141,10 +1144,12 @@ async function renderQuestion() {
     '<button type="button" class="btn btn-primary" data-answer-page="' + Math.min(getAnswerPageCount() - 1, answerPageIndex + 1) + '" ' + (answerPageIndex >= getAnswerPageCount() - 1 ? 'disabled' : '') + '>次ページ</button>' +
     '<span class="bulk-mark-actions"><button type="button" class="score-button" data-bulk-mark="circle">一括 ○</button><button type="button" class="score-button" data-bulk-mark="x">一括 ×</button><button type="button" class="score-button" data-bulk-mark="triangle">一括 △</button><button type="button" class="score-button" data-bulk-mark="double_circle">一括 ◎</button></span>';
   answerTableWrap.appendChild(pageNav);
+  // 模範解答は生徒答案の一覧とは分離し、上部に小さく表示する。
+  const modelCard = await renderModelAnswer(question);
+  if (modelCard) answerTableWrap.appendChild(modelCard);
+
   const grid = document.createElement("div");
   grid.className = "answer-grid";
-  const modelCard = await renderModelAnswer(question);
-  if (modelCard) grid.appendChild(modelCard);
   const fragments = await Promise.all(pageAnswers.map((answer, offset) => createAnswerCard(answer, question, pageStart + offset)));
 
 
@@ -2814,7 +2819,7 @@ function buildMarksForAnswerQuestion(answer, question) {
 
 function calculateAnswerPageCapacity(question) {
   const width = Math.max(320, answerTableWrap?.clientWidth || window.innerWidth) - 20;
-  const minCardWidth = window.innerWidth < 700 ? 250 : 310;
+  const minCardWidth = window.innerWidth < 700 ? 145 : 180;
   const columns = Math.max(1, Math.floor((width + 8) / (minCardWidth + 8)));
   const cardWidth = (width - (columns - 1) * 8) / columns;
   const aspect = Math.max(0.18, Number(question.width) / Math.max(1, Number(question.height)));
@@ -2822,8 +2827,7 @@ function calculateAnswerPageCapacity(question) {
   const cardHeight = Math.max(150, imageHeight + 100);
   const availableHeight = Math.max(220, window.innerHeight - 350);
   const rows = Math.max(1, Math.floor((availableHeight + 8) / (cardHeight + 8)));
-  const modelSlot = modelPages.has(Number(question.pageNo)) ? 1 : 0;
-  return Math.max(1, columns * rows - modelSlot);
+  return Math.max(1, columns * rows);
 }
 function getAnswerPageCount() { return Math.max(1, Math.ceil(answers.length / Math.max(1, answerPageCapacity))); }
 function firstUnmarkedIndexOnPage(pageIndex) {

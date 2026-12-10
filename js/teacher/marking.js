@@ -539,6 +539,9 @@ async function loadEverything() {
     noPointCount > 0
   );
 
+  // 前回の採点完了後に画面を開き直した場合も、成績処理を自動で再確認する。
+  if (isAllMarked() && !finalized) await finalizeAnswerStatuses();
+
 }
 
 
@@ -3034,6 +3037,11 @@ async function finalizeAnswerStatuses() {
     if (summaryLink) {
       summaryLink.hidden = false;
       summaryLink.href = "/teacher/results/summary?test=" + encodeURIComponent(testId);
+    }
+    const publishLink = $("publishLink");
+    if (publishLink) {
+      publishLink.hidden = false;
+      publishLink.href = "/teacher/tests/publish?test=" + encodeURIComponent(testId);
     }
 
     setStatus(

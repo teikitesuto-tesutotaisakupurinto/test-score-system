@@ -48,6 +48,7 @@ let DB = null;
 let teacherUserId = null;
 
 let testId = null;
+let subjectId = null;
 
 
 let test = null;
@@ -163,10 +164,14 @@ async function initialize() {
       );
 
 
-    testId =
-      params.get(
-        "test"
-      );
+    testId = params.get("test");
+    subjectId = params.get("subject");
+    if (!subjectId && testId) {
+      const { data: subjects, error: subjectError } = await DB.from("test_subjects").select("id").eq("test_id", testId).order("sort_order", { ascending: true }).limit(1);
+      if (subjectError) throw subjectError;
+      subjectId = subjects?.[0]?.id || null;
+    }
+    if (!subjectId) throw new Error("採点対象の教科がありません。");
 
 
 
@@ -606,6 +611,7 @@ async function loadAnswers() {
     .from("answer_sheets")
     .select("id,test_id,student_id,status,created_at")
     .eq("test_id", testId)
+    .eq("subject_id", subjectId)
     .not("student_id", "is", null)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false }));
@@ -669,6 +675,7 @@ async function loadQuestions() {
   const data = await fetchAllMarkingRows(() => DB.from("layout_boxes")
     .select("id,page_no,box_type,box_role,label,x,y,width,height,question_id,points,parent_box_id,major_no,subtotal_group,sort_order")
     .eq("test_id", testId)
+    .eq("subject_id", subjectId)
     .eq("box_type", "answer")
     .order("page_no", { ascending: true })
     .order("sort_order", { ascending: true })

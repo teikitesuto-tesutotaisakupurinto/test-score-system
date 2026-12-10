@@ -2845,7 +2845,26 @@ async function applyBulkMark(type) {
   try {
     for (const card of selected) {
       const answer = card._answer;
-      const mark = { id: crypto.randomUUID(), answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, object_type: type, text_value: null, color: "#d00000", font_size: 32, font_family: "sans-serif", stroke_width: 3, x: 8, y: 8, width: 40, height: 40, points: scoreValue };
+      const area = card.querySelector(".answer-image-area");
+      const rect = area?.getBoundingClientRect() || { width: 220, height: 60 };
+      const fittedSize = Math.max(10, Math.min(32, rect.width * 0.72, rect.height * 0.72));
+      const mark = {
+        id: crypto.randomUUID(),
+        answer_sheet_id: answer.id,
+        layout_box_id: question.id,
+        question_id: question.questionId || null,
+        object_type: type,
+        text_value: null,
+        color: "#d00000",
+        font_size: fittedSize,
+        font_family: "sans-serif",
+        stroke_width: 3,
+        x: 0.5,
+        y: 0.5,
+        width: fittedSize / Math.max(1, rect.width),
+        height: fittedSize / Math.max(1, rect.height),
+        points: null
+      };
       marks = marks.filter(item => !(item.answer_sheet_id === answer.id && item.layout_box_id === question.id)); marks.push(mark);
       const result = await DB.rpc("save_answer_marking", { p_answer_sheet_id: answer.id, p_layout_box_id: question.id, p_question_id: question.questionId || null, p_score: scoreValue, p_marks: buildMarksForAnswerQuestion(answer, question) });
       if (result.error) throw result.error;

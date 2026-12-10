@@ -277,11 +277,28 @@
     return canvasToPng(canvas);
   }
 
-  function canvasToPng(canvas) {
-    return new Promise((resolve, reject) => {
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG変換に失敗しました。")), "image/png");
-    });
+  async function canvasToPng(canvas) {
+    if (!canvas || !(canvas instanceof HTMLCanvasElement) || !canvas.width || !canvas.height) {
+      throw new Error("変換対象のページ画像を作成できませんでした。");
+    }
+    if (typeof canvas.toBlob === "function") {
+      const blob = await new Promise((resolve, reject) => {
+        try {
+          canvas.toBlob(result => {
+            if (result && result.size > 0) resolve(result);
+            else reject(new Error("ページ画像の変換に失敗しました。"));
+          }, "image/png");
+        } catch (error) { reject(error); }
+      });
+      return blob;
+    }
+    if (typeof canvas.convertToBlob === "function") {
+      const blob = await canvas.convertToBlob({ type: "image/png" });
+      if (blob && blob.size > 0) return blob;
+    }
+    throw new Error("このブラウザはページ画像の保存に対応していません。");
   }
+
 
   function escapeHtml(value) {
     return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");

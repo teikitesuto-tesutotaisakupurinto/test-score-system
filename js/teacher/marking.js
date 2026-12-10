@@ -644,6 +644,27 @@ async function loadAnswers() {
    QUESTIONS
 ========================================================= */
 
+function sortQuestionReadingOrder(items) {
+  const result = [];
+  const pageNos = [...new Set(items.map(item => Number(item.page_no) || 1))].sort((a,b) => a-b);
+  for (const pageNo of pageNos) {
+    const pageItems = items.filter(item => (Number(item.page_no) || 1) === pageNo).slice().sort((a,b) =>
+      (Number(a.y)||0)-(Number(b.y)||0) || (Number(a.x)||0)-(Number(b.x)||0)
+    );
+    const rows = [];
+    for (const item of pageItems) {
+      const y = Number(item.y)||0, h = Math.max(1,Number(item.height)||1);
+      let row = rows.find(candidate => Math.abs(y-candidate.anchorY) <= Math.max(3,Math.min(h,candidate.minHeight)*0.35));
+      if (!row) { row={anchorY:y,minHeight:h,items:[]}; rows.push(row); }
+      row.minHeight=Math.min(row.minHeight,h);
+      row.items.push(item);
+    }
+    rows.sort((a,b)=>a.anchorY-b.anchorY);
+    rows.forEach(row=>result.push(...row.items.sort((a,b)=>(Number(a.x)||0)-(Number(b.x)||0))));
+  }
+  return result;
+}
+
 async function loadQuestions() {
 
   const data = await fetchAllMarkingRows(() => DB.from("layout_boxes")
@@ -665,19 +686,15 @@ async function loadQuestions() {
     ]);
 
 
+  const orderedQuestionBoxes = sortQuestionReadingOrder((data || []).filter(box => {
+    // 大問枠・小計枠・合計枠は採点対象から除外し、解答欄だけを扱う。
+    const role = String(box.box_role || "answer").trim();
+    const label = String(box.label || "").trim();
+    return ["answer", "minor"].includes(role) && !excluded.has(label) && !/^大問/.test(label);
+  }));
+
   questions =
-    (data || [])
-      .filter(box => {
-        // Keep this predicate identical to canonical_answer_scores and
-        // finalize_test_answer_statuses. A box_role of "answer" must not
-        // override labels reserved for QR/name/subtotals/major-question rows.
-        const role = String(box.box_role || "answer").trim();
-        const label = String(box.label || "").trim();
-        // 大問枠は集計用の親、小問枠と独立解答枠を実際の採点対象として扱う。
-        return ["answer", "minor"].includes(role) &&
-          !excluded.has(label) &&
-          !/^大問/.test(label);
-      })
+    orderedQuestionBoxes
       .map(
         (
           box,

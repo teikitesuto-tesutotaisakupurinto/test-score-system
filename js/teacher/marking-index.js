@@ -52,6 +52,7 @@ const startButton =
   document.getElementById(
     "startButton"
   );
+const testDetailsButton = document.getElementById("testDetailsButton");
 
 
 const statusElement =
@@ -155,7 +156,7 @@ function setupEvents() {
       selectedSubjectId = null;
       loadSubjectOptions().catch(error => showError(error.message));
       updateStartButton();
-
+      updateTestDetailsButton();
 
       renderStatus();
 
@@ -164,6 +165,10 @@ function setupEvents() {
 
 
   subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; updateStartButton(); });
+  testDetailsButton?.addEventListener("click", event => {
+    if (!selectedTestId) { event.preventDefault(); return; }
+    testDetailsButton.href = "/teacher/tests/edit?test=" + encodeURIComponent(selectedTestId);
+  });
 
   startButton?.addEventListener(
     "click",
@@ -334,7 +339,7 @@ function selectFromUrl() {
 
 
   updateStartButton();
-
+  updateTestDetailsButton();
 
   renderStatus();
 
@@ -478,7 +483,7 @@ function renderTestList() {
 
 
             updateStartButton();
-
+            updateTestDetailsButton();
 
             startMarking();
 
@@ -509,6 +514,7 @@ async function loadSubjectOptions() {
   if (subjectRows.length === 1) subjectSelect.value = subjectRows[0].id;
   selectedSubjectId = subjectSelect.value || null;
   updateStartButton();
+  updateTestDetailsButton();
 }
 
 function startMarking() {
@@ -539,6 +545,15 @@ function startMarking() {
 /* =========================================================
    BUTTON
 ========================================================= */
+
+function updateTestDetailsButton() {
+  if (!testDetailsButton) return;
+  const enabled = Boolean(selectedTestId);
+  testDetailsButton.href = enabled ? "/teacher/tests/edit?test=" + encodeURIComponent(selectedTestId) : "/teacher/tests/edit";
+  testDetailsButton.setAttribute("aria-disabled", String(!enabled));
+  testDetailsButton.style.pointerEvents = enabled ? "auto" : "none";
+  testDetailsButton.style.opacity = enabled ? "1" : ".5";
+}
 
 function updateStartButton() {
 

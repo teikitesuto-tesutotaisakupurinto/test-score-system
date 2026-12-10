@@ -690,7 +690,7 @@ async function loadQuestions() {
     // 大問枠・小計枠・合計枠は採点対象から除外し、解答欄だけを扱う。
     const role = String(box.box_role || "answer").trim();
     const label = String(box.label || "").trim();
-    return ["answer", "minor"].includes(role) && !excluded.has(label) && !/^大問/.test(label);
+    return ["answer", "minor"].includes(role) && !excluded.has(label) && true;
   }));
 
   questions =

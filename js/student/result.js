@@ -43,6 +43,7 @@
 
   let standardStats = null;
   let reportStats = null;
+  let multiSubjectReport = null;
 
 
   const params =
@@ -258,12 +259,8 @@
       }
 
 
-      // 互いに依存しない結果データは並列取得し、初期表示までの待ち時間を短縮する。
-      await Promise.all([
-        loadAnswer(),
-        loadPreviousComparison(),
-        loadStandardScores()
-      ]);
+      await Promise.all([loadMultiSubjectReport(), loadAnswer(), loadPreviousComparison(), loadStandardScores()]);
+      renderSummary();
 
 
     } catch (error) {
@@ -713,66 +710,30 @@
   }
 
   function renderSummary() {
-
-    const element =
-      document.getElementById(
-        "resultSummary"
-      );
-
-
-    if (!element) {
-
-      return;
-
-    }
-
-
-    const scoreMap =
-      new Map(
-        scores.map(
-          score => [
-            score.layout_box_id,
-            Number(
-              score.score
-            ) || 0
-          ]
-        )
-      );
-
-
-    const answerBoxIds = new Set(
-      boxes.filter(isAnswerBox).map(box => box.id)
-    );
-    const total = scores
-      .filter(score => answerBoxIds.has(score.layout_box_id))
-      .reduce((sum, score) => sum + (Number(score.score) || 0), 0);
-
-
-    const max =
-      boxes.filter(isAnswerBox)
-        .reduce((sum, box) => sum + (readBoxPoints(box.points)), 0);
-
-
-    const percentage =
-      max > 0
-        ? total /
-          max *
-          100
-        : 0;
-
-
-    element.innerHTML = `
-      <div class="result-score-grid">
-        <div class="result-score-card"><div class="result-score-label">総合得点</div><div class="result-score-value">${formatNumber(total)}点</div><div class="result-score-sub">満点 ${formatNumber(max)}点</div></div>
-        <div class="result-score-card"><div class="result-score-label">得点率</div><div class="result-score-value">${percentage.toFixed(1)}%</div></div>
-        <div class="result-score-card"><div class="result-score-label">全体偏差値</div><div class="result-score-value">${standardStats?.overall_standard_score == null ? "—" : formatNumber(standardStats.overall_standard_score)}</div></div>
-        <div class="result-score-card"><div class="result-score-label">市区町村別偏差値</div><div class="result-score-value">${standardStats?.municipality_standard_score == null ? "—" : formatNumber(standardStats.municipality_standard_score)}</div></div>
-        <div class="result-score-card"><div class="result-score-label">学校別偏差値</div><div class="result-score-value">${standardStats?.school_standard_score == null ? "—" : formatNumber(standardStats.school_standard_score)}</div></div>
-      </div>
-    `;
-
+    const element = document.getElementById("resultSummary");
+    if (!element) return;
+    const overall = multiSubjectReport?.overall || null;
+    const subjects = multiSubjectReport?.subjects || [];
+    const total = Number(overall?.score || 0);
+    const max = Number(overall?.max_score || 0);
+    const rate = max > 0 ? total / max * 100 : 0;
+    const fmt = value => value == null ? "—" : formatNumber(value);
+    const rows = subjects.map(row => "<tr><th>" + escapeHtml(row.subject_name) + "</th><td>" + fmt(row.score) + " / " + fmt(row.max_score) + "</td><td>" + fmt(row.average_score) + "</td><td>" + fmt(row.standard_score) + "</td><td>" + (row.student_rank == null ? "—" : fmt(row.student_rank) + "位 / " + fmt(row.examinee_count) + "人") + "</td></tr>").join("");
+    element.innerHTML = '<div class="result-score-grid">' +
+      '<div class="result-score-card"><div class="result-score-label">総合得点</div><div class="result-score-value">' + fmt(total) + '点</div><div class="result-score-sub">満点 ' + fmt(max) + '点</div></div>' +
+      '<div class="result-score-card"><div class="result-score-label">総合得点率</div><div class="result-score-value">' + rate.toFixed(1) + '%</div></div>' +
+      '<div class="result-score-card"><div class="result-score-label">総合偏差値</div><div class="result-score-value">' + fmt(overall?.standard_score) + '</div></div>' +
+      '<div class="result-score-card"><div class="result-score-label">総合順位</div><div class="result-score-value">' + (overall?.student_rank == null ? "—" : fmt(overall.student_rank) + "位 / " + fmt(overall.examinee_count) + "人") + '</div></div></div>' +
+      '<section class="student-result-card" style="margin-top:16px;overflow-x:auto"><h2 style="font-size:16px;margin:0 0 12px">教科別成績</h2><table style="width:100%;border-collapse:collapse;white-space:nowrap"><thead><tr><th>教科</th><th>得点 / 満点</th><th>平均点</th><th>偏差値</th><th>順位</th></tr></thead><tbody>' + (rows || '<tr><td colspan="5">教科別成績はありません。</td></tr>') + '</tbody></table></section>';
   }
 
+  async function loadMultiSubjectReport() {
+    const { data, error } = await supabaseClient.rpc("get_student_multi_subject_report", { p_test_id: testId });
+    if (error) throw error;
+    multiSubjectReport = data || null;
+    if (!multiSubjectReport) throw new Error("教科別成績を取得できませんでした。");
+    renderSummary();
+  }
 
   async function loadStandardScores() {
     try {

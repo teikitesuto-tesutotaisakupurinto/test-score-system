@@ -282,12 +282,11 @@ function buildTeacherSummaryReport() {
     <style>
 
       .formal-summary *{box-sizing:border-box}
-      .formal-summary .report-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
-      .formal-summary .report-logo{width:155px;height:38px;object-fit:contain;object-position:right top}
-      .formal-summary .issued{flex:1;text-align:right;font-size:10px;padding-top:3px}
+      .formal-summary .report-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:2px}
+      .formal-summary .issued{text-align:right;font-size:9px;padding-top:0}
       .formal-summary .eyebrow{font-size:10px;letter-spacing:1px;color:#334b5c;text-align:center}
-      .formal-summary h1{font-size:23px;text-align:center;margin:5px 0 9px;padding:7px 0;border-top:1px solid #222;border-bottom:2px solid #222;letter-spacing:2px}
-      .formal-summary .meta{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#111;margin:10px 0 14px}
+      .formal-summary h1{font-size:18px;text-align:center;margin:2px 0 5px;padding:4px 0;border-top:1px solid #222;border-bottom:2px solid #222;letter-spacing:2px}
+      .formal-summary .meta{display:flex;justify-content:space-between;gap:8px;font-size:9px;color:#111;margin:4px 0 6px}
       .formal-summary .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:4px 0 6px;border:1px solid #333}
       .formal-summary .stat{border-right:1px solid #333;padding:4px 5px;text-align:center;background:#fff}
       .formal-summary .stat:last-child{border-right:0}
@@ -301,7 +300,7 @@ function buildTeacherSummaryReport() {
       .formal-summary td.num{text-align:center;white-space:nowrap}
       .formal-summary td.name{text-align:left;white-space:nowrap}
       .formal-summary td.strong{font-weight:800}
-      .formal-summary .foot{font-size:9px;color:#333;margin-top:4px;text-align:right}
+      .formal-summary .foot{font-size:8px;color:#333;margin-top:3px;text-align:right}
     </style>
     <div class="formal-summary">
       <div class="report-head"><div class="issued">発行日　${issued}</div></div>
@@ -1642,6 +1641,7 @@ function clearResults() {
 
   currentTest =
     null;
+  testSubjects = [];
 
   students =
     [];

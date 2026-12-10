@@ -799,7 +799,7 @@ function buildRows(answerSheets) {
   const answerMapByStudent = new Map();
   answerSheets.forEach(answer => {
     if (!answerMapByStudent.has(answer.student_id)) answerMapByStudent.set(answer.student_id, new Map());
-    answerMapByStudent.get(answer.student_id).set(answer.subject_id || "__legacy__", answer);
+    answerMapByStudent.get(answer.student_id).set(answer.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__"), answer);
   });
 
   const maxScore = boxes.reduce((sum, box) => sum + readSummaryBoxPoints(box.points), 0);
@@ -807,12 +807,12 @@ function buildRows(answerSheets) {
     const student = studentMap.get(studentId);
     if (!student) return null;
     const questionScores = boxes.map(box => {
-      const answer = answerMap.get(box.subject_id || "__legacy__");
+      const answer = answerMap.get(box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__"));
       return answer ? (scoreMap.get(answer.id + ":" + box.id) || 0) : 0;
     });
     const total = questionScores.reduce((sum, value) => sum + Number(value || 0), 0);
     const subjectResults = testSubjects.map(subject => {
-      const subjectBoxes = boxes.filter(box => (box.subject_id || "__legacy__") === subject.id);
+      const subjectBoxes = boxes.filter(box => (box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__")) === subject.id);
       const answer = answerMap.get(subject.id) || null;
       const score = subjectBoxes.reduce((sum, box) => sum + (answer ? (scoreMap.get(answer.id + ":" + box.id) || 0) : 0), 0);
       const subjectMax = subjectBoxes.reduce((sum, box) => sum + readSummaryBoxPoints(box.points), 0);
@@ -1168,24 +1168,26 @@ async function downloadIndividualStudentReport(index) {
   }
 
   const safe = value => escapeHtml(value ?? "—");
+  const subjectScoreRows = row.subjectResults.map(item => "<tr><td>" + safe(item.subjectName) + "</td><td>" + (item.hasAnswer ? formatNumber(item.score) : "未受験") + "</td><td>" + formatNumber(item.maxScore) + "</td><td>" + (item.hasAnswer ? item.percentage.toFixed(1) + "%" : "—") + "</td><td>" + (item.standardScore == null ? "—" : formatNumber(item.standardScore)) + "</td><td>" + (item.rank == null ? "—" : item.rank + "位") + "</td></tr>").join("");
   const questionRows = boxes.map((box, i) => {
     const score = Number(row.questionScores[i]) || 0;
     const points = readSummaryBoxPoints(box.points);
-    return `<tr><td>${safe(box.label || `設問 ${i + 1}`)}</td><td>${score}</td><td>${points}</td><td>${points > 0 ? (score / points * 100).toFixed(1) + "%" : "—"}</td></tr>`;
+    const subjectName = testSubjects.find(item => item.id === (box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__")))?.subject_name || currentTest.subject || "教科";
+    return "<tr><td>" + safe(subjectName) + "</td><td>" + safe(box.label || ("設問 " + (i + 1))) + "</td><td>" + score + "</td><td>" + points + "</td><td>" + (points > 0 ? (score / points * 100).toFixed(1) + "%" : "—") + "</td></tr>";
   }).join("");
 
   const report = document.createElement("article");
-  report.style.cssText = "width:794px;padding:42px 48px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
+  report.style.cssText = "width:794px;padding:16px 20px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
   report.innerHTML = `
     <style>
       .teacher-individual-report *{box-sizing:border-box}
-      .teacher-individual-report h1{text-align:center;font-size:27px;letter-spacing:4px;margin:0 0 22px;padding-bottom:14px;border-bottom:3px double #263746}
-      .teacher-individual-report table{width:100%;border-collapse:collapse;margin:14px 0}
-      .teacher-individual-report th,.teacher-individual-report td{border:1px solid #cbd3da;padding:9px;font-size:12px}
+      .teacher-individual-report h1{text-align:center;font-size:21px;letter-spacing:3px;margin:0 0 7px;padding-bottom:5px;border-bottom:3px double #263746}
+      .teacher-individual-report table{width:100%;border-collapse:collapse;margin:6px 0}
+      .teacher-individual-report th,.teacher-individual-report td{border:1px solid #cbd3da;padding:5px 6px;font-size:10px}
       .teacher-individual-report th{background:#f1f4f7;text-align:left}
       .teacher-individual-report .num{text-align:right}
-      .teacher-individual-report .total{font-size:24px;font-weight:800;text-align:center;background:#edf5fb}
-      .teacher-individual-report h2{font-size:15px;margin:22px 0 8px;padding:8px;background:#eaf0f5;border-left:4px solid #476b86}
+      .teacher-individual-report .total{font-size:17px;font-weight:800;text-align:center;background:#edf5fb}
+      .teacher-individual-report h2{font-size:12px;margin:8px 0 4px;padding:5px;background:#eaf0f5;border-left:4px solid #476b86}
       .teacher-individual-report .footer{text-align:center;font-size:10px;color:#77828c;margin-top:28px}
     </style>
     <div class="teacher-individual-report">
@@ -1196,10 +1198,10 @@ async function downloadIndividualStudentReport(index) {
         <tr><th>教科</th><td>${safe(currentTest.subject)}</td><th>学年・クラス</th><td>${safe([currentTest.grade,currentTest.class_name].filter(Boolean).join("・"))}</td></tr>
       </table>
       <table><tr><th>総合得点</th><td class="total">${formatNumber(row.total)} / ${formatNumber(row.maxScore)} 点</td><th>順位</th><td class="total">${row.rank} 位</td></tr><tr><th>得点率</th><td>${row.percentage.toFixed(1)}%</td><th>平均点</th><td>${formatNumber(row.average)} 点</td></tr></table>
-      <h2>偏差値</h2>
+      <h2>教科別成績</h2><table><thead><tr><th>教科</th><th>得点</th><th>満点</th><th>得点率</th><th>偏差値</th><th>教科順位</th></tr></thead><tbody>${subjectScoreRows}</tbody></table><h2>偏差値・順位</h2>
       <table><tr><th>全体</th><td>${row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)}</td><th>市区町村</th><td>${row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)}</td><th>学校</th><td>${row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)}</td></tr></table>
       <h2>設問別成績</h2>
-      <table><thead><tr><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead><tbody>${questionRows}</tbody><tfoot><tr><th>合計</th><th>${formatNumber(row.total)}</th><th>${formatNumber(row.maxScore)}</th><th>${row.percentage.toFixed(1)}%</th></tr></tfoot></table>
+      <table><thead><tr><th>教科</th><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead><tbody>${questionRows}</tbody><tfoot><tr><th colspan="2">総合計</th><th>${formatNumber(row.total)}</th><th>${formatNumber(row.maxScore)}</th><th>${row.percentage.toFixed(1)}%</th></tr></tfoot></table>
       <div class="footer">定期テスト対策プリント運営事務局</div>
     </div>`;
 
@@ -1207,7 +1209,7 @@ async function downloadIndividualStudentReport(index) {
   try {
     const filename = String(currentTest.name || "成績表").replace(/[\\/:*?"<>|]/g, "_") + "_" + String(row.student.name || "生徒").replace(/[\\/:*?"<>|]/g, "_") + "_成績表.pdf";
     await window.html2pdf().set({
-      margin: [9, 10, 10, 10],
+      margin: [4, 5, 5, 5],
       filename,
       image: { type: "jpeg", quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },

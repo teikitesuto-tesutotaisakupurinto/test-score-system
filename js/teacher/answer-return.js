@@ -99,9 +99,11 @@ const pdfButton =
 
 
 const pngButton =
-  document.getElementById(
-    "pngButton"
-  );
+  document.getElementById("pngButton");
+const returnBatchPanel = document.getElementById("returnBatchPanel");
+const returnStudentChecks = document.getElementById("returnStudentChecks");
+const returnSelectAll = document.getElementById("returnSelectAll");
+const returnSelectionCount = document.getElementById("returnSelectionCount");
 
 
 /* =========================================================
@@ -220,6 +222,25 @@ function setupEvents() {
     }
   );
 
+
+  returnSelectAll?.addEventListener("change", () => {
+    returnStudentChecks?.querySelectorAll("[data-return-student]").forEach(input => {
+      input.checked = returnSelectAll.checked;
+    });
+    updateReturnSelectionCount();
+  });
+
+  returnStudentChecks?.addEventListener("change", event => {
+    if (!event.target.matches("[data-return-student]")) return;
+    const inputs = [...returnStudentChecks.querySelectorAll("[data-return-student]")];
+    if (returnSelectAll) returnSelectAll.checked = inputs.length > 0 && inputs.every(input => input.checked);
+    updateReturnSelectionCount();
+  });
+
+  document.getElementById("returnExportSelectedPdf")?.addEventListener("click", () => exportAnswerBatch("pdf", false));
+  document.getElementById("returnExportAllPdf")?.addEventListener("click", () => exportAnswerBatch("pdf", true));
+  document.getElementById("returnExportSelectedZip")?.addEventListener("click", () => exportAnswerBatch("zip", false));
+  document.getElementById("returnExportAllZip")?.addEventListener("click", () => exportAnswerBatch("zip", true));
 
   studentSelect?.addEventListener(
     "change",
@@ -454,6 +475,7 @@ async function loadStudents(
         `
         id,
         student_id,
+        subject_id,
         status,
         created_at,
         students(
@@ -479,7 +501,7 @@ async function loadStudents(
       .order(
         "created_at",
         {
-          ascending:true
+          ascending:false
         }
       );
 
@@ -568,8 +590,10 @@ async function loadStudents(
 
 
   studentSelect.disabled =
-    students.length ===
-    0;
+    students.length === 0;
+
+  renderReturnStudentChecks();
+  if (returnBatchPanel) returnBatchPanel.style.display = students.length ? "block" : "none";
 
 
   studentArea.style.display =
@@ -578,9 +602,8 @@ async function loadStudents(
 
   if (!students.length) {
 
-    setStatus(
-      "このテストには採点済み答案がありません。"
-    );
+    if (returnBatchPanel) returnBatchPanel.style.display = "none";
+    setStatus("このテストには採点済み答案がありません。");
 
     return;
 
@@ -1462,6 +1485,133 @@ async function downloadPng() {
 
 }
 
+
+/* =========================================================
+   MULTI-STUDENT RETURN EXPORT
+========================================================= */
+
+function renderReturnStudentChecks() {
+  if (!returnStudentChecks) return;
+  returnStudentChecks.innerHTML = students.map(answer => {
+    const student = answer.students || {};
+    const label = [student.student_no, student.name].filter(Boolean).join(" / ") || "生徒";
+    return '<label class="return-student-check"><input type="checkbox" data-return-student="' +
+      escapeHtml(answer.id) + '"><span>' + escapeHtml(label) + '</span></label>';
+  }).join("");
+  if (returnSelectAll) returnSelectAll.checked = false;
+  updateReturnSelectionCount();
+}
+
+function updateReturnSelectionCount() {
+  const selected = returnStudentChecks?.querySelectorAll("[data-return-student]:checked").length || 0;
+  const total = returnStudentChecks?.querySelectorAll("[data-return-student]").length || 0;
+  if (returnSelectionCount) returnSelectionCount.textContent = selected + "人選択 / 全" + total + "人";
+  const hasSelection = selected > 0;
+  ["returnExportSelectedPdf", "returnExportSelectedZip"].forEach(id => {
+    const button = document.getElementById(id);
+    if (button) button.disabled = !hasSelection;
+  });
+}
+
+function selectedReturnAnswers(all = false) {
+  if (all) return [...students];
+  const ids = new Set([...returnStudentChecks.querySelectorAll("[data-return-student]:checked")].map(input => input.dataset.returnStudent));
+  return students.filter(answer => ids.has(answer.id));
+}
+
+async function loadAnswerBundleForExport(answer) {
+  answerSheetId = answer.id;
+  currentStudentId = answer.student_id;
+  currentSubjectId = answer.subject_id || null;
+  await loadAnswerData();
+  const canvases = [];
+  for (const page of pages) canvases.push(await createReturnedCanvas(page));
+  return { answer, canvases };
+}
+
+function createAnswerPdf(canvases) {
+  const JsPDF = window.jspdf?.jsPDF;
+  if (!JsPDF) throw new Error("PDF出力ライブラリを読み込めませんでした。");
+  if (!canvases.length) throw new Error("出力できる答案ページがありません。");
+  const first = canvases[0];
+  const pdf = new JsPDF({
+    orientation: first.width >= first.height ? "landscape" : "portrait",
+    unit: "px",
+    format: [first.width, first.height],
+    compress: true
+  });
+  canvases.forEach((canvas, index) => {
+    if (index > 0) {
+      pdf.addPage([canvas.width, canvas.height], canvas.width >= canvas.height ? "landscape" : "portrait");
+    }
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, canvas.width, canvas.height, undefined, "FAST");
+  });
+  return pdf;
+}
+
+function safeExportName(value) {
+  return String(value || "生徒").replace(/[\\/:*?"<>|]/g, "_").slice(0, 80);
+}
+
+async function exportAnswerBatch(format, all) {
+  const targets = selectedReturnAnswers(all);
+  if (!targets.length) {
+    setStatus("出力する生徒を選択してください。", true);
+    return;
+  }
+  const buttons = ["returnExportSelectedPdf", "returnExportAllPdf", "returnExportSelectedZip", "returnExportAllZip"]
+    .map(id => document.getElementById(id)).filter(Boolean);
+  buttons.forEach(button => button.disabled = true);
+  const previousStudentId = currentStudentId;
+  const zip = format === "zip" ? new window.JSZip() : null;
+  const combinedCanvases = [];
+  let completed = 0;
+  try {
+    if (format === "zip" && !window.JSZip) throw new Error("ZIP出力ライブラリを読み込めませんでした。");
+    for (const answer of targets) {
+      const bundle = await loadAnswerBundleForExport(answer);
+      if (!bundle.canvases.length) throw new Error((answer.students?.name || "生徒") + "さんの答案ページがありません。");
+      if (format === "zip") {
+        const pdf = createAnswerPdf(bundle.canvases);
+        const filename = safeExportName([answer.students?.student_no, answer.students?.name].filter(Boolean).join("_")) + "_採点済み答案.pdf";
+        zip.file(filename, pdf.output("blob"));
+      } else {
+        combinedCanvases.push(...bundle.canvases);
+      }
+      completed++;
+      setStatus("答案を準備しています " + completed + " / " + targets.length + "人");
+    }
+
+    if (format === "pdf") {
+      const pdf = createAnswerPdf(combinedCanvases);
+      const testName = tests.find(test => test.id === currentTestId)?.name || "答案返却";
+      pdf.save(safeExportName(testName) + (all ? "_全員" : "_選択者") + "_採点済み答案.pdf");
+    } else {
+      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 5 } });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = safeExportName(tests.find(test => test.id === currentTestId)?.name || "答案返却") +
+        (all ? "_全員" : "_選択者") + "_採点済み答案.zip";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+    setStatus(targets.length + "人分の答案を出力しました。");
+  } catch (error) {
+    console.error("batch answer export:", error);
+    showError(error.message || "複数答案の出力に失敗しました。");
+  } finally {
+    if (previousStudentId) {
+      try { await loadAnswer(); } catch (error) { console.warn("preview restore:", error); }
+    } else {
+      clearPreview();
+    }
+    buttons.forEach(button => button.disabled = false);
+    updateReturnSelectionCount();
+  }
+}
 
 /* =========================================================
    UI

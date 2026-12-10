@@ -26,6 +26,15 @@
 >
 
 <script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+<style>
+.return-batch-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.return-batch-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.return-batch-actions label{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:13px}
+.return-student-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;max-height:240px;overflow:auto;border-top:1px solid #e2e8f0;padding-top:10px}
+.return-student-check{display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid #d8e0e8;border-radius:6px;font-size:13px}
+.return-student-check input{width:16px;height:16px}
+@media(max-width:700px){.return-batch-actions .btn{flex:1 1 100%}}
+</style>
 </head>
 
 
@@ -153,6 +162,20 @@ disabled
 
 </div>
 
+<section id="returnBatchPanel" class="card" style="display:none;">
+  <div class="return-batch-head">
+    <strong>答案出力対象</strong>
+    <span id="returnSelectionCount">0人選択</span>
+  </div>
+  <div class="return-batch-actions">
+    <label><input id="returnSelectAll" type="checkbox"> 全員選択</label>
+    <button id="returnExportSelectedPdf" class="btn btn-primary" type="button">選択した生徒をPDF出力</button>
+    <button id="returnExportAllPdf" class="btn" type="button">全員をPDF出力</button>
+    <button id="returnExportSelectedZip" class="btn" type="button">選択した生徒をZIP出力</button>
+    <button id="returnExportAllZip" class="btn" type="button">全員をZIP出力</button>
+  </div>
+  <div id="returnStudentChecks" class="return-student-checks"></div>
+</section>
 
 <div
 id="returnStatus"
@@ -220,9 +243,8 @@ src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
 ></script>
 
 
-<script
-src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"
-></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 
 
 <script
@@ -236,7 +258,7 @@ src="/js/auth.js"
 
 
 <script
-src="/js/teacher/answer-return.js?v=20261210-return-output-fix"
+src="/js/teacher/answer-return.js?v=20261210-batch-return"
 ></script>
 
 

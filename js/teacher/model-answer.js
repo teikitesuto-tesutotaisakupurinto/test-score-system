@@ -14,6 +14,7 @@
 let DB = null;
 
 let testId = null;
+let subjectId = null;
 
 let currentTest = null;
 
@@ -124,6 +125,13 @@ async function initialize() {
 
 
     testId = params.get("test");
+    subjectId = params.get("subject");
+    if (!subjectId && testId) {
+      const { data: subjectRows, error: subjectError } = await DB.from("test_subjects").select("id").eq("test_id", testId).order("sort_order", { ascending: true }).limit(1);
+      if (subjectError) throw subjectError;
+      subjectId = subjectRows?.[0]?.id || null;
+    }
+    if (!subjectId) throw new Error("対象教科が登録されていません。");
 
 
     if (!testId) {
@@ -178,19 +186,19 @@ function setLinks() {
   const links = {
 
     pagesLink:
-      `/teacher/tests/pages?test=${id}`,
+      `/teacher/tests/pages?test=${id}&subject=${encodeURIComponent(subjectId)}`,
 
     layoutLink:
-      `/teacher/tests/layout?test=${id}`,
+      `/teacher/tests/layout?test=${id}&subject=${encodeURIComponent(subjectId)}`,
 
     modelAnswerLink:
-      `/teacher/tests/model-answer?test=${id}`,
+      `/teacher/tests/model-answer?test=${id}&subject=${encodeURIComponent(subjectId)}`,
 
     previewLink:
-      `/teacher/tests/preview?test=${id}`,
+      `/teacher/tests/preview?test=${id}&subject=${encodeURIComponent(subjectId)}`,
 
     pointsLink:
-      `/teacher/tests/points?test=${id}`
+      `/teacher/tests/points?test=${id}&subject=${encodeURIComponent(subjectId)}`
 
   };
 
@@ -334,10 +342,8 @@ async function loadModelPages() {
         height_px
         `
       )
-      .eq(
-        "test_id",
-        testId
-      )
+      .eq("test_id", testId)
+      .eq("subject_id", subjectId)
       .order(
         "page_no",
         {
@@ -494,6 +500,7 @@ async function uploadModelAnswer() {
 
               test_id:
                 testId,
+              subject_id: subjectId,
 
               page_no:
                 nextPage,
@@ -663,10 +670,8 @@ async function clearModelAnswer() {
           "test_model_pages"
         )
         .delete()
-        .eq(
-          "test_id",
-          testId
-        );
+        .eq("test_id", testId)
+        .eq("subject_id", subjectId);
 
 
     if (error) {

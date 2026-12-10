@@ -832,7 +832,7 @@ async function loadAnswerData() {
   scores = scoreResult.data || [];
 
   let boxQuery = DB.from("layout_boxes")
-    .select("id,subject_id,page_no,box_type,box_role,parent_box_id,subtotal_group,question_id,label,points,x,y,width,height,sort_order")
+    .select("id,subject_id,page_no,box_type,box_role,parent_box_id,major_no,subtotal_group,question_id,label,points,x,y,width,height,sort_order")
     .eq("test_id", currentTestId);
   if (currentSubjectId) boxQuery = boxQuery.eq("subject_id", currentSubjectId);
   const { data: boxData, error: boxError } = await boxQuery
@@ -1073,15 +1073,29 @@ function drawMark(context, mark, box) {
 
 function calculateConfiguredBoxScore(targetBox) {
   const role = String(targetBox.box_role || "").trim();
-  const answerBoxIds = new Set(boxes
-    .filter(box => ["answer", "minor"].includes(String(box.box_role || "answer").trim()))
-    .map(box => box.id));
-
+  const answerBoxes = boxes.filter(box => ["answer", "minor"].includes(String(box.box_role || "answer").trim()));
   if (role === "total") {
-    return scores.filter(row => answerBoxIds.has(row.layout_box_id))
+    const answerIds = new Set(answerBoxes.map(box => box.id));
+    return scores.filter(row => answerIds.has(row.layout_box_id))
       .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
   }
   if (role !== "subtotal") return null;
+
+  let groupIds = new Set();
+  if (targetBox.subtotal_group != null) {
+    groupIds = new Set(answerBoxes.filter(box =>
+      Number(box.subtotal_group) === Number(targetBox.subtotal_group)
+    ).map(box => box.id));
+  }
+  if (!groupIds.size && targetBox.major_no != null) {
+    groupIds = new Set(answerBoxes.filter(box =>
+      Number(box.major_no) === Number(targetBox.major_no)
+    ).map(box => box.id));
+  }
+  if (groupIds.size) {
+    return scores.filter(row => groupIds.has(row.layout_box_id))
+      .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+  }
 
   const childIds = new Set([targetBox.id]);
   let changed = true;
@@ -1094,15 +1108,9 @@ function calculateConfiguredBoxScore(targetBox) {
       }
     });
   }
-  let relevant = scores.filter(row => childIds.has(row.layout_box_id));
-  if (!relevant.length && targetBox.subtotal_group != null) {
-    const groupIds = new Set(boxes.filter(box =>
-      ["answer", "minor"].includes(String(box.box_role || "").trim()) &&
-      Number(box.subtotal_group) === Number(targetBox.subtotal_group)
-    ).map(box => box.id));
-    relevant = scores.filter(row => groupIds.has(row.layout_box_id));
-  }
-  return relevant.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+  if (childIds.size === 1) return null;
+  return scores.filter(row => childIds.has(row.layout_box_id))
+    .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
 }
 
 function drawScore(context, score, box) {

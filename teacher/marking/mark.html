@@ -714,23 +714,29 @@ body {
 .question-header{padding:12px 16px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.05)}
 .question-title{font-size:20px}
 .question-meta{font-size:13px}
-.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))!important;gap:14px!important;align-items:start}
-.answer-card{border:1px solid #cbd5df;border-radius:9px;box-shadow:0 3px 10px rgba(24,39,55,.07);transition:border-color .15s,box-shadow .15s}
-.answer-card.active{border:2px solid #1769aa;box-shadow:0 0 0 3px rgba(23,105,170,.12),0 5px 14px rgba(24,39,55,.09)}
-.answer-card-head{min-height:42px!important;padding:8px 10px!important;background:#f5f8fb}
-.answer-label{font-size:13px;font-weight:700}
-.answer-state{font-size:12px}
-.answer-image-area{min-height:170px!important;padding:12px!important;background:#fff!important;display:flex;align-items:center;justify-content:center}
-.answer-image-area img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}
-.answer-score{min-height:54px;padding:9px 10px;gap:7px;background:#f8fafc}
-.score-input{width:82px;height:40px;font-size:19px}
-.score-button{height:38px;min-width:42px;border-radius:6px}
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important;gap:6px!important;align-items:start}
+.answer-card{border:1px solid #cbd5df;border-radius:4px;box-shadow:none;transition:border-color .12s}
+.answer-card.active{border:2px solid #1769aa;box-shadow:0 0 0 2px rgba(23,105,170,.10)}
+.answer-card-head{min-height:25px!important;padding:3px 5px!important;background:#f5f8fb}
+.answer-label{font-size:11px;font-weight:700}
+.answer-state{font-size:10px}
+.answer-image-area{min-height:0!important;padding:3px!important;background:#fff!important;display:flex;align-items:center;justify-content:center}
+.answer-image-area img{display:block;width:100%;height:auto;max-height:105px;object-fit:contain}
+.answer-score{min-height:34px;padding:4px 5px;gap:4px;background:#f8fafc}
+.score-input{width:54px;height:28px;font-size:14px}
+.score-button{height:27px;min-width:30px;padding:0 5px;border-radius:3px;font-size:11px}
 .score-button.primary{font-weight:700}
-.answer-page-nav{position:sticky;top:48px;z-index:80;padding:9px 12px;margin-bottom:12px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.06)}
-.status{border-radius:7px;padding:10px 13px;font-size:13px}
-.progress{border-radius:8px;padding:10px 13px}
-@media(max-width:900px){.marking-main{padding:10px}.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important;gap:10px!important}}
-@media(max-width:600px){.answer-grid{grid-template-columns:1fr!important}.answer-image-area img{max-height:none}}
+.answer-page-nav{position:sticky;top:42px;z-index:80;padding:5px 7px;margin-bottom:6px;border-radius:4px;box-shadow:none}
+.status{border-radius:4px;padding:6px 8px;font-size:11px}
+.progress{border-radius:4px;padding:5px 7px}
+.model-answer-card{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin:0 0 6px;padding:4px 7px;border:1px solid #9db2c5;border-left:3px solid #1769aa;border-radius:3px;background:#fff;box-shadow:none}
+.model-answer-card .answer-card-head{flex:0 0 auto;min-height:20px!important;padding:2px 4px!important;border:0;background:#eaf0f5}
+.model-answer-card .answer-label{font-size:10px;white-space:nowrap}
+.model-answer-card .answer-image-area{width:auto;min-height:0!important;max-width:220px;padding:0!important}
+.model-answer-card .answer-image-area img{width:auto;max-width:220px;height:auto;max-height:76px;object-fit:contain}
+.model-answer-card .answer-error{min-height:30px;padding:4px;font-size:10px}
+@media(max-width:900px){.marking-main{padding:7px}.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;gap:5px!important}}
+@media(max-width:600px){.answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.answer-image-area img{max-height:90px}}
 </style>
 <script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
 </head>
@@ -1055,7 +1061,7 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/marking.js?v=20261210-multisubject"
+src="/js/teacher/marking.js?v=20261210-modelcompact"
 ></script>
 
 

@@ -69,14 +69,7 @@
       button.disabled = true;
       button.textContent = "成績表を作成しています...";
     }
-    try {
-      const { data, error } = await supabaseClient.rpc("get_student_test_report_data", { p_test_id: testId });
-      if (error) throw error;
-      reportStats = Array.isArray(data) ? (data[0] || null) : data;
-    } catch (error) {
-      reportStats = null;
-      console.warn("成績表の受験者統計を取得できませんでした。", error);
-    }
+    if (!multiSubjectReport) await loadMultiSubjectReport();
     const report = buildStudentReportElement();
     document.body.appendChild(report);
     try {
@@ -128,9 +121,8 @@
     };
     const answerBoxes = boxes.filter(isAnswerBox);
     const scoreMap = new Map(scores.map(row => [row.layout_box_id, Number(row.score) || 0]));
-    const total = scores.filter(row => answerBoxes.some(box => box.id === row.layout_box_id))
-      .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
-    const max = answerBoxes.reduce((sum, box) => sum + (readBoxPoints(box.points)), 0);
+    const total = Number(multiSubjectReport?.overall?.score || 0);
+    const max = Number(multiSubjectReport?.overall?.max_score || 0);
     const rate = max > 0 ? total / max * 100 : 0;
     const date = value => {
       if (!value) return "—";
@@ -140,7 +132,7 @@
     const fmt = value => formatNumber(value);
     const safe = value => escapeHtml(value ?? "—");
     const school = student.school_name || student.municipality || "—";
-    const distribution = Array.isArray(reportStats?.score_distribution) ? reportStats.score_distribution : [];
+    const distribution = [];
     const maxBucket = Math.max(1, ...distribution.map(row => Number(row.count) || 0));
     const ownBucket = max > 0 ? Math.min(9, Math.max(0, Math.floor(total / max * 10))) : -1;
     const rows = distribution.length
@@ -159,7 +151,9 @@
         }).join("");
     const comparison = document.getElementById("previousComparison");
     const trendText = comparison?.innerText?.trim() || "比較できる過去の公開テストはありません。";
-    const standard = standardStats?.overall_standard_score == null ? "—" : fmt(standardStats.overall_standard_score);
+    const standard = multiSubjectReport?.overall?.standard_score == null ? "—" : fmt(multiSubjectReport.overall.standard_score);
+    const overall = multiSubjectReport?.overall || {};
+    const subjectRows = (multiSubjectReport?.subjects || []).map(row => `<tr><td>${safe(row.subject_name)}</td><td>${fmt(row.max_score)}</td><td>${fmt(row.score)}</td><td>${fmt(row.average_score)}</td><td>${fmt(row.standard_score)}</td><td>${row.student_rank == null ? "—" : fmt(row.student_rank) + " / " + fmt(row.examinee_count)}</td></tr>`).join("");
     report.innerHTML = `
       <style>
         .formal-student-report *{box-sizing:border-box}
@@ -198,10 +192,10 @@
       <h2>●今回の成績</h2>
       <table class="scoretable">
         <thead><tr><th>科目</th><th>配点</th><th>得点</th><th>受験者平均点</th><th>偏差値</th><th>順位 / 受験者数</th></tr></thead>
-        <tbody><tr class="total"><td>${safe(test.subject || "総合")}</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${reportStats?.average_score == null ? "—" : fmt(reportStats.average_score)}</td><td>${standard}</td><td>${reportStats?.student_rank == null || !reportStats?.examinee_count ? "—" : fmt(reportStats.student_rank) + " / " + fmt(reportStats.examinee_count)}</td></tr></tbody>
+        <tbody>${subjectRows}<tr class="total"><td>総合</td><td>${fmt(max)}</td><td>${fmt(total)}</td><td>${fmt(overall.average_score)}</td><td>${standard}</td><td>${overall.student_rank == null ? "—" : fmt(overall.student_rank) + " / " + fmt(overall.examinee_count)}</td></tr></tbody>
       </table>
-      <h2>${distribution.length ? "●得点分布（★は本人の位置）" : "●設問別得点"}</h2>
-      <div class="distribution">${rows || '<div>設問別データはありません。</div>'}</div>
+      <h2>●教科別成績</h2>
+      <div class="distribution">${subjectRows || '<div>教科別データはありません。</div>'}</div>
       <h2 style="margin-top:14px">◆あなたの過去の成績推移</h2>
       <table class="trend"><thead><tr><th>テスト名称</th><th>実施日</th><th>得点</th><th>偏差値</th></tr></thead><tbody><tr><td>${safe(test.name)}</td><td>${date(test.test_date)}</td><td>${fmt(total)} / ${fmt(max)}</td><td>${standard}</td></tr><tr><td colspan="4">${safe(trendText)}</td></tr></tbody></table>
       <div class="note">※答案の採点記号は成績表に表示していません。点数は採点結果に基づいています。</div>

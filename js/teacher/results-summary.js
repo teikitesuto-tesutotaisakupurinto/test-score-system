@@ -1146,124 +1146,12 @@ function renderTable() {
   }
 
 
-  thead.innerHTML = `
+  thead.innerHTML = "<tr><th>生徒番号</th><th>氏名</th>" + testSubjects.map(subject => "<th>" + escapeHtml(subject.subject_name) + "</th>").join("") + "<th>総合点</th><th>平均</th><th>得点率</th><th>全体偏差値</th><th>市区町村偏差値</th><th>学校偏差値</th><th>順位</th><th>成績表</th></tr>";
 
-    <tr>
-
-      <th>
-        生徒番号
-      </th>
-
-      <th>
-        氏名
-      </th>
-
-      ${
-        boxes
-          .map(
-            (
-              box,
-              index
-            ) => `
-
-              <th>
-                ${escapeHtml(
-                  box.label ||
-                  `問${index + 1}`
-                )}
-              </th>
-
-            `
-          )
-          .join("")
-      }
-
-      <th>
-        合計
-      </th>
-
-      <th>
-        平均
-      </th>
-
-      <th>得点率</th>
-      <th>全体偏差値</th>
-      <th>市区町村偏差値</th>
-      <th>学校偏差値</th>
-      <th>順位</th>
-      <th>成績表</th>
-
-    </tr>
-
-  `;
-
-
-  resultBody.innerHTML =
-    rows
-      .map(
-        row => `
-
-          <tr>
-
-            <td>
-              ${escapeHtml(
-                row.student.student_no ||
-                ""
-              )}
-            </td>
-
-            <td>
-              ${escapeHtml(
-                row.student.name ||
-                ""
-              )}
-            </td>
-
-            ${
-              row.questionScores
-                .map(
-                  score => `
-
-                    <td>
-                      ${formatNumber(
-                        score
-                      )}
-                    </td>
-
-                  `
-                )
-                .join("")
-            }
-
-            <td>
-              ${formatNumber(
-                row.total
-              )}
-              /
-              ${formatNumber(
-                row.maxScore
-              )}
-            </td>
-
-            <td>
-              ${row.average.toFixed(
-                2
-              )}
-            </td>
-
-            <td>${row.percentage.toFixed(1)}%</td>
-            <td>${formatNumber(row.standardScoreOverall)}</td>
-            <td>${row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)}</td>
-            <td>${row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)}</td>
-            <td>${row.rank}</td>
-            <td><button type="button" class="btn" data-download-student-report="${rows.indexOf(row)}">PDF</button></td>
-
-          </tr>
-
-        `
-      )
-      .join("");
-
+  resultBody.innerHTML = rows.map((row, index) => {
+    const subjectCells = row.subjectResults.map(item => "<td>" + (item.hasAnswer ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : "未受験") + "</td>").join("");
+    return "<tr><td>" + escapeHtml(row.student.student_no || "") + "</td><td>" + escapeHtml(row.student.name || "") + "</td>" + subjectCells + "<td><strong>" + formatNumber(row.total) + " / " + formatNumber(row.maxScore) + "</strong></td><td>" + row.average.toFixed(2) + "</td><td>" + row.percentage.toFixed(1) + "%</td><td>" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td><td>" + (row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)) + "</td><td>" + (row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)) + "</td><td>" + row.rank + "</td><td><button type=\"button\" class=\"btn\" data-download-student-report=\"" + index + "\">PDF</button></td></tr>";
+  }).join("");
 
   summaryTableCard.style.display =
     "block";

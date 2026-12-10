@@ -1715,24 +1715,8 @@ async function renderAnswerImage(
 
 
   try {
-    const region = regions.get(`${answer.id}:${question.id}`);
-    if (region?.image_path) {
-      const { data: cropData, error: cropError } = await DB
-        .storage
-        .from("student-answers")
-        .createSignedUrl(region.image_path, 1800);
-      if (!cropError && cropData?.signedUrl) {
-        const cropImage = document.createElement("img");
-        cropImage.src = cropData.signedUrl;
-        cropImage.alt = "答案の解答欄";
-        await waitForImage(cropImage);
-        cropImage.style.cssText = "display:block;width:100%;height:auto;max-width:100%;object-fit:contain;";
-        target.appendChild(cropImage);
-        return;
-      }
-      console.warn("保存済み答案クロップを取得できないため原本から切り出します。", cropError);
-    }
-
+    // 古いanswer_regions.image_pathは座標ずれの可能性があるため使用しない。
+    // 毎回、原本ページと現在のlayout_boxes座標から切り出す。
     const { data, error } = await DB
       .storage
       .from("test-files")

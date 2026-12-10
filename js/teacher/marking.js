@@ -532,8 +532,11 @@ async function loadEverything() {
   await renderQuestion();
 
 
-  setStatus(
-    `${test.name || "テスト"} の採点です。`
+  const noPointCount = questions.filter(question => !(Number(question.points) > 0)).length;
+  setStatus(noPointCount
+    ? `配点未設定の解答欄が${noPointCount}件あります。配点設定で点数を登録してから採点してください。`
+    : `${test.name || "テスト"} の採点です。`,
+    noPointCount > 0
   );
 
 }
@@ -2618,6 +2621,12 @@ async function saveCardScore(
   }
 
 
+  if (!(Number(question.points) > 0)) {
+    setStatus("この解答欄の配点が0点です。配点設定で配点を登録してください。", true);
+    return;
+  }
+
+
   const raw =
     input?.value ??
     "";
@@ -2840,6 +2849,10 @@ async function applyBulkMark(type) {
   const selected = [...answerTableWrap.querySelectorAll(".answer-card")].filter(card => card.querySelector(".answer-select")?.checked);
   if (!selected.length) { setStatus("答案を選択してください。", true); return; }
   const question = questions[questionIndex];
+  if (!(Number(question.points) > 0)) {
+    setStatus("この解答欄の配点が0点です。配点設定で配点を登録してください。", true);
+    return;
+  }
   const scoreValue = type === "x" ? 0 : type === "triangle" ? Math.round(Number(question.points) * 0.5 * 10) / 10 : Number(question.points);
   saving = true; let saved = 0;
   try {

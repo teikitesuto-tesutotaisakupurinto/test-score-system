@@ -530,8 +530,9 @@ body {
 }
 
 
-#boxRole {
-  width: 150px;
+#boxRole,
+#parentBoxSelect {
+  width: 180px;
 
   height: 36px;
 
@@ -857,6 +858,8 @@ body {
     </select>
 
 
+    <label class="role-label" for="parentBoxSelect">紐づけ先</label>
+    <select id="parentBoxSelect" disabled><option value="">紐づけ先を選択</option></select>
     <div id="parentInfo"></div>
 
     
@@ -894,22 +897,7 @@ body {
     </div>
 
 
-    <div
-      class="box-panel-actions"
-    >
 
-      <button
-        id="detectButton"
-        type="button"
-        class="btn"
-      >
-        枠を自動検出
-      </button>
-
-    </div>
-
-
-    <div id="detectInfo" class="detect-info"></div>
 
 
   </div>
@@ -952,15 +940,6 @@ body {
     class="btn btn-primary"
   >
     解答用紙を登録
-  </button>
-
-
-  <button
-    id="detectButtonTop"
-    type="button"
-    class="auto-detect-button btn"
-  >
-    枠を自動検出
   </button>
 
 
@@ -1081,7 +1060,7 @@ body {
 
 
 <script
-  src="/js/teacher/test-pages.js?v=20261209-routes"
+  src="/js/teacher/test-pages.js?v=20261210-manualhierarchy"
 ></script>
 
 
@@ -1157,51 +1136,6 @@ if (testId) {
 
 }
 
-
-/* =========================================================
-   自動検出ボタン
-========================================================= */
-
-document
-  .getElementById(
-    "detectButtonTop"
-  )
-  ?.addEventListener(
-    "click",
-    () => {
-
-      if (
-        typeof window.detectAllPages ===
-        "function"
-      ) {
-
-        window.detectAllPages();
-
-      }
-
-    }
-  );
-
-
-document
-  .getElementById(
-    "detectButton"
-  )
-  ?.addEventListener(
-    "click",
-    () => {
-
-      if (
-        typeof window.detectAllPages ===
-        "function"
-      ) {
-
-        window.detectAllPages();
-
-      }
-
-    }
-  );
 
 </script>
 

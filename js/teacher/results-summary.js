@@ -241,7 +241,7 @@ async function downloadTeacherSummaryPdf() {
   try {
     const filename = String(currentTest.name || "結果総括表").replace(/[\\/:*?"<>|]/g, "_") + "_結果総括表.pdf";
     await window.html2pdf().set({
-      margin: [8, 8, 10, 8],
+      margin: [3, 3, 4, 3],
       filename,
       image: { type: "jpeg", quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
@@ -262,7 +262,7 @@ async function downloadTeacherSummaryPdf() {
 
 function buildTeacherSummaryReport() {
   const report = document.createElement("article");
-  report.style.cssText = "width:1120px;padding:34px 42px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
+  report.style.cssText = "width:1120px;padding:12px 16px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
   const total = rows.reduce((sum, row) => sum + row.total, 0);
   const average = rows.length ? total / rows.length : 0;
   const high = rows.length ? Math.max(...rows.map(row => row.total)) : 0;
@@ -271,9 +271,12 @@ function buildTeacherSummaryReport() {
   const sd = Math.sqrt(variance);
   const averageRate = rows[0]?.maxScore > 0 ? average / rows[0].maxScore * 100 : 0;
   const safe = value => escapeHtml(value ?? "—");
-  const questionHeads = boxes.map((box, index) => `<th>${safe(box.label || `設問${index + 1}`)}</th>`).join("");
-  const standardHeads = "<th>全体偏差値</th><th>市区町村偏差値</th><th>学校偏差値</th>";
-  const body = rows.map(row => `<tr><td>${safe(row.student.student_no)}</td><td class="name">${safe(row.student.name)}</td>${row.questionScores.map(score => `<td class="num">${formatNumber(score)}</td>`).join("")}<td class="num strong">${formatNumber(row.total)} / ${formatNumber(row.maxScore)}</td><td class="num">${row.percentage.toFixed(1)}%</td><td class="num">${row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)}</td><td class="num">${row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)}</td><td class="num">${row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)}</td><td class="num">${row.rank}</td></tr>`).join("");
+  const subjectHeads = testSubjects.map(subject => "<th>" + safe(subject.subject_name) + "</th>").join("");
+  const standardHeads = "<th>総合偏差値</th>";
+  const body = rows.map(row => {
+    const subjectCells = row.subjectResults.map(item => "<td class=\"num\">" + (item.hasAnswer ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : "未受験") + "</td>").join("");
+    return "<tr><td>" + safe(row.student.student_no) + "</td><td class=\"name\">" + safe(row.student.name) + "</td>" + subjectCells + "<td class=\"num strong\">" + formatNumber(row.total) + " / " + formatNumber(row.maxScore) + "</td><td class=\"num\">" + row.percentage.toFixed(1) + "%</td><td class=\"num\">" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td><td class=\"num\">" + row.rank + "</td></tr>";
+  }).join("");
   const issued = new Date().toLocaleDateString("ja-JP");
   report.innerHTML = `
     <style>
@@ -285,23 +288,23 @@ function buildTeacherSummaryReport() {
       .formal-summary .eyebrow{font-size:10px;letter-spacing:1px;color:#334b5c;text-align:center}
       .formal-summary h1{font-size:23px;text-align:center;margin:5px 0 9px;padding:7px 0;border-top:1px solid #222;border-bottom:2px solid #222;letter-spacing:2px}
       .formal-summary .meta{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#111;margin:10px 0 14px}
-      .formal-summary .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:12px 0 16px;border:1px solid #333}
-      .formal-summary .stat{border-right:1px solid #333;padding:9px 6px;text-align:center;background:#fff}
+      .formal-summary .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:4px 0 6px;border:1px solid #333}
+      .formal-summary .stat{border-right:1px solid #333;padding:4px 5px;text-align:center;background:#fff}
       .formal-summary .stat:last-child{border-right:0}
       .formal-summary .stat.best{background:#edf6f9}
       .formal-summary .stat-label{font-size:10px;color:#333}
-      .formal-summary .stat-value{font-size:19px;font-weight:800;margin-top:4px}
+      .formal-summary .stat-value{font-size:15px;font-weight:800;margin-top:2px}
       .formal-summary .best-word{display:none}
       .formal-summary table{width:100%;border-collapse:collapse}
-      .formal-summary th,.formal-summary td{border:1px solid #333;padding:5px 6px;font-size:9px}
+      .formal-summary th,.formal-summary td{border:1px solid #333;padding:3px 4px;font-size:8px}
       .formal-summary th{background:#dceef4;text-align:center}
       .formal-summary td.num{text-align:center;white-space:nowrap}
       .formal-summary td.name{text-align:left;white-space:nowrap}
       .formal-summary td.strong{font-weight:800}
-      .formal-summary .foot{font-size:9px;color:#333;margin-top:12px;text-align:right}
+      .formal-summary .foot{font-size:9px;color:#333;margin-top:4px;text-align:right}
     </style>
     <div class="formal-summary">
-      <div class="report-head"><div class="issued">発行日　${issued}</div><img class="report-logo" src="${REPORT_LOGO_DATA}" alt="塾ロゴ"></div>
+      <div class="report-head"><div class="issued">発行日　${issued}</div></div>
       <div class="eyebrow">成績資料</div>
       <h1>テスト結果総括表</h1>
       <div class="meta"><span>テスト：${safe(currentTest.name)}</span><span>教科：${safe(currentTest.subject)}　学年：${safe(currentTest.grade)}　クラス：${safe(currentTest.class_name)}</span><span>発行日：${issued}</span></div>
@@ -313,7 +316,7 @@ function buildTeacherSummaryReport() {
         <div class="stat"><div class="stat-label">標準偏差</div><div class="stat-value">${sd.toFixed(2)}</div></div>
       </div>
       <table class="report-table">
-        <thead><tr><th>生徒番号</th><th>氏名</th>${questionHeads}<th>合計点</th><th>得点率</th>${standardHeads}<th>順位</th></tr></thead>
+        <thead><tr><th>生徒番号</th><th>氏名</th>${subjectHeads}<th>総合点</th><th>得点率</th><th>総合偏差値</th><th>総合順位</th></tr></thead>
         <tbody>${body}</tbody>
       </table>
       <div class="foot">平均得点率：${averageRate.toFixed(1)}%　／　この総括表は公開操作とは独立して作成された集計資料です。</div>

@@ -505,10 +505,7 @@ async function loadResults() {
     const marked =
       rows.filter(
         row =>
-          row.answer.status ===
-            "marked" ||
-          row.answer.status ===
-            "published"
+          row.isFullyMarked
       ).length;
 
 
@@ -689,7 +686,7 @@ async function loadAnswerSheets() {
     const key = answer.student_id + ":" + (answer.subject_id || "__legacy__");
     if (!latest.has(key)) latest.set(key, answer);
   });
-  return [...latest.values()].filter(answer => ["marked", "published"].includes(answer.status));
+  return [...latest.values()];
 }
 
 /* =========================================================
@@ -828,12 +825,13 @@ function buildRows(answerSheets) {
       const answer = answerMap.get(subject.id) || null;
       const score = subjectBoxes.reduce((sum, box) => sum + (answer ? (scoreMap.get(answer.id + ":" + box.id) || 0) : 0), 0);
       const subjectMax = subjectBoxes.reduce((sum, box) => sum + readSummaryBoxPoints(box.points), 0);
-      return { subjectId: subject.id, subjectName: subject.subject_name, answer, hasAnswer: !!answer, score, maxScore: subjectMax, percentage: subjectMax > 0 ? score / subjectMax * 100 : 0, rank: null, standardScore: null };
+      return { subjectId: subject.id, subjectName: subject.subject_name, answer, hasAnswer: !!answer, status: answer?.status || "missing", score, maxScore: subjectMax, percentage: subjectMax > 0 ? score / subjectMax * 100 : 0, rank: null, standardScore: null };
     });
     return {
       student,
       answer: [...answerMap.values()][0],
       answersBySubject: answerMap,
+      isFullyMarked: subjectResults.length > 0 && subjectResults.every(item => item.hasAnswer && ["marked", "published"].includes(item.status)),
       questionScores,
       subjectResults,
       total,
@@ -956,7 +954,7 @@ function assignStandardScores() {
     const deviation = Math.sqrt(variance);
     return new Map(group.map(row => [row, deviation > 0 ? Math.round((50 + 10 * (row.total - mean) / deviation) * 10) / 10 : 50]));
   };
-  const eligibleRows = rows.filter(row => ["marked", "published"].includes(row.answer.status));
+  const eligibleRows = rows.filter(row => row.isFullyMarked);
   const overall = scoreFor(eligibleRows);
   rows.forEach(row => { row.standardScoreOverall = overall.get(row) ?? null; });
   for (const [field, output] of [["municipality", "standardScoreMunicipality"], ["school_name", "standardScoreSchool"]]) {

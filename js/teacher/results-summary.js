@@ -656,10 +656,12 @@ async function loadAnswerSheets() {
     .order("created_at", { ascending: false })
     .order("id", { ascending: false }));
 
-  // 最新答案を全状態から選び、その最新状態が marked/published の場合のみ集計する。
+  // 最新答案を生徒×教科単位で選ぶ。
   const latest = new Map();
   data.forEach(answer => {
-    if (answer.student_id && !latest.has(answer.student_id)) latest.set(answer.student_id, answer);
+    if (!answer.student_id) return;
+    const key = answer.student_id + ":" + (answer.subject_id || "__legacy__");
+    if (!latest.has(key)) latest.set(key, answer);
   });
   return [...latest.values()].filter(answer => ["marked", "published"].includes(answer.status));
 }

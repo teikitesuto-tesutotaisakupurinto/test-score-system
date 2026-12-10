@@ -260,43 +260,25 @@
      Canvas → PNG
   ======================================================= */
 
-  function canvasToPng(
-    canvas
-  ) {
-
-    return new Promise(
-      (
-        resolve,
-        reject
-      ) => {
-
-        canvas.toBlob(
-          blob => {
-
-            if (!blob) {
-
-              reject(
-                new Error(
-                  "CanvasからPNGを生成できませんでした。"
-                )
-              );
-
-              return;
-
-            }
-
-
-            resolve(
-              blob
-            );
-
-          },
-          "image/png"
-        );
-
-      }
-    );
-
+  async function canvasToPng(canvas) {
+    if (!canvas || !(canvas instanceof HTMLCanvasElement)) throw new Error("PDFページ画像を作成できませんでした。");
+    if (!canvas.width || !canvas.height) throw new Error("PDFページの画像サイズが不正です。");
+    if (typeof canvas.toBlob === "function") {
+      const blob = await new Promise((resolve, reject) => {
+        try {
+          canvas.toBlob(result => {
+            if (result && result.size > 0) resolve(result);
+            else reject(new Error("PDFページの画像変換に失敗しました。"));
+          }, "image/png");
+        } catch (error) { reject(error); }
+      });
+      return blob;
+    }
+    if (typeof canvas.convertToBlob === "function") {
+      const blob = await canvas.convertToBlob({ type: "image/png" });
+      if (blob && blob.size > 0) return blob;
+    }
+    throw new Error("このブラウザではPDFページ画像を保存できません。");
   }
 
 

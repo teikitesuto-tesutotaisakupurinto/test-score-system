@@ -205,6 +205,19 @@ function setupEvents() {
     downloadIndividualStudentReport(Number(button.dataset.downloadStudentReport));
   });
 
+  resultBody?.addEventListener("change", event => {
+    if (event.target.matches("[data-select-report-all]")) {
+      resultBody.querySelectorAll("[data-select-report]").forEach(input => { input.checked = event.target.checked; });
+    }
+    if (event.target.matches("[data-select-report]")) {
+      const all = [...resultBody.querySelectorAll("[data-select-report]")];
+      const master = document.getElementById("selectAllStudentReports");
+      if (master) master.checked = all.length > 0 && all.every(input => input.checked);
+    }
+  });
+  document.getElementById("downloadSelectedReportsZip")?.addEventListener("click", () => exportStudentReportsZip(false));
+  document.getElementById("downloadAllReportsZip")?.addEventListener("click", () => exportStudentReportsZip(true));
+
   document.getElementById("printButton")?.addEventListener("click", () => window.print());
   document.getElementById("downloadPdfButton")?.addEventListener("click", downloadTeacherSummaryPdf);
   document.getElementById("downloadExcelButton")?.addEventListener("click", exportExcel);
@@ -1118,44 +1131,117 @@ function renderSummary() {
 ========================================================= */
 
 function renderTable() {
+  if (!summaryTableCard) return;
+  const table = document.getElementById("summaryTable");
+  const thead = table?.querySelector("thead");
+  if (!table || !thead) return;
 
-  if (!summaryTableCard) {
-
-    return;
-
-  }
-
-
-  const table =
-    document.getElementById(
-      "summaryTable"
-    );
-
-
-  const thead =
-    table?.querySelector(
-      "thead"
-    );
-
-
-  if (!table || !thead) {
-
-    return;
-
-  }
-
-
-  thead.innerHTML = "<tr><th>生徒番号</th><th>氏名</th>" + testSubjects.map(subject => "<th>" + escapeHtml(subject.subject_name) + "</th>").join("") + "<th>総合点</th><th>平均</th><th>得点率</th><th>全体偏差値</th><th>市区町村偏差値</th><th>学校偏差値</th><th>順位</th><th>成績表</th></tr>";
+  thead.innerHTML = "<tr><th><input id='selectAllStudentReports' type='checkbox' aria-label='全員選択'></th><th>生徒番号</th><th>氏名</th>" +
+    testSubjects.map(subject => "<th>" + escapeHtml(subject.subject_name) + "</th>").join("") +
+    "<th>総合点</th><th>平均</th><th>得点率</th><th>全体偏差値</th><th>市区町村偏差値</th><th>学校偏差値</th><th>順位</th><th>成績表</th></tr>";
 
   resultBody.innerHTML = rows.map((row, index) => {
-    const subjectCells = row.subjectResults.map(item => "<td>" + (item.hasAnswer ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : "未受験") + "</td>").join("");
-    return "<tr><td>" + escapeHtml(row.student.student_no || "") + "</td><td>" + escapeHtml(row.student.name || "") + "</td>" + subjectCells + "<td><strong>" + formatNumber(row.total) + " / " + formatNumber(row.maxScore) + "</strong></td><td>" + row.average.toFixed(2) + "</td><td>" + row.percentage.toFixed(1) + "%</td><td>" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td><td>" + (row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)) + "</td><td>" + (row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)) + "</td><td>" + row.rank + "</td><td><button type=\"button\" class=\"btn\" data-download-student-report=\"" + index + "\">PDF</button></td></tr>";
+    const subjectCells = row.subjectResults.map(item =>
+      "<td>" + (item.hasAnswer ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : "未受験") + "</td>"
+    ).join("");
+    return "<tr><td><input type='checkbox' data-select-report='" + escapeHtml(row.student.id) + "' aria-label='" + escapeHtml(row.student.name || "生徒") + "の成績表を選択'></td>" +
+      "<td>" + escapeHtml(row.student.student_no || "") + "</td><td>" + escapeHtml(row.student.name || "") + "</td>" +
+      subjectCells + "<td><strong>" + formatNumber(row.total) + " / " + formatNumber(row.maxScore) + "</strong></td>" +
+      "<td>" + row.average.toFixed(2) + "</td><td>" + row.percentage.toFixed(1) + "%</td>" +
+      "<td>" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td>" +
+      "<td>" + (row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)) + "</td>" +
+      "<td>" + (row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)) + "</td>" +
+      "<td>" + row.rank + "</td><td><button type='button' class='btn' data-download-student-report='" + index + "'>PDF</button></td></tr>";
   }).join("");
-  summaryTableCard.style.display =
-    "block";
-
+  const master = document.getElementById("selectAllStudentReports");
+  master?.addEventListener("change", () => {
+    resultBody.querySelectorAll("[data-select-report]").forEach(input => { input.checked = master.checked; });
+  });
+  summaryTableCard.style.display = "block";
 }
 
+function buildStudentReportElement(row) {
+  const safe = value => escapeHtml(value ?? "—");
+  const subjects = row.subjectResults.map(item =>
+    "<tr><td>" + safe(item.subjectName) + "</td><td>" + (item.hasAnswer ? formatNumber(item.score) : "未受験") +
+    "</td><td>" + formatNumber(item.maxScore) + "</td><td>" + (item.hasAnswer ? item.percentage.toFixed(1) + "%" : "—") +
+    "</td><td>" + (item.standardScore == null ? "—" : formatNumber(item.standardScore)) + "</td><td>" +
+    (item.rank == null ? "—" : item.rank + "位") + "</td></tr>"
+  ).join("");
+  const questions = boxes.map((box, index) => {
+    const score = Number(row.questionScores[index]) || 0;
+    const points = readSummaryBoxPoints(box.points);
+    const subject = testSubjects.find(item => item.id === (box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__")))?.subject_name || currentTest.subject || "教科";
+    return "<tr><td>" + safe(subject) + "</td><td>" + safe(box.label || ("設問 " + (index + 1))) + "</td><td>" + score +
+      "</td><td>" + points + "</td><td>" + (points > 0 ? (score / points * 100).toFixed(1) + "%" : "—") + "</td></tr>";
+  }).join("");
+  const report = document.createElement("article");
+  report.style.cssText = "width:794px;padding:18px 22px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
+  report.innerHTML = "<style>.student-report *{box-sizing:border-box}.student-report h1{text-align:center;font-size:22px;letter-spacing:3px;margin:0 0 12px;padding-bottom:8px;border-bottom:3px double #263746}.student-report h2{font-size:13px;margin:12px 0 5px;padding:6px;background:#eaf0f5;border-left:4px solid #476b86}.student-report table{width:100%;border-collapse:collapse;margin:6px 0}.student-report th,.student-report td{border:1px solid #cbd3da;padding:6px 7px;font-size:10px}.student-report th{background:#f1f4f7;text-align:left}.student-report .total{font-size:18px;font-weight:800;text-align:center;background:#edf5fb}.student-report .footer{text-align:center;font-size:10px;color:#77828c;margin-top:22px}</style>" +
+    "<div class='student-report'><h1>成 績 表</h1><table><tr><th>氏名</th><td>" + safe(row.student.name) +
+    "</td><th>生徒番号</th><td>" + safe(row.student.student_no) + "</td></tr><tr><th>テスト名</th><td colspan='3'>" +
+    safe(currentTest.name) + "</td></tr><tr><th>学年・クラス</th><td colspan='3'>" +
+    safe([row.student.grade,row.student.class_name].filter(Boolean).join("・")) + "</td></tr></table>" +
+    "<table><tr><th>総合得点</th><td class='total'>" + formatNumber(row.total) + " / " + formatNumber(row.maxScore) +
+    " 点</td><th>順位</th><td class='total'>" + row.rank + " 位</td></tr><tr><th>得点率</th><td>" + row.percentage.toFixed(1) +
+    "%</td><th>平均点</th><td>" + formatNumber(row.average) + " 点</td></tr></table>" +
+    "<h2>教科別成績</h2><table><thead><tr><th>教科</th><th>得点</th><th>満点</th><th>得点率</th><th>偏差値</th><th>順位</th></tr></thead><tbody>" + subjects +
+    "</tbody></table><h2>偏差値・順位</h2><table><tr><th>全体</th><td>" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) +
+    "</td><th>市区町村</th><td>" + (row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)) +
+    "</td><th>学校</th><td>" + (row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)) +
+    "</td></tr></table><h2>設問別成績</h2><table><thead><tr><th>教科</th><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead><tbody>" +
+    questions + "</tbody></table><div class='footer'>定期テスト対策プリント運営事務局</div></div>";
+  return report;
+}
+
+async function createStudentReportPdfBlob(row) {
+  const report = buildStudentReportElement(row);
+  document.body.appendChild(report);
+  try {
+    const worker = window.html2pdf().set({
+      margin: [4, 5, 5, 5],
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+    }).from(report);
+    return await worker.outputPdf("blob");
+  } finally {
+    report.remove();
+  }
+}
+
+async function exportStudentReportsZip(all) {
+  const button = document.getElementById(all ? "downloadAllReportsZip" : "downloadSelectedReportsZip");
+  const selectedIds = new Set([...resultBody.querySelectorAll("[data-select-report]:checked")].map(input => input.dataset.selectReport));
+  const targets = all ? [...rows] : rows.filter(row => selectedIds.has(row.student.id));
+  if (!targets.length) { setStatus("成績表を出力する生徒を選択してください。", true); return; }
+  if (!window.JSZip || typeof window.html2pdf !== "function") { setStatus("PDF・ZIP出力ライブラリを読み込めません。", true); return; }
+  if (button) button.disabled = true;
+  const original = button?.textContent;
+  const zip = new window.JSZip();
+  try {
+    for (let index = 0; index < targets.length; index++) {
+      const row = targets[index];
+      const blob = await createStudentReportPdfBlob(row);
+      const name = String([row.student.student_no,row.student.name].filter(Boolean).join("_") || "生徒").replace(/[\\/:*?"<>|]/g, "_");
+      zip.file(name + "_成績表.pdf", blob);
+      setStatus("成績表を作成しています " + (index + 1) + " / " + targets.length + "人");
+    }
+    const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 5 } });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = String(currentTest.name || "成績表").replace(/[\\/:*?"<>|]/g, "_") + (all ? "_全員" : "_選択者") + "_成績表.zip";
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    setStatus(targets.length + "人分の成績表をZIP出力しました。");
+  } catch (error) {
+    console.error("student report zip:", error);
+    setStatus(error.message || "成績表ZIPを作成できませんでした。", true);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = original; }
+  }
+}
 
 async function downloadIndividualStudentReport(index) {
   const row = rows[index];

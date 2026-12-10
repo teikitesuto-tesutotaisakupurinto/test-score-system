@@ -378,7 +378,7 @@ async function updateStatus() {
     ) {
 
       setStatus(
-        "成績処理が完了しており、公開可能です。"
+        "公開準備が整いました。内容を確認して手動で公開できます。"
       );
 
 
@@ -432,72 +432,74 @@ async function fetchAllPublishRows(buildQuery, pageSize = 1000) {
 }
 
 async function checkReadiness() {
-  const boxes = await fetchAllPublishRows(() => DB.from("layout_boxes")
-    .select("id,label,box_role")
-    .eq("test_id", selectedTestId)
-    .eq("box_type", "answer")
-    .order("page_no", { ascending: true })
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true }));
+  const [boxes, answers] = await Promise.all([
+    fetchAllPublishRows(() => DB.from("layout_boxes")
+      .select("id,label,box_role,box_type,subject_id,points")
+      .eq("test_id", selectedTestId)
+      .eq("box_type", "answer")
+      .order("page_no", { ascending: true })
+      .order("sort_order", { ascending: true })),
+    fetchAllPublishRows(() => DB.from("answer_sheets")
+      .select("id,student_id,subject_id,status,created_at")
+      .eq("test_id", selectedTestId)
+      .not("student_id", "is", null)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false }))
+  ]);
 
-  const excludedLabels = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
-  const answerBoxIds = boxes.filter(box => {
-    const role = String(box.box_role || "answer").trim();
-    const label = String(box.label || "").trim();
-    return ["answer", "minor"].includes(role) && !excludedLabels.has(label) && !/^大問/.test(label);
-  }).map(box => box.id).filter(Boolean);
+  const excluded = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
+  const answerBoxes = boxes.filter(box =>
+    ["answer", "minor"].includes(String(box.box_role || "answer").trim()) &&
+    !excluded.has(String(box.label || "").trim()) &&
+    !/^大問/.test(String(box.label || "").trim())
+  );
+  if (!answerBoxes.length) return { ready: false, message: "採点対象の解答欄がありません。" };
 
-  if (!answerBoxIds.length) {
-    return { ready: false, message: "採点対象の解答欄がありません。" };
-  }
+  const noPoints = answerBoxes.filter(box => !(Number(box.points) > 0));
+  if (noPoints.length) return { ready: false, message: "配点未設定の解答欄が" + noPoints.length + "件あります。配点設定を完了してください。" };
 
-  const answers = await fetchAllPublishRows(() => DB.from("answer_sheets")
-    .select("id,student_id,status,created_at")
-    .eq("test_id", selectedTestId)
-    .not("student_id", "is", null)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false }));
+  const latestByStudentSubject = new Map();
+  answers.forEach(answer => {
+    const key = answer.student_id + ":" + (answer.subject_id || "__legacy__");
+    if (!latestByStudentSubject.has(key)) latestByStudentSubject.set(key, answer);
+  });
+  const latest = [...latestByStudentSubject.values()];
+  if (!latest.length) return { ready: false, message: "生徒に紐付いた答案がありません。" };
 
-  if (!answers.length) {
-    return { ready: false, message: "生徒に紐付いた答案がありません。" };
-  }
+  const notFinal = latest.filter(answer => answer.status !== "marked" && answer.status !== "published");
+  if (notFinal.length) return { ready: false, message: "未確定の教科別答案が" + notFinal.length + "件あります。" };
 
-  // 全状態から最新答案を先に確定。未採点・公開済み等の最新状態を過去答案で隠さない。
-  const latestByStudent = new Map();
-  for (const answer of answers) {
-    if (answer.student_id && !latestByStudent.has(answer.student_id)) {
-      latestByStudent.set(answer.student_id, answer);
+  const expected = [];
+  latest.forEach(answer => {
+    const subjectBoxes = answerBoxes.filter(box => (box.subject_id || "__legacy__") === (answer.subject_id || "__legacy__"));
+    if (!subjectBoxes.length) {
+      expected.push({ answer, box: null });
+      return;
     }
-  }
-  const targetAnswers = [...latestByStudent.values()];
-  const notMarked = targetAnswers.filter(answer => answer.status !== "marked");
-  if (notMarked.length) {
-    return { ready: false, message: `${notMarked.length}件の答案がまだ確定状態ではありません。` };
-  }
+    subjectBoxes.forEach(box => expected.push({ answer, box }));
+  });
+  const unmatchedPairs = expected.filter(item => !item.box);
+  if (unmatchedPairs.length) return { ready: false, message: "答案の教科に対応する解答欄がありません。教科別の枠設定を確認してください。" };
 
-  const markedSet = new Set();
-  const answerIds = targetAnswers.map(answer => answer.id);
-  // PostgREST URL長と応答上限を避けるため、IDを小分けにしてページングする。
-  for (let a = 0; a < answerIds.length; a += 100) {
-    const answerChunk = answerIds.slice(a, a + 100);
-    for (let b = 0; b < answerBoxIds.length; b += 100) {
-      const boxChunk = answerBoxIds.slice(b, b + 100);
+  const answerIds = [...new Set(expected.map(item => item.answer.id))];
+  const boxIds = [...new Set(expected.map(item => item.box.id))];
+  const markedPairs = new Set();
+  for (let i = 0; i < answerIds.length; i += 100) {
+    const answerChunk = answerIds.slice(i, i + 100);
+    for (let j = 0; j < boxIds.length; j += 100) {
+      const boxChunk = boxIds.slice(j, j + 100);
       const rows = await fetchAllPublishRows(() => DB.from("canonical_answer_scores")
-        .select("answer_sheet_id,layout_box_id,status")
+        .select("answer_sheet_id,layout_box_id,status,score,points")
         .in("answer_sheet_id", answerChunk)
         .in("layout_box_id", boxChunk)
-        .eq("status", "marked")
-        .order("answer_sheet_id", { ascending: true })
-        .order("layout_box_id", { ascending: true }));
-      rows.forEach(score => markedSet.add(`${score.answer_sheet_id}:${score.layout_box_id}`));
+        .eq("status", "marked"));
+      rows.forEach(row => markedPairs.add(row.answer_sheet_id + ":" + row.layout_box_id));
     }
   }
+  const missing = expected.filter(item => !markedPairs.has(item.answer.id + ":" + item.box.id));
+  if (missing.length) return { ready: false, message: "採点未完了：" + (expected.length - missing.length) + " / " + expected.length + "設問です。未採点が" + missing.length + "件あります。" };
 
-  const required = answerIds.length * answerBoxIds.length;
-  if (markedSet.size < required) {
-    return { ready: false, message: `未採点があります。${markedSet.size} / ${required}件が採点済みです。` };
-  }
-  return { ready: true, message: "公開可能" };
+  return { ready: true, message: "公開準備完了：" + latest.length + "件の教科別答案・" + expected.length + "設問の採点と配点を確認しました。", answerCount: latest.length, questionCount: expected.length };
 }
 
 /* =========================================================

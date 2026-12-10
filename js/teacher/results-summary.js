@@ -441,6 +441,7 @@ async function loadResults() {
 
     await loadTest();
 
+    await loadSubjects();
 
     await loadBoxes();
 
@@ -599,10 +600,20 @@ async function loadTest() {
    BOXES
 ========================================================= */
 
+async function loadSubjects() {
+  const { data, error } = await DB.from("test_subjects")
+    .select("id,subject_name,sort_order")
+    .eq("test_id", testId)
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  testSubjects = data || [];
+  if (!testSubjects.length) testSubjects = [{ id: "__legacy__", subject_name: currentTest.subject || "教科" }];
+}
+
 async function loadBoxes() {
 
   const data = await fetchAllSummaryRows(() => DB.from("layout_boxes")
-    .select("id,label,points,question_id,box_type,box_role,page_no,sort_order,major_no,parent_box_id,subtotal_group")
+    .select("id,label,points,question_id,box_type,box_role,page_no,sort_order,major_no,parent_box_id,subtotal_group,subject_id")
     .eq("test_id", testId)
     .order("page_no", { ascending: true })
     .order("sort_order", { ascending: true })

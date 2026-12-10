@@ -51,6 +51,7 @@ const testSelect =
 
 const modelAnswerLink =
   document.getElementById("modelAnswerLink");
+const subjectSelect = document.getElementById("subject");
 
 const fileInput =
   document.getElementById(
@@ -201,7 +202,7 @@ function setupEvents() {
     updateModelAnswerLink();
     updateState();
   });
-  fileInput?.addEventListener("change", () => { stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: selectedTestId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText: "" })); renderUploadQueue(); updateState(); clearMessage(); });
+  fileInput?.addEventListener("change", () => { stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: selectedTestId || "", subjectId: selectedSubjectId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText: "" })); renderUploadQueue(); updateState(); clearMessage(); });
   subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; stagedFiles.forEach(item => item.subjectId = selectedSubjectId || ""); updateState(); });
   uploadButton?.addEventListener("click", uploadFiles);
   clearButton?.addEventListener("click", clearFiles);

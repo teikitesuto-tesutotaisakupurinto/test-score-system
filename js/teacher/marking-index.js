@@ -31,8 +31,9 @@ let DB =
 let tests =
   [];
 
-let selectedTestId =
-  null;
+let selectedTestId = null;
+let selectedSubjectId = null;
+let subjectRows = [];
 
 
 /* =========================================================
@@ -44,6 +45,8 @@ const testSelect =
     "testSelect"
   );
 
+
+const subjectSelect = document.getElementById("subjectSelect");
 
 const startButton =
   document.getElementById(
@@ -148,11 +151,9 @@ function setupEvents() {
     "change",
     () => {
 
-      selectedTestId =
-        testSelect.value ||
-        null;
-
-
+      selectedTestId = testSelect.value || null;
+      selectedSubjectId = null;
+      loadSubjectOptions().catch(error => showError(error.message));
       updateStartButton();
 
 
@@ -161,6 +162,8 @@ function setupEvents() {
     }
   );
 
+
+  subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; updateStartButton(); });
 
   startButton?.addEventListener(
     "click",
@@ -492,6 +495,22 @@ function renderTestList() {
    START
 ========================================================= */
 
+async function loadSubjectOptions() {
+  if (!subjectSelect) return;
+  subjectSelect.disabled = true;
+  subjectSelect.replaceChildren(new Option("教科を読み込み中...", ""));
+  if (!selectedTestId) { subjectSelect.replaceChildren(new Option("先にテストを選択してください", "")); return; }
+  const { data, error } = await DB.from("test_subjects").select("id,subject_name,sort_order").eq("test_id", selectedTestId).order("sort_order", { ascending: true });
+  if (error) throw error;
+  subjectRows = data || [];
+  subjectSelect.replaceChildren(new Option("教科を選択してください", ""));
+  subjectRows.forEach(row => subjectSelect.add(new Option(row.subject_name, row.id)));
+  subjectSelect.disabled = false;
+  if (subjectRows.length === 1) subjectSelect.value = subjectRows[0].id;
+  selectedSubjectId = subjectSelect.value || null;
+  updateStartButton();
+}
+
 function startMarking() {
 
   if (!selectedTestId) {
@@ -505,12 +524,14 @@ function startMarking() {
   }
 
 
+  if (!selectedSubjectId) { showError("教科を選択してください。"); return; }
+
   /*
    * 答案選択画面には行かない。
    */
 
   location.href =
-    `/teacher/marking/mark?test=${encodeURIComponent(selectedTestId)}`;
+    `/teacher/marking/mark?test=${encodeURIComponent(selectedTestId)}&subject=${encodeURIComponent(selectedSubjectId)}`;
 
 }
 
@@ -529,7 +550,7 @@ function updateStartButton() {
 
 
   startButton.disabled =
-    !selectedTestId;
+    !selectedTestId || !selectedSubjectId;
 
 }
 

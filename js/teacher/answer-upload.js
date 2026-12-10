@@ -416,7 +416,6 @@ async function uploadFiles() {
   if (uploading || preparing) return;
   if (!selectedTestId) { showMessage("先に対象テストを選択してください。", true); return; }
   if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
-  if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
   const files = [...(fileInput?.files || [])];
   if (!files.length) { showMessage("答案ファイルを選択してください。", true); return; }
   uploading = true; preparing = true; updateState(); showProcessing(); clearMessage();
@@ -483,7 +482,6 @@ async function uploadOriginalSource(file, testId) {
 async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null, subjectId = null) {
   if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
   selectedTestId = testId;
-  if (!subjectId) throw new Error("教科が選択されていません。");
   if (!subjectId) throw new Error("教科が選択されていません。");
   const originalPath = preuploadedOriginalPath || await uploadOriginalSource(file, testId);
 

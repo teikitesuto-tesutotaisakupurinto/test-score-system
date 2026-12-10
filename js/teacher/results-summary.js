@@ -648,8 +648,7 @@ async function loadBoxes() {
         const role = String(box.box_role || "answer").trim();
         const label = String(box.label || "").trim();
         return ["answer", "minor"].includes(role) &&
-          !excluded.has(label) &&
-          !/^大問/.test(label);
+          !excluded.has(label);
       });
 
 }

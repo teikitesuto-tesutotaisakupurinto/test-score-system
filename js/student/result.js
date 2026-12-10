@@ -663,6 +663,7 @@
         box_type,
         box_role,
         parent_box_id,
+        major_no,
         subtotal_group,
         sort_order
       `)
@@ -1237,14 +1238,31 @@
 
   function calculateConfiguredBoxScore(targetBox) {
     const role = String(targetBox.box_role || "").trim();
+    const answerBoxes = boxes.filter(box => ["answer", "minor"].includes(String(box.box_role || "answer").trim()));
     if (role === "total") {
-      const answerIds = new Set(boxes.filter(box => ["answer", "minor"].includes(String(box.box_role || "answer").trim())).map(box => box.id));
+      const answerIds = new Set(answerBoxes.map(box => box.id));
       return scores.filter(row => answerIds.has(row.layout_box_id))
         .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
     }
     if (role !== "subtotal") return null;
 
-    let childIds = new Set([targetBox.id]);
+    let groupIds = new Set();
+    if (targetBox.subtotal_group != null) {
+      groupIds = new Set(answerBoxes.filter(box =>
+        Number(box.subtotal_group) === Number(targetBox.subtotal_group)
+      ).map(box => box.id));
+    }
+    if (!groupIds.size && targetBox.major_no != null) {
+      groupIds = new Set(answerBoxes.filter(box =>
+        Number(box.major_no) === Number(targetBox.major_no)
+      ).map(box => box.id));
+    }
+    if (groupIds.size) {
+      return scores.filter(row => groupIds.has(row.layout_box_id))
+        .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+    }
+
+    const childIds = new Set([targetBox.id]);
     let changed = true;
     while (changed) {
       changed = false;
@@ -1255,17 +1273,10 @@
         }
       }
     }
-    let subtotalRows = scores.filter(row => childIds.has(row.layout_box_id));
-    if (!subtotalRows.length && targetBox.subtotal_group != null) {
-      const groupIds = new Set(boxes.filter(box =>
-        ["answer", "minor"].includes(String(box.box_role || "").trim()) &&
-        Number(box.subtotal_group) === Number(targetBox.subtotal_group)
-      ).map(box => box.id));
-      subtotalRows = scores.filter(row => groupIds.has(row.layout_box_id));
-    }
-    return subtotalRows.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+    if (childIds.size === 1) return null;
+    return scores.filter(row => childIds.has(row.layout_box_id))
+      .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
   }
-
 
   initialize();
 

@@ -2469,7 +2469,7 @@ instruction: {
   }
 
   function rebuildHierarchy() {
-    const majors = boxes.filter(box => box.box_role === "major").sort(compareBoxes);
+    const majors = sortReadingOrder(boxes.filter(box => box.box_role === "major"));
     majors.forEach((major,index) => {
       clearParent(major);
       major.major_no = index + 1;
@@ -2479,7 +2479,7 @@ instruction: {
     const minors = boxes.filter(box => box.box_role === "minor");
     minors.forEach(box => updateParent(box));
     majors.forEach(major => {
-      minors.filter(box => box.parent_box_id === major.id).sort(compareBoxes)
+      sortReadingOrder(minors.filter(box => box.parent_box_id === major.id))
         .forEach((box,index) => {
           box.major_no = major.major_no;
           box.minor_no = index + 1;
@@ -2494,8 +2494,9 @@ instruction: {
       const directItems = [
         ...minors.filter(box => box.parent_box_id === major.id),
         ...children.filter(box => box.parent_box_id === major.id)
-      ].sort(compareBoxes);
-      directItems.forEach((box,index) => {
+      ];
+      const orderedItems = sortReadingOrder(directItems);
+      orderedItems.forEach((box,index) => {
         box.major_no = major.major_no;
         box.minor_no = index + 1;
         box.subtotal_group = major.major_no;
@@ -2511,7 +2512,7 @@ instruction: {
     });
 
     // 大問枠の外にある解答欄は大問番号を付けない。
-    const independent = [...minors.filter(box => !box.parent_box_id), ...children.filter(box => !box.parent_box_id)].sort(compareBoxes);
+    const independent = sortReadingOrder([...minors.filter(box => !box.parent_box_id), ...children.filter(box => !box.parent_box_id)]);
     independent.forEach((box,index) => {
       box.major_no = null;
       box.minor_no = index + 1;
@@ -2639,9 +2640,7 @@ instruction: {
 
       // 既存IDを維持してupsertする。親子枠の参照IDも維持され、
       // 保存失敗時に既存枠を先に消してしまう事故を防ぐ。
-      const rows = boxes
-        .slice()
-        .sort(compareBoxes)
+      const rows = sortReadingOrder(boxes.slice())
         .map((box, index) => {
           const info = ROLE_INFO[box.box_role] || ROLE_INFO.other;
           if (!isUuid(box.id)) {
@@ -3220,16 +3219,38 @@ instruction:
   function compareBoxes(a,b) {
     const page = Number(a.page_no) - Number(b.page_no);
     if (page) return page;
-    const ay = Number(a.y) || 0, by = Number(b.y) || 0;
-    const ah = Math.max(1, Number(a.height) || 1), bh = Math.max(1, Number(b.height) || 1);
-    // 同じ行とみなす範囲を設け、わずかな上下ズレで左右の順番が入れ替わらないようにする。
-    const rowTolerance = Math.max(3, Math.min(ah,bh) * 0.35);
-    if (Math.abs(ay - by) > rowTolerance) return ay - by;
+    const y = (Number(a.y) || 0) - (Number(b.y) || 0);
+    if (y) return y;
     const x = (Number(a.x) || 0) - (Number(b.x) || 0);
     if (x) return x;
     return String(a.id || "").localeCompare(String(b.id || ""));
   }
 
+  function sortReadingOrder(items) {
+    const result = [];
+    const pageNos = [...new Set(items.map(item => Number(item.page_no) || 1))].sort((a,b) => a-b);
+    for (const pageNo of pageNos) {
+      const pageItems = items.filter(item => (Number(item.page_no) || 1) === pageNo).slice().sort(compareBoxes);
+      const rows = [];
+      for (const item of pageItems) {
+        const y = Number(item.y) || 0;
+        const h = Math.max(1, Number(item.height) || 1);
+        let row = rows.find(candidate => Math.abs(y - candidate.anchorY) <= Math.max(3, Math.min(h,candidate.minHeight) * 0.35));
+        if (!row) {
+          row = {anchorY:y,minHeight:h,items:[]};
+          rows.push(row);
+        }
+        row.minHeight = Math.min(row.minHeight,h);
+        row.items.push(item);
+      }
+      rows.sort((a,b) => a.anchorY-b.anchorY);
+      rows.forEach(row => result.push(...row.items.sort((a,b) => {
+        const x = (Number(a.x)||0)-(Number(b.x)||0);
+        return x || String(a.id||"").localeCompare(String(b.id||""));
+      })));
+    }
+    return result;
+  }
 
   /* =======================================================
      IMAGE

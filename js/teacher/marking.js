@@ -492,7 +492,6 @@ async function loadEverything() {
     loadScores(),
     loadMarks(),
     loadPages(),
-    loadRegions(),
     loadReferencePages()
   ]);
 

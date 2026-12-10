@@ -35,6 +35,7 @@ let tests = [];
 let students = [];
 
 let currentTestId = null;
+let currentSubjectId = null;
 
 let currentStudentId = null;
 
@@ -643,6 +644,7 @@ async function loadAnswerById(
         id,
         test_id,
         student_id,
+        subject_id,
         status
         `
       )
@@ -780,6 +782,7 @@ async function loadAnswer() {
 
   answerSheetId =
     data.id;
+  currentSubjectId = data.subject_id || null;
 
 
   await loadAnswerData();
@@ -803,240 +806,40 @@ async function loadAnswer() {
 ========================================================= */
 
 async function loadAnswerData() {
+  const [pageResult, markResult, scoreResult] = await Promise.all([
+    DB.from("answer_sheet_pages")
+      .select("id,answer_sheet_id,page_no,file_path,file_type,original_name,width_px,height_px")
+      .eq("answer_sheet_id", answerSheetId)
+      .order("page_no", { ascending: true }),
+    DB.from("mark_objects")
+      .select("id,answer_sheet_id,layout_box_id,question_id,object_type,text_value,color,font_size,font_family,stroke_width,x,y,width,height,points,created_at")
+      .eq("answer_sheet_id", answerSheetId)
+      .order("created_at", { ascending: true }),
+    DB.from("scores")
+      .select("id,answer_sheet_id,layout_box_id,question_id,score,status")
+      .eq("answer_sheet_id", answerSheetId)
+      .eq("status", "marked")
+  ]);
 
-  const [
-    pageResult,
-    regionResult,
-    markResult,
-    scoreResult
-  ] =
-    await Promise.all([
+  if (pageResult.error) throw pageResult.error;
+  if (markResult.error) throw markResult.error;
+  if (scoreResult.error) throw scoreResult.error;
 
-      DB
-        .from(
-          "answer_sheet_pages"
-        )
-        .select(
-          `
-          id,
-          answer_sheet_id,
-          page_no,
-          file_path,
-          file_type,
-          original_name,
-          width_px,
-          height_px
-          `
-        )
-        .eq(
-          "answer_sheet_id",
-          answerSheetId
-        )
-        .order(
-          "page_no",
-          {
-            ascending:true
-          }
-        ),
+  pages = pageResult.data || [];
+  regions = [];
+  marks = markResult.data || [];
+  scores = scoreResult.data || [];
 
-      DB
-        .from(
-          "answer_regions"
-        )
-        .select(
-          `
-          id,
-          answer_sheet_id,
-          layout_box_id,
-          page_no,
-          image_path,
-          x,
-          y,
-          width,
-          height
-          `
-        )
-        .eq(
-          "answer_sheet_id",
-          answerSheetId
-        ),
-
-      DB
-        .from(
-          "mark_objects"
-        )
-        .select(
-          `
-          id,
-          answer_sheet_id,
-          layout_box_id,
-          question_id,
-          object_type,
-          text_value,
-          color,
-          font_size,
-          stroke_width,
-          x,
-          y,
-          width,
-          height,
-          points,
-          created_at
-          `
-        )
-        .eq(
-          "answer_sheet_id",
-          answerSheetId
-        )
-        .order(
-          "created_at",
-          {
-            ascending:true
-          }
-        ),
-
-      DB
-        .from(
-          "scores"
-        )
-        .select(
-          `
-          id,
-          answer_sheet_id,
-          layout_box_id,
-          question_id,
-          score,
-          status
-          `
-        )
-        .eq(
-          "answer_sheet_id",
-          answerSheetId
-        )
-        .eq(
-          "status",
-          "marked"
-        )
-
-    ]);
-
-
-  if (pageResult.error) {
-
-    throw pageResult.error;
-
-  }
-
-
-  if (regionResult.error) {
-
-    throw regionResult.error;
-
-  }
-
-
-  if (markResult.error) {
-
-    throw markResult.error;
-
-  }
-
-
-  if (scoreResult.error) {
-
-    throw scoreResult.error;
-
-  }
-
-
-  pages =
-    pageResult.data ||
-    [];
-
-
-  regions =
-    regionResult.data ||
-    [];
-
-
-  marks =
-    markResult.data ||
-    [];
-
-
-  scores =
-    scoreResult.data ||
-    [];
-
-
-  const boxIds =
-    [
-      ...new Set(
-        [
-          ...regions.map(
-            item =>
-              item.layout_box_id
-          ),
-
-          ...marks.map(
-            item =>
-              item.layout_box_id
-          ),
-
-          ...scores.map(
-            item =>
-              item.layout_box_id
-          )
-
-        ]
-      )
-    ];
-
-
-  if (!boxIds.length) {
-
-    boxes =
-      [];
-
-    return;
-
-  }
-
-
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "layout_boxes"
-      )
-      .select(
-        `
-        id,
-        question_id,
-        label,
-        points
-        `
-      )
-      .in(
-        "id",
-        boxIds
-      );
-
-
-  if (error) {
-
-    throw error;
-
-  }
-
-
-  boxes =
-    data || [];
-
+  let boxQuery = DB.from("layout_boxes")
+    .select("id,subject_id,page_no,box_type,box_role,parent_box_id,subtotal_group,question_id,label,points,x,y,width,height,sort_order")
+    .eq("test_id", currentTestId);
+  if (currentSubjectId) boxQuery = boxQuery.eq("subject_id", currentSubjectId);
+  const { data: boxData, error: boxError } = await boxQuery
+    .order("page_no", { ascending: true })
+    .order("sort_order", { ascending: true });
+  if (boxError) throw boxError;
+  boxes = boxData || [];
 }
-
 
 /* =========================================================
    RENDER
@@ -1167,63 +970,22 @@ async function createReturnedCanvas(
   );
 
 
-  const pageRegions =
-    regions.filter(
-      region =>
-        Number(
-          region.page_no
-        ) ===
-        Number(
-          page.page_no
-        )
-    );
-
-
-  pageRegions.forEach(
-    region => {
-
-      const pageMarks =
-        marks.filter(
-          mark =>
-            mark.layout_box_id ===
-            region.layout_box_id
-        );
-
-
-      pageMarks.forEach(
-        mark => {
-
-          drawMark(
-            context,
-            mark,
-            region
-          );
-
-        }
-      );
-
-
-      const score =
-        scores.find(
-          item =>
-            item.layout_box_id ===
-            region.layout_box_id
-        );
-
-
-      if (score) {
-
-        drawScore(
-          context,
-          score,
-          region
-        );
-
-      }
-
-    }
+  const pageBoxes = boxes.filter(box => Number(box.page_no) === Number(page.page_no));
+  const answerBoxes = pageBoxes.filter(box =>
+    String(box.box_type || "answer") === "answer" &&
+    ["answer", "minor"].includes(String(box.box_role || "answer").trim())
   );
 
+  answerBoxes.forEach(box => {
+    marks.filter(mark => mark.layout_box_id === box.id)
+      .forEach(mark => drawMark(context, mark, box));
+  });
+
+  pageBoxes.filter(box => ["subtotal", "total"].includes(String(box.box_role || "").trim()))
+    .forEach(box => {
+      const value = calculateConfiguredBoxScore(box);
+      if (value != null) drawScore(context, value, box);
+    });
 
   return canvas;
 
@@ -1234,428 +996,133 @@ async function createReturnedCanvas(
    MARK
 ========================================================= */
 
-function drawMark(
-  context,
-  mark,
-  region
-) {
+function drawMark(context, mark, box) {
+  const boxX = Number(box.x) || 0;
+  const boxY = Number(box.y) || 0;
+  const boxWidth = Number(box.width) || 0;
+  const boxHeight = Number(box.height) || 0;
+  if (boxWidth <= 0 || boxHeight <= 0) return;
 
-  const baseX =
-    Number(
-      region.x
-    ) || 0;
+  const rawX = Number(mark.x) || 0;
+  const rawY = Number(mark.y) || 0;
+  const rawWidth = Number(mark.width) || 40;
+  const rawHeight = Number(mark.height) || rawWidth;
+  const normalized = rawX >= 0 && rawX <= 1 && rawY >= 0 && rawY <= 1 &&
+    rawWidth > 0 && rawWidth <= 1.5 && rawHeight > 0 && rawHeight <= 1.5;
 
-
-  const baseY =
-    Number(
-      region.y
-    ) || 0;
-
-
-  const x =
-    baseX +
-    (
-      Number(
-        mark.x
-      ) || 0
-    );
-
-
-  const y =
-    baseY +
-    (
-      Number(
-        mark.y
-      ) || 0
-    );
-
-
-  const width =
-    Number(
-      mark.width
-    ) ||
-    Number(
-      mark.font_size
-    ) ||
-    50;
-
-
-  const height =
-    Number(
-      mark.height
-    ) ||
-    width;
-
-
-  const color =
-    mark.color ||
-    "#d00000";
-
-
-  const strokeWidth =
-    Number(
-      mark.stroke_width
-    ) || 4;
-
-
-  const fontSize =
-    Number(
-      mark.font_size
-    ) || 42;
-
+  let x, y, width, height, fontSize;
+  if (normalized) {
+    x = boxX + rawX * boxWidth;
+    y = boxY + rawY * boxHeight;
+    width = rawWidth * boxWidth;
+    height = rawHeight * boxHeight;
+    fontSize = Math.max(12, Math.min(width, height, boxHeight * 0.82));
+  } else if (mark.points != null && !Array.isArray(mark.points)) {
+    // 旧一括採点の固定座標は、解答欄中央に配置する。
+    x = boxX + boxWidth / 2;
+    y = boxY + boxHeight / 2;
+    width = boxWidth * 0.16;
+    height = boxHeight * 0.62;
+    fontSize = Math.max(16, Math.min(width, height));
+  } else {
+    const cropWidth = 220;
+    const cropHeight = cropWidth * boxHeight / boxWidth;
+    x = boxX + rawX / cropWidth * boxWidth;
+    y = boxY + rawY / cropHeight * boxHeight;
+    width = rawWidth / cropWidth * boxWidth;
+    height = rawHeight / cropHeight * boxHeight;
+    fontSize = Math.max(12, Math.min(width, height));
+  }
 
   context.save();
+  context.fillStyle = mark.color || "#d00000";
+  context.strokeStyle = mark.color || "#d00000";
+  context.lineWidth = Math.max(2, (Number(mark.stroke_width) || 3) * boxWidth / 220);
+  context.lineCap = "round";
+  context.lineJoin = "round";
 
-
-  context.strokeStyle =
-    color;
-
-
-  context.fillStyle =
-    color;
-
-
-  context.lineWidth =
-    strokeWidth;
-
-
-  context.lineCap =
-    "round";
-
-
-  context.lineJoin =
-    "round";
-
-
-  if (
-    mark.object_type ===
-    "circle"
-  ) {
-
-    context.beginPath();
-
-    context.arc(
-      x,
-      y,
-      Math.max(
-        5,
-        width / 2
-      ),
-      0,
-      Math.PI * 2
-    );
-
-    context.stroke();
-
-  } else if (
-    mark.object_type ===
-    "x"
-  ) {
-
-    context.beginPath();
-
-    context.moveTo(
-      x - width / 2,
-      y - height / 2
-    );
-
-    context.lineTo(
-      x + width / 2,
-      y + height / 2
-    );
-
-    context.moveTo(
-      x + width / 2,
-      y - height / 2
-    );
-
-    context.lineTo(
-      x - width / 2,
-      y + height / 2
-    );
-
-    context.stroke();
-
-  } else if (
-    mark.object_type ===
-    "triangle"
-  ) {
-
-    context.beginPath();
-
-    context.moveTo(
-      x,
-      y - height / 2
-    );
-
-    context.lineTo(
-      x - width / 2,
-      y + height / 2
-    );
-
-    context.lineTo(
-      x + width / 2,
-      y + height / 2
-    );
-
-    context.closePath();
-
-    context.stroke();
-
-  } else if (
-    mark.object_type ===
-    "double_circle"
-  ) {
-
-    context.font =
-      `bold ${fontSize}px sans-serif`;
-
-    context.textAlign =
-      "center";
-
-    context.textBaseline =
-      "middle";
-
-    context.fillText(
-      "◎",
-      x,
-      y
-    );
-
-  } else if (
-    mark.object_type ===
-    "text"
-  ) {
-
-    context.font =
-      `${fontSize}px sans-serif`;
-
-    context.textBaseline =
-      "middle";
-
-    context.fillText(
-      mark.text_value ||
-      "",
-      x,
-      y
-    );
-
-  } else if (
-    mark.object_type ===
-    "pen"
-  ) {
-
-    drawPen(
-      context,
-      mark,
-      region
-    );
-
-  }
-
-
-  context.restore();
-
-}
-
-
-/* =========================================================
-   PEN
-========================================================= */
-
-function drawPen(
-  context,
-  mark,
-  region
-) {
-
-  let points =
-    mark.points;
-
-
-  if (
-    typeof points ===
-    "string"
-  ) {
-
-    try {
-
-      points =
-        JSON.parse(
-          points
-        );
-
-    } catch (_) {
-
-      points =
-        [];
-
+  if (mark.object_type === "pen") {
+    let points = mark.points;
+    if (typeof points === "string") {
+      try { points = JSON.parse(points); } catch (_) { points = []; }
     }
-
-  }
-
-
-  if (
-    !Array.isArray(points) ||
-    points.length <
-      2
-  ) {
-
+    if (Array.isArray(points) && points.length > 1) {
+      context.beginPath();
+      points.forEach((point, index) => {
+        const px = boxX + Math.max(0, Math.min(1, Number(point.x) || 0)) * boxWidth;
+        const py = boxY + Math.max(0, Math.min(1, Number(point.y) || 0)) * boxHeight;
+        if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
+      });
+      context.stroke();
+    }
+    context.restore();
     return;
-
   }
 
-
-  const baseX =
-    Number(
-      region.x
-    ) || 0;
-
-
-  const baseY =
-    Number(
-      region.y
-    ) || 0;
-
-
-  context.beginPath();
-
-
-  points.forEach(
-    (
-      point,
-      index
-    ) => {
-
-      const x =
-        baseX +
-        (
-          Number(
-            point.x
-          ) || 0
-        );
-
-
-      const y =
-        baseY +
-        (
-          Number(
-            point.y
-          ) || 0
-        );
-
-
-      if (
-        index ===
-        0
-      ) {
-
-        context.moveTo(
-          x,
-          y
-        );
-
-      } else {
-
-        context.lineTo(
-          x,
-          y
-        );
-
-      }
-
-    }
-  );
-
-
-  context.stroke();
-
+  const symbols = { circle: "○", x: "×", triangle: "△", double_circle: "◎" };
+  const value = mark.object_type === "text" ? (mark.text_value || "") : (symbols[mark.object_type] || "");
+  if (value) {
+    context.font = `bold ${fontSize}px ${mark.font_family || "sans-serif"}`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(value, x, y, Math.max(1, boxWidth * 0.9));
+  }
+  context.restore();
 }
 
+function calculateConfiguredBoxScore(targetBox) {
+  const role = String(targetBox.box_role || "").trim();
+  const answerBoxIds = new Set(boxes
+    .filter(box => ["answer", "minor"].includes(String(box.box_role || "answer").trim()))
+    .map(box => box.id));
 
-/* =========================================================
-   SCORE
-========================================================= */
+  if (role === "total") {
+    return scores.filter(row => answerBoxIds.has(row.layout_box_id))
+      .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+  }
+  if (role !== "subtotal") return null;
 
-function drawScore(
-  context,
-  score,
-  region
-) {
+  const childIds = new Set([targetBox.id]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    boxes.forEach(box => {
+      if (box.parent_box_id && childIds.has(box.parent_box_id) && !childIds.has(box.id)) {
+        childIds.add(box.id);
+        changed = true;
+      }
+    });
+  }
+  let relevant = scores.filter(row => childIds.has(row.layout_box_id));
+  if (!relevant.length && targetBox.subtotal_group != null) {
+    const groupIds = new Set(boxes.filter(box =>
+      ["answer", "minor"].includes(String(box.box_role || "").trim()) &&
+      Number(box.subtotal_group) === Number(targetBox.subtotal_group)
+    ).map(box => box.id));
+    relevant = scores.filter(row => groupIds.has(row.layout_box_id));
+  }
+  return relevant.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
+}
 
-  const regionX =
-    Number(
-      region.x
-    ) || 0;
-
-
-  const regionY =
-    Number(
-      region.y
-    ) || 0;
-
-
-  const regionWidth =
-    Number(
-      region.width
-    ) || 100;
-
-
-  const regionHeight =
-    Number(
-      region.height
-    ) || 50;
-
-
-  const x =
-    regionX +
-    regionWidth +
-    10;
-
-
-  const y =
-    regionY +
-    regionHeight / 2;
-
-
-  const fontSize =
-    Math.max(
-      18,
-      Math.min(
-        42,
-        regionHeight * 0.25
-      )
-    );
-
+function drawScore(context, score, box) {
+  const x = Number(box.x) || 0;
+  const y = Number(box.y) || 0;
+  const width = Number(box.width) || 0;
+  const height = Number(box.height) || 0;
+  if (width <= 0 || height <= 0) return;
 
   context.save();
-
-
-  context.fillStyle =
-    "#d00000";
-
-
-  context.font =
-    `bold ${fontSize}px sans-serif`;
-
-
-  context.textBaseline =
-    "middle";
-
-
-  context.fillText(
-    `${Number(
-      score.score
-    ) || 0}点`,
-    x,
-    y
-  );
-
-
+  context.beginPath();
+  context.rect(x, y, width, height);
+  context.clip();
+  context.fillStyle = "#d00000";
+  const fontSize = Math.max(12, Math.min(30, height * 0.62, width * 0.22));
+  context.font = `bold ${fontSize}px sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(`${Number(score) || 0}点`, x + width / 2, y + height / 2, Math.max(1, width - 8));
   context.restore();
-
 }
-
 
 /* =========================================================
    PDF

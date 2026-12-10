@@ -54,16 +54,10 @@
    ["答案返却","/teacher/results/return","assignment_return"]
   ],
   management:[
-   ["生徒アカウント管理","/admin/accounts","manage_accounts"],
-   ["アカウント操作履歴","/admin/accounts#events","history"],
-   ["生徒情報管理","/admin/students","person"],
-   ["生徒登録","/admin/students/new","person_add"],
-   ["生徒CSV一括登録","/admin/students/import","drive_folder_upload"],
-   ["クラス管理","/admin/classes","groups"],
-   ["クラス新規登録","/admin/classes/new","group_add"],
-   ["データ管理・削除","/admin/data-management","database"],
-   ["選択テストデータ削除","/admin/data-management#single","delete_sweep"],
-   ["全テストデータ削除","/admin/data-management#all","delete_forever"]
+   {label:"生徒アカウント管理",url:"/admin/accounts",icon:"manage_accounts"},
+   {group:"生徒管理",icon:"groups",items:[["生徒情報管理","/admin/students","person"],["生徒登録","/admin/students/new","person_add"],["生徒CSV一括登録","/admin/students/import","drive_folder_upload"]]},
+   {group:"クラス管理",icon:"class",items:[["クラス一覧","/admin/classes","groups"],["クラス新規登録","/admin/classes/new","group_add"]]},
+   {group:"データ管理・削除",icon:"database",items:[["選択テストデータ削除","/admin/data-management#single","delete_sweep"],["全テストデータ削除","/admin/data-management#all","delete_forever"]]}
   ],
   student:[
    ["ホーム","/student/","home"],
@@ -77,12 +71,21 @@
   if(role!=="teacher"&&role!=="student")return;
   const managementMode=role==="teacher"&&isManagementConsole;
   const items=menus[managementMode?"management":role]||[];
-  nav.innerHTML=items.map(([label,url,symbol])=>{const target=url.split("#")[0].replace(/\/$/,"");const active=current===target||current.startsWith(target+"/");return '<a class="app-sidebar-link '+(active?"active":"")+'" href="'+url+'">'+icon(symbol)+'<span class="app-sidebar-link-label">'+label+'</span></a>';}).join("");
+  const linkHtml=(label,url,symbol)=>{const target=url.split("#")[0].replace(/\/$/,"");const active=current===target||current.startsWith(target+"/");return '<a class="app-sidebar-link '+(active?"active":"")+'" href="'+url+'">'+icon(symbol)+'<span class="app-sidebar-link-label">'+label+'</span></a>';};
+  nav.innerHTML=managementMode?items.map(item=>{
+   if(item.group){
+    const active=item.items.some(([label,url])=>{const target=url.split("#")[0].replace(/\/$/,"");return current===target||current.startsWith(target+"/");});
+    return '<section class="app-sidebar-group '+(active?"is-expanded":"")+'"><button class="app-sidebar-group-title" type="button" aria-expanded="'+String(active)+'" data-sidebar-group>'+icon(item.icon)+'<span>'+item.group+'</span><span class="app-sidebar-group-caret" aria-hidden="true"></span></button><div class="app-sidebar-group-items" '+(active?'':'hidden')+'>'+item.items.map(([label,url])=>'<a class="app-sidebar-sub-link" href="'+url+'"><span class="app-sidebar-sub-arrow" aria-hidden="true"></span><span>'+label+'</span></a>').join("")+'</div></section>';
+   }
+   return linkHtml(item.label,item.url,item.icon);
+  }).join(""):items.map(([label,url,symbol])=>linkHtml(label,url,symbol)).join("");
   if(role==="teacher"&&!managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-admin-entry" type="button" data-open-admin-console>'+icon("admin_panel_settings")+'<span class="app-sidebar-link-label">管理コンソール</span></button>');
   if(managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-return" type="button" data-return-marking>'+icon("arrow_back")+'<span class="app-sidebar-link-label">採点画面へ戻る</span></button>');
   nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>'+icon("logout")+'<span class="app-sidebar-link-label">ログアウト</span></button>');
  };
  root.addEventListener("click",async event=>{
+  const groupButton=event.target.closest("[data-sidebar-group]");
+  if(groupButton){const group=groupButton.closest(".app-sidebar-group");const panel=group?.querySelector(".app-sidebar-group-items");const expanded=groupButton.getAttribute("aria-expanded")==="true";groupButton.setAttribute("aria-expanded",String(!expanded));group?.classList.toggle("is-expanded",!expanded);if(panel)panel.hidden=expanded;return;}
   const adminButton=event.target.closest("[data-open-admin-console]");
   if(adminButton){
    const ok=window.confirm("管理コンソールを別のタブで開きます。現在の採点画面はこのタブに残ります。よろしいですか？");

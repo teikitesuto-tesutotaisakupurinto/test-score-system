@@ -29,7 +29,7 @@ let stagedFiles = [];
 let preparing = false;
 let selectedTestId = null;
 let testSubjects = [];
-let selectedSubjectId = null;\nlet testSubjects = [];\nlet selectedSubjectId = null;
+let selectedSubjectId = null;
 
 let uploading = false;
 let authUserId = null;
@@ -194,13 +194,15 @@ async function initialize() {
 function setupEvents() {
   testSelect?.addEventListener("change", () => {
     selectedTestId = testSelect.value || null;
-    selectedSubjectId = null;\n    loadSubjectsForSelectedTest().catch(error => showMessage(error.message, true));\n    stagedFiles.forEach(item => { item.testId = selectedTestId || ""; item.test = tests.find(t => t.id === item.testId) || null; item.subjectId = ""; });
+    selectedSubjectId = null;
+    loadSubjectsForSelectedTest().catch(error => showMessage(error.message, true));
+    stagedFiles.forEach(item => { item.testId = selectedTestId || ""; item.test = tests.find(t => t.id === item.testId) || null; item.subjectId = ""; });
     renderUploadQueue();
     updateModelAnswerLink();
     updateState();
   });
   fileInput?.addEventListener("change", () => { stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: selectedTestId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText: "" })); renderUploadQueue(); updateState(); clearMessage(); });
-  subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; stagedFiles.forEach(item => item.subjectId = selectedSubjectId || ""); updateState(); });\n  subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; stagedFiles.forEach(item => item.subjectId = selectedSubjectId || ""); updateState(); });
+  subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; stagedFiles.forEach(item => item.subjectId = selectedSubjectId || ""); updateState(); });
   uploadButton?.addEventListener("click", uploadFiles);
   clearButton?.addEventListener("click", clearFiles);
   document.getElementById("logoutButton")?.addEventListener("click", async () => await logout());
@@ -253,10 +255,26 @@ async function loadTests() {
     testSelect.replaceChildren(new Option("テストを選択してください", ""));
     tests.forEach(test => testSelect.add(new Option(formatTestName(test), test.id)));
   }
+  selectTestFromUrl();
+}
 
-
-
-
+async function loadSubjectsForSelectedTest() {
+  if (!subjectSelect) return;
+  subjectSelect.disabled = true;
+  subjectSelect.replaceChildren(new Option("教科を読み込み中...", ""));
+  testSubjects = [];
+  if (!selectedTestId) { subjectSelect.replaceChildren(new Option("先にテストを選択してください", "")); return; }
+  const { data, error } = await DB.from("test_subjects").select("id,subject_name,sort_order").eq("test_id", selectedTestId).order("sort_order", { ascending: true });
+  if (error) throw error;
+  testSubjects = data || [];
+  subjectSelect.replaceChildren(new Option("教科を選択してください", ""));
+  testSubjects.forEach(row => subjectSelect.add(new Option(row.subject_name, row.id)));
+  subjectSelect.disabled = false;
+  const requested = new URLSearchParams(location.search).get("subject");
+  if (requested && testSubjects.some(row => row.id === requested)) subjectSelect.value = requested;
+  else if (testSubjects.length === 1) subjectSelect.value = testSubjects[0].id;
+  selectedSubjectId = subjectSelect.value || null;
+  updateState();
 }
 
 
@@ -309,6 +327,7 @@ function selectTestFromUrl() {
   testSelect.value = testId;
 
   updateModelAnswerLink();
+  loadSubjectsForSelectedTest().catch(error => showMessage(error.message, true));
 }
 
 
@@ -395,7 +414,8 @@ async function prepareFilesForUpload() {
 async function uploadFiles() {
   if (uploading || preparing) return;
   if (!selectedTestId) { showMessage("先に対象テストを選択してください。", true); return; }
-  if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }\n  if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
+  if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
+  if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
   const files = [...(fileInput?.files || [])];
   if (!files.length) { showMessage("答案ファイルを選択してください。", true); return; }
   uploading = true; preparing = true; updateState(); showProcessing(); clearMessage();
@@ -462,7 +482,8 @@ async function uploadOriginalSource(file, testId) {
 async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null, subjectId = null) {
   if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
   selectedTestId = testId;
-  if (!subjectId) throw new Error("教科が選択されていません。");\n  if (!subjectId) throw new Error("教科が選択されていません。");
+  if (!subjectId) throw new Error("教科が選択されていません。");
+  if (!subjectId) throw new Error("教科が選択されていません。");
   const originalPath = preuploadedOriginalPath || await uploadOriginalSource(file, testId);
 
   const { data: answer, error: answerError } = await DB.from("answer_sheets").insert({

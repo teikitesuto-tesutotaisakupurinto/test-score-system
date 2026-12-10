@@ -319,3 +319,28 @@ function showMessage(
       : "#16834b";
 
 }
+
+
+function addSubjectField() {
+  const container = document.getElementById("subjectFields");
+  if (!container || container.querySelectorAll(".subject-input").length >= 10) {
+    showMessage("教科は最大10件まで登録できます。", true);
+    return;
+  }
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;align-items:center";
+  const input = document.createElement("input");
+  input.className = "subject-input";
+  input.type = "text";
+  input.maxLength = 50;
+  input.placeholder = "教科名";
+  input.required = true;
+  input.style.flex = "1";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "btn";
+  remove.textContent = "削除";
+  remove.addEventListener("click", () => row.remove());
+  row.append(input, remove);
+  container.appendChild(row);
+}

@@ -4,7 +4,7 @@
 
  // Ensure the shared sidebar stylesheet is present even on legacy pages with cached or missing common.css imports.
  if(!document.querySelector('link[data-app-sidebar-style]')){
-  const style=document.createElement("link");style.rel="stylesheet";style.href="/css/sidebar.css?v=20261209-drawerfix";style.dataset.appSidebarStyle="true";document.head.appendChild(style);
+  const style=document.createElement("link");style.rel="stylesheet";style.href="/css/sidebar.css?v=20261210-groups";style.dataset.appSidebarStyle="true";document.head.appendChild(style);
  }
  // Google Material Symbols Rounded
  if(!document.querySelector('link[data-material-symbols="sidebar"]')){

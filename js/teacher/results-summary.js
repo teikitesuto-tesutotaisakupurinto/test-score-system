@@ -775,197 +775,80 @@ async function loadScores(
    BUILD ROWS
 ========================================================= */
 
-function buildRows(
-  answerSheets
-) {
+function buildRows(answerSheets) {
+  const studentMap = new Map(students.map(student => [student.id, student]));
+  const scoreMap = new Map();
+  scores.forEach(score => {
+    if (score.status === "marked") scoreMap.set(score.answer_sheet_id + ":" + score.layout_box_id, Number(score.score) || 0);
+  });
 
-  const studentMap =
-    new Map(
-      students.map(
-        student => [
-          student.id,
-          student
-        ]
-      )
-    );
+  const answerMapByStudent = new Map();
+  answerSheets.forEach(answer => {
+    if (!answerMapByStudent.has(answer.student_id)) answerMapByStudent.set(answer.student_id, new Map());
+    answerMapByStudent.get(answer.student_id).set(answer.subject_id || "__legacy__", answer);
+  });
 
+  const maxScore = boxes.reduce((sum, box) => sum + readSummaryBoxPoints(box.points), 0);
+  rows = [...answerMapByStudent.entries()].map(([studentId, answerMap]) => {
+    const student = studentMap.get(studentId);
+    if (!student) return null;
+    const questionScores = boxes.map(box => {
+      const answer = answerMap.get(box.subject_id || "__legacy__");
+      return answer ? (scoreMap.get(answer.id + ":" + box.id) || 0) : 0;
+    });
+    const total = questionScores.reduce((sum, value) => sum + Number(value || 0), 0);
+    const subjectResults = testSubjects.map(subject => {
+      const subjectBoxes = boxes.filter(box => (box.subject_id || "__legacy__") === subject.id);
+      const answer = answerMap.get(subject.id) || null;
+      const score = subjectBoxes.reduce((sum, box) => sum + (answer ? (scoreMap.get(answer.id + ":" + box.id) || 0) : 0), 0);
+      const subjectMax = subjectBoxes.reduce((sum, box) => sum + readSummaryBoxPoints(box.points), 0);
+      return { subjectId: subject.id, subjectName: subject.subject_name, answer, hasAnswer: !!answer, score, maxScore: subjectMax, percentage: subjectMax > 0 ? score / subjectMax * 100 : 0, rank: null, standardScore: null };
+    });
+    return {
+      student,
+      answer: [...answerMap.values()][0],
+      answersBySubject: answerMap,
+      questionScores,
+      subjectResults,
+      total,
+      average: boxes.length ? total / boxes.length : 0,
+      maxScore,
+      percentage: maxScore > 0 ? total / maxScore * 100 : 0,
+      rank: 0
+    };
+  }).filter(Boolean);
 
-  const scoreMap =
-    new Map();
-
-
-  scores.forEach(
-    score => {
-
-      if (
-        score.status !==
-        "marked"
-      ) {
-
-        return;
-
-      }
-
-
-      scoreMap.set(
-        `${score.answer_sheet_id}:${score.layout_box_id}`,
-        Number(
-          score.score
-        ) || 0
-      );
-
-    }
-  );
-
-
-  const maxScore =
-    boxes.reduce(
-      (
-        total,
-        box
-      ) =>
-        total +
-        (
-          readSummaryBoxPoints(box.points)
-        ),
-      0
-    );
-
-
-  rows =
-    answerSheets
-      .map(
-        answer => {
-
-          const student =
-            studentMap.get(
-              answer.student_id
-            );
-
-
-          if (!student) {
-
-            return null;
-
-          }
-
-
-          const questionScores =
-            boxes.map(
-              box =>
-                scoreMap.get(
-                  `${answer.id}:${box.id}`
-                ) ??
-                0
-            );
-
-
-          const total =
-            questionScores.reduce(
-              (
-                sum,
-                value
-              ) =>
-                sum +
-                Number(
-                  value
-                ),
-              0
-            );
-
-
-          const average =
-            boxes.length
-              ? total /
-                boxes.length
-              : 0;
-
-
-          const percentage =
-            maxScore > 0
-              ? total /
-                maxScore *
-                100
-              : 0;
-
-
-          return {
-
-            student,
-
-            answer,
-
-            questionScores,
-
-            total,
-
-            average,
-
-            maxScore,
-
-            percentage,
-
-            rank:0
-
-          };
-
-        }
-      )
-      .filter(Boolean);
-
-
-  rows.sort(
-    (
-      a,
-      b
-    ) =>
-      b.total -
-      a.total
-  );
-
+  rows.sort((a, b) => b.total - a.total);
   assignStandardScores();
 
-
-  let previousScore =
-    null;
-
-  let previousRank =
-    0;
-
-
-  rows.forEach(
-    (
-      row,
-      index
-    ) => {
-
-      if (
-        previousScore !== null &&
-        previousScore ===
-          row.total
-      ) {
-
-        row.rank =
-          previousRank;
-
-      } else {
-
-        row.rank =
-          index + 1;
-
-        previousRank =
-          row.rank;
-
-        previousScore =
-          row.total;
-
-      }
-
+  let previousScore = null;
+  let previousRank = 0;
+  rows.forEach((row, index) => {
+    if (previousScore !== null && previousScore === row.total) row.rank = previousRank;
+    else {
+      row.rank = index + 1;
+      previousRank = row.rank;
+      previousScore = row.total;
     }
-  );
+  });
 
+  testSubjects.forEach(subject => {
+    const eligible = rows.map(row => row.subjectResults.find(item => item.subjectId === subject.id)).filter(item => item && item.hasAnswer);
+    const values = eligible.map(item => item.score);
+    const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+    const variance = values.length ? values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / values.length : 0;
+    const deviation = Math.sqrt(variance);
+    const ordered = [...eligible].sort((a, b) => b.score - a.score);
+    let previous = null;
+    let rank = 0;
+    ordered.forEach((item, index) => {
+      if (previous !== item.score) rank = index + 1;
+      item.rank = rank;
+      item.standardScore = deviation > 0 ? Math.round((50 + 10 * (item.score - mean) / deviation) * 10) / 10 : 50;
+      previous = item.score;
+    });
+  });
 }
-
 
 /* =========================================================
    INFORMATION

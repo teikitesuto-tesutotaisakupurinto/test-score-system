@@ -28,6 +28,7 @@
   ======================================================= */
 
   let selectedTestId = null;
+  let selectedSubjectId = null;
 
   let pages = [];
 
@@ -239,10 +240,14 @@ instruction: {
         );
 
 
-      selectedTestId =
-        params.get("test") ||
-        window.__TEST_ID__ ||
-        null;
+      selectedTestId = params.get("test") || window.__TEST_ID__ || null;
+      selectedSubjectId = params.get("subject") || null;
+      if (selectedTestId && !selectedSubjectId) {
+        const { data: subjectRows, error: subjectError } = await supabaseClient.from("test_subjects").select("id").eq("test_id", selectedTestId).order("sort_order", { ascending: true }).limit(1);
+        if (subjectError) throw subjectError;
+        selectedSubjectId = subjectRows?.[0]?.id || null;
+      }
+      if (!selectedSubjectId) throw new Error("このテストに教科が登録されていません。先に教科を登録してください。");
 
 
       openBoxPanel();
@@ -383,10 +388,8 @@ instruction: {
           height_px,
           original_name
         `)
-        .eq(
-          "test_id",
-          selectedTestId
-        )
+        .eq("test_id", selectedTestId)
+        .eq("subject_id", selectedSubjectId)
         .order(
           "page_no",
           {
@@ -439,10 +442,8 @@ instruction: {
           sort_order,
           subtotal_group
         `)
-        .eq(
-          "test_id",
-          selectedTestId
-        )
+        .eq("test_id", selectedTestId)
+        .eq("subject_id", selectedSubjectId)
         .order(
           "page_no",
           {
@@ -1243,6 +1244,7 @@ instruction: {
 
       test_id:
         selectedTestId,
+      subject_id: selectedSubjectId,
 
       page_no:
         Number(
@@ -2217,6 +2219,7 @@ instruction: {
     const box = {
       id: crypto.randomUUID(),
       test_id: selectedTestId,
+      subject_id: selectedSubjectId,
       page_no: Number(candidate.pageNo),
       box_type: info.boxType,
       label: info.label,
@@ -2649,6 +2652,7 @@ instruction: {
           return {
             id: box.id,
             test_id: selectedTestId,
+            subject_id: selectedSubjectId,
             page_no: Number(box.page_no) || 1,
             box_type: info.boxType,
             label: automaticLabel(box.box_role, box),
@@ -2685,7 +2689,7 @@ instruction: {
       const { data: persisted, error: persistedError } = await supabaseClient
         .from("layout_boxes")
         .select("id")
-        .eq("test_id", selectedTestId);
+        .eq("test_id", selectedTestId).eq("subject_id", selectedSubjectId);
       if (persistedError) throw persistedError;
 
       const desiredIds = new Set(rows.map(row => row.id));
@@ -3812,6 +3816,7 @@ instruction:
 
             test_id:
               selectedTestId,
+            subject_id: selectedSubjectId,
 
             page_no:
               item.pageNo,

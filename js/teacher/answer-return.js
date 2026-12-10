@@ -513,42 +513,20 @@ async function loadStudents(
   }
 
 
-  /*
-   * 同一生徒に複数答案がある場合は
-   * 最新のmarked答案を使用。
-   */
-
-  const latest =
-    new Map();
-
-
-  (
-    data ||
-    []
-  ).forEach(
-    answer => {
-
-      if (
-        !latest.has(
-          answer.student_id
-        )
-      ) {
-
-        latest.set(
-          answer.student_id,
-          answer
-        );
-
-      }
-
+  // 生徒×教科ごとに最新答案を選び、生徒単位にまとめる。
+  const latestByStudentSubject = new Map();
+  (data || []).forEach(answer => {
+    const key = answer.student_id + ":" + (answer.subject_id || "__legacy__");
+    if (!latestByStudentSubject.has(key)) latestByStudentSubject.set(key, answer);
+  });
+  const grouped = new Map();
+  [...latestByStudentSubject.values()].forEach(answer => {
+    if (!grouped.has(answer.student_id)) {
+      grouped.set(answer.student_id, { id: answer.id, student_id: answer.student_id, students: answer.students, answers: [] });
     }
-  );
-
-
-  students =
-    [
-      ...latest.values()
-    ];
+    grouped.get(answer.student_id).answers.push(answer);
+  });
+  students = [...grouped.values()];
 
 
   studentSelect.innerHTML = `
@@ -1516,102 +1494,23 @@ function updateReturnSelectionCount() {
 function selectedReturnAnswers(all = false) {
   if (all) return [...students];
   const ids = new Set([...returnStudentChecks.querySelectorAll("[data-return-student]:checked")].map(input => input.dataset.returnStudent));
-  return students.filter(answer => ids.has(answer.id));
+  return students.filter(student => ids.has(student.student_id));
 }
 
-async function loadAnswerBundleForExport(answer) {
-  answerSheetId = answer.id;
-  currentStudentId = answer.student_id;
-  currentSubjectId = answer.subject_id || null;
-  await loadAnswerData();
+async function loadAnswerBundleForExport(student) {
   const canvases = [];
-  for (const page of pages) canvases.push(await createReturnedCanvas(page));
-  return { answer, canvases };
-}
-
-function createAnswerPdf(canvases) {
-  const JsPDF = window.jspdf?.jsPDF;
-  if (!JsPDF) throw new Error("PDF出力ライブラリを読み込めませんでした。");
-  if (!canvases.length) throw new Error("出力できる答案ページがありません。");
-  const first = canvases[0];
-  const pdf = new JsPDF({
-    orientation: first.width >= first.height ? "landscape" : "portrait",
-    unit: "px",
-    format: [first.width, first.height],
-    compress: true
-  });
-  canvases.forEach((canvas, index) => {
-    if (index > 0) {
-      pdf.addPage([canvas.width, canvas.height], canvas.width >= canvas.height ? "landscape" : "portrait");
-    }
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, canvas.width, canvas.height, undefined, "FAST");
-  });
-  return pdf;
-}
-
-function safeExportName(value) {
-  return String(value || "生徒").replace(/[\\/:*?"<>|]/g, "_").slice(0, 80);
-}
-
-async function exportAnswerBatch(format, all) {
-  const targets = selectedReturnAnswers(all);
-  if (!targets.length) {
-    setStatus("出力する生徒を選択してください。", true);
-    return;
+  const orderedAnswers = [...(student.answers || [])].sort((a, b) => String(a.subject_id || "").localeCompare(String(b.subject_id || "")));
+  for (const answer of orderedAnswers) {
+    answerSheetId = answer.id;
+    currentStudentId = answer.student_id;
+    currentSubjectId = answer.subject_id || null;
+    await loadAnswerData();
+    for (const page of pages) canvases.push(await createReturnedCanvas(page));
   }
-  const buttons = ["returnExportSelectedPdf", "returnExportAllPdf", "returnExportSelectedZip", "returnExportAllZip"]
-    .map(id => document.getElementById(id)).filter(Boolean);
-  buttons.forEach(button => button.disabled = true);
-  const previousStudentId = currentStudentId;
-  const zip = format === "zip" ? new window.JSZip() : null;
-  const combinedCanvases = [];
-  let completed = 0;
-  try {
-    if (format === "zip" && !window.JSZip) throw new Error("ZIP出力ライブラリを読み込めませんでした。");
-    for (const answer of targets) {
-      const bundle = await loadAnswerBundleForExport(answer);
-      if (!bundle.canvases.length) throw new Error((answer.students?.name || "生徒") + "さんの答案ページがありません。");
-      if (format === "zip") {
-        const pdf = createAnswerPdf(bundle.canvases);
-        const filename = safeExportName([answer.students?.student_no, answer.students?.name].filter(Boolean).join("_")) + "_採点済み答案.pdf";
-        zip.file(filename, pdf.output("blob"));
-      } else {
-        combinedCanvases.push(...bundle.canvases);
-      }
-      completed++;
-      setStatus("答案を準備しています " + completed + " / " + targets.length + "人");
-    }
-
-    if (format === "pdf") {
-      const pdf = createAnswerPdf(combinedCanvases);
-      const testName = tests.find(test => test.id === currentTestId)?.name || "答案返却";
-      pdf.save(safeExportName(testName) + (all ? "_全員" : "_選択者") + "_採点済み答案.pdf");
-    } else {
-      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 5 } });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = safeExportName(tests.find(test => test.id === currentTestId)?.name || "答案返却") +
-        (all ? "_全員" : "_選択者") + "_採点済み答案.zip";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-    }
-    setStatus(targets.length + "人分の答案を出力しました。");
-  } catch (error) {
-    console.error("batch answer export:", error);
-    showError(error.message || "複数答案の出力に失敗しました。");
-  } finally {
-    if (previousStudentId) {
-      try { await loadAnswer(); } catch (error) { console.warn("preview restore:", error); }
-    } else {
-      clearPreview();
-    }
-    buttons.forEach(button => button.disabled = false);
-    updateReturnSelectionCount();
-  }
+  return { student, canvases };
 }
+
+
 
 /* =========================================================
    UI

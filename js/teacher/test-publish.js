@@ -450,8 +450,7 @@ async function checkReadiness() {
   const excluded = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
   const answerBoxes = boxes.filter(box =>
     ["answer", "minor"].includes(String(box.box_role || "answer").trim()) &&
-    !excluded.has(String(box.label || "").trim()) &&
-    !/^大問/.test(String(box.label || "").trim())
+    !excluded.has(String(box.label || "").trim())
   );
   if (!answerBoxes.length) return { ready: false, message: "採点対象の解答欄がありません。" };
 

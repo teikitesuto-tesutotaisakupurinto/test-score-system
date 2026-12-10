@@ -416,6 +416,7 @@
           `
           id,
           student_id,
+          subject_id,
           status,
           created_at
           `
@@ -612,7 +613,8 @@
           x,
           y,
           width,
-          height
+          height,
+          points
           `
         )
         .eq(
@@ -646,47 +648,29 @@
 
   async function loadBoxes() {
 
-    const {
-      data,
-      error
-    } =
-      await supabaseClient
-        .from(
-          "layout_boxes"
-        )
-        .select(
-          `
-          id,
-          page_no,
-          label,
-          points,
-          x,
-          y,
-          width,
-          height,
-          box_type,
-          box_role,
-          parent_box_id,
-          subtotal_group,
-          sort_order
-          `
-        )
-        .eq(
-          "test_id",
-          testId
-        )
-        .order(
-          "page_no",
-          {
-            ascending:true
-          }
-        )
-        .order(
-          "sort_order",
-          {
-            ascending:true
-          }
-        );
+    let boxQuery = supabaseClient
+      .from("layout_boxes")
+      .select(`
+        id,
+        subject_id,
+        page_no,
+        label,
+        points,
+        x,
+        y,
+        width,
+        height,
+        box_type,
+        box_role,
+        parent_box_id,
+        subtotal_group,
+        sort_order
+      `)
+      .eq("test_id", testId);
+    if (answer.subject_id) boxQuery = boxQuery.eq("subject_id", answer.subject_id);
+    const { data, error } = await boxQuery
+      .order("page_no", { ascending: true })
+      .order("sort_order", { ascending: true });
 
 
     if (error) {
@@ -1147,10 +1131,10 @@
     });
 
     // 保存済みの採点記号を、その記号が属する解答欄のページに描画する。
-    const pageBoxIds = new Set(pageBoxes.map(box => box.id));
+    const pageBoxById = new Map(pageBoxes.map(box => [box.id, box]));
     marks
-      .filter(mark => mark.layout_box_id && pageBoxIds.has(mark.layout_box_id))
-      .forEach(mark => drawMark(context, mark));
+      .filter(mark => mark.layout_box_id && pageBoxById.has(mark.layout_box_id))
+      .forEach(mark => drawMark(context, mark, pageBoxById.get(mark.layout_box_id)));
 
     return canvas;
 
@@ -1161,134 +1145,75 @@
      MARK
   ======================================================= */
 
-  function drawMark(
-    context,
-    mark
-  ) {
+  function drawMark(context, mark, box) {
+    if (!box) return;
+    const boxX = Number(box.x) || 0;
+    const boxY = Number(box.y) || 0;
+    const boxWidth = Number(box.width) || 0;
+    const boxHeight = Number(box.height) || 0;
+    if (boxWidth <= 0 || boxHeight <= 0) return;
 
-    const x =
-      Number(
-        mark.x
-      ) || 0;
+    const rawX = Number(mark.x) || 0;
+    const rawY = Number(mark.y) || 0;
+    const rawWidth = Number(mark.width) || 40;
+    const rawHeight = Number(mark.height) || rawWidth;
+    const normalized = rawX >= 0 && rawX <= 1 && rawY >= 0 && rawY <= 1 &&
+      rawWidth > 0 && rawWidth <= 1.5 && rawHeight > 0 && rawHeight <= 1.5;
 
-
-    const y =
-      Number(
-        mark.y
-      ) || 0;
-
-
-    const size =
-      Number(
-        mark.font_size
-      ) || 36;
-
+    let x, y, fontSize;
+    if (normalized) {
+      x = boxX + rawX * boxWidth;
+      y = boxY + rawY * boxHeight;
+      fontSize = Math.max(12, Math.min(rawWidth * boxWidth, rawHeight * boxHeight, boxHeight * 0.82));
+    } else if (mark.points != null && !Array.isArray(mark.points)) {
+      // 旧一括採点データは x=8/y=8 の固定値だったため、解答欄中央へ正規化して表示する。
+      x = boxX + boxWidth / 2;
+      y = boxY + boxHeight / 2;
+      fontSize = Math.max(16, Math.min(boxWidth * 0.16, boxHeight * 0.62));
+    } else {
+      const cropWidth = 220;
+      const cropHeight = cropWidth * boxHeight / boxWidth;
+      x = boxX + rawX / cropWidth * boxWidth;
+      y = boxY + rawY / cropHeight * boxHeight;
+      fontSize = Math.max(12, Math.min(rawWidth / cropWidth * boxWidth, rawHeight / cropHeight * boxHeight));
+    }
 
     context.save();
+    context.fillStyle = mark.color || "#d00000";
+    context.strokeStyle = mark.color || "#d00000";
+    context.lineWidth = Math.max(2, (Number(mark.stroke_width) || 3) * boxWidth / 220);
+    context.lineCap = "round";
+    context.lineJoin = "round";
 
-
-    context.fillStyle =
-      mark.color ||
-      "#d00000";
-
-
-    context.strokeStyle =
-      mark.color ||
-      "#d00000";
-
-
-    context.lineWidth =
-      Number(
-        mark.stroke_width
-      ) || 3;
-
-
-    context.font =
-      `bold ${size}px ${mark.font_family || "sans-serif"}`;
-
-
-    context.textBaseline =
-      "middle";
-
-
-    let value =
-      "";
-
-
-    switch (
-      mark.object_type
-    ) {
-
-      case "circle":
-
-        value =
-          "○";
-
-        break;
-
-
-      case "x":
-
-        value =
-          "×";
-
-        break;
-
-
-      case "triangle":
-
-        value =
-          "△";
-
-        break;
-
-
-      case "double_circle":
-
-        value =
-          "◎";
-
-        break;
-
-
-      case "text":
-
-        value =
-          mark.text_value ||
-          "";
-
-        break;
-
-
-      case "pen":
-
-        value =
-          "／";
-
-        break;
-
+    if (mark.object_type === "pen") {
+      let points = mark.points;
+      if (typeof points === "string") {
+        try { points = JSON.parse(points); } catch (_) { points = []; }
+      }
+      if (Array.isArray(points) && points.length > 1) {
+        context.beginPath();
+        points.forEach((point, index) => {
+          const px = boxX + Math.max(0, Math.min(1, Number(point.x) || 0)) * boxWidth;
+          const py = boxY + Math.max(0, Math.min(1, Number(point.y) || 0)) * boxHeight;
+          if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
+        });
+        context.stroke();
+      }
+      context.restore();
+      return;
     }
 
-
+    const symbols = { circle: "○", x: "×", triangle: "△", double_circle: "◎" };
+    const value = mark.object_type === "text" ? (mark.text_value || "") : (symbols[mark.object_type] || "");
     if (value) {
-
-      context.fillText(
-        value,
-        x,
-        y
-      );
-
+      context.font = `bold ${fontSize}px ${mark.font_family || "sans-serif"}`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(value, x, y, Math.max(1, boxWidth * 0.9));
     }
-
-
     context.restore();
-
   }
 
-
-  /* =======================================================
-     SCORE
-  ======================================================= */
 
   function drawScore(context, box, score) {
     const x = Number(box.x) || 0;

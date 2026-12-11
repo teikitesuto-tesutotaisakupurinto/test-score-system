@@ -1613,9 +1613,9 @@ async function injectNativeSummaryCharts(workbookBuffer, ranges) {
 <c:valAx><c:axId val="12345602"/><c:scaling><c:orientation val="minMax"/>${percentAxis ? '<c:max val="1"/>' : ""}</c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="D9E2EA"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${percentAxis ? '0%' : '0'}" sourceLinked="0"/><c:crossAx val="12345601"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>
 </c:plotArea><c:legend><c:legendPos val="b"/><c:layout/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:printSettings><c:headerFooter/><c:pageMargins b="0.75" l="0.7" r="0.7" t="0.75" header="0.3" footer="0.3"/><c:pageSetup/></c:printSettings></c:chartSpace>`;
 
-  zip.file("xl/charts/chart1.xml", makeChart("得点分布（人数）", "$A$11:$A$" + ranges.distributionEndRow, "$B$11:$B$" + ranges.distributionEndRow, false, "B10"));
+  zip.file("xl/charts/chart1.xml", makeChart("得点分布（人数）", "$A$11:$A$" + ranges.distributionEndRow, "$B$11:$B$" + ranges.distributionEndRow, false, "$B$10"));
   if (ranges.questionEndRow >= ranges.questionStartRow) {
-    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$" + ranges.questionStartRow + ":$A$" + ranges.questionEndRow, "$D$" + ranges.questionStartRow + ":$D$" + ranges.questionEndRow, true, "D24"));
+    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$" + ranges.questionStartRow + ":$A$" + ranges.questionEndRow, "$D$" + ranges.questionStartRow + ":$D$" + ranges.questionEndRow, true, "$D$24"));
   } else {
     zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$25:$A$25", "$D$25:$D$25", true, "D24"));
   }

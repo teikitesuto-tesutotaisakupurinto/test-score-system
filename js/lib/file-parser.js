@@ -292,6 +292,17 @@
       });
       return blob;
     }
+    try {
+      const dataUrl = canvas.toDataURL("image/png");
+      if (dataUrl && dataUrl.startsWith("data:image/png;base64,")) {
+        const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+        if (bytes.length) return new Blob([bytes], { type: "image/png" });
+      }
+    } catch (error) {
+      console.warn("Canvasの代替画像変換に失敗しました。", error);
+    }
     if (typeof canvas.convertToBlob === "function") {
       const blob = await canvas.convertToBlob({ type: "image/png" });
       if (blob && blob.size > 0) return blob;

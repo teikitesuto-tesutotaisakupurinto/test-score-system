@@ -1450,6 +1450,16 @@ async function exportExcel() {
 
     summary.getCell("A23").value = "設問別分析";
     summary.getCell("A23").font = { bold: true, size: 13 };
+    summary.mergeCells("A5:E5");
+    summary.mergeCells("A9:C9");
+    summary.mergeCells("A23:H23");
+    [["A5:E5", 5], ["A9:C9", 9], ["A23:H23", 23]].forEach(([range, rowNo]) => {
+      const cell = summary.getCell("A" + rowNo);
+      cell.font = { bold: true, size: 12, color: { argb: "FF174A70" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCEAF4" } };
+      cell.alignment = { vertical: "middle" };
+      summary.getRow(rowNo).height = 24;
+    });
     const questionHeaders = ["設問", "配点", "平均点", "平均得点率", "最高点", "最低点", "満点者", "0点者"];
     questionHeaders.forEach((value, index) => {
       const cell = summary.getCell(24, index + 1);

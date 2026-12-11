@@ -1204,7 +1204,7 @@
       return;
     }
 
-    const symbols = { circle: "○", x: "×", triangle: "△", double_circle: "◎" };
+    const symbols = { circle: "○", x: "×", triangle: "△" };
     const value = mark.object_type === "text" ? (mark.text_value || "") : (symbols[mark.object_type] || "");
     if (value) {
       context.font = `bold ${fontSize}px ${mark.font_family || "sans-serif"}`;
@@ -1228,11 +1228,17 @@
     context.rect(x, y, width, height);
     context.clip();
     context.fillStyle = "#d00000";
-    const fontSize = Math.max(12, Math.min(30, height * 0.62, width * 0.22));
-    context.font = `bold ${fontSize}px sans-serif`;
+    let fontSize = Math.max(8, Math.min(height * 0.94, width * 0.94));
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(`${formatNumber(score)}点`, x + width / 2, y + height / 2, Math.max(1, width - 8));
+    context.font = "bold " + fontSize + "px sans-serif";
+    const scoreText = String(formatNumber(score));
+    while (fontSize > 8 && context.measureText(scoreText).width > width * 0.94) {
+      fontSize -= 1;
+      context.font = "bold " + fontSize + "px sans-serif";
+    }
+    context.font = `bold ${fontSize}px sans-serif`;
+    context.fillText(scoreText, x + width / 2, y + height / 2, Math.max(1, width * 0.96));
     context.restore();
   }
 

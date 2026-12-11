@@ -1387,62 +1387,17 @@ async function exportExcel() {
       };
     });
 
-    function chartBytes(title, labels, values, maxValue) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1200;
-      canvas.height = 520;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#20364a";
-      ctx.font = "bold 30px sans-serif";
-      ctx.fillText(title, 42, 48);
-      const left = 90, top = 100, width = 1040, height = 330;
-      const topValue = Math.max(1, maxValue || Math.max(...values, 1)) * 1.12;
-      ctx.strokeStyle = "#d5dde5";
-      ctx.lineWidth = 2;
-      for (let tick = 0; tick <= 4; tick++) {
-        const y = top + height - height * tick / 4;
-        ctx.beginPath();
-        ctx.moveTo(left, y);
-        ctx.lineTo(left + width, y);
-        ctx.stroke();
-        ctx.fillStyle = "#526273";
-        ctx.font = "17px sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText(String(Math.round(topValue * tick / 4)), left - 12, y + 6);
-      }
-      const slot = width / Math.max(1, values.length);
-      const barWidth = Math.max(4, slot * 0.68);
-      values.forEach((value, index) => {
-        const barHeight = (Number(value) || 0) / topValue * height;
-        const x = left + slot * index + (slot - barWidth) / 2;
-        ctx.fillStyle = "#1769aa";
-        ctx.fillRect(x, top + height - barHeight, barWidth, barHeight);
-        ctx.fillStyle = "#334155";
-        ctx.textAlign = "center";
-        ctx.font = "15px sans-serif";
-        const label = String(labels[index] || "");
-        ctx.fillText(label.length > 12 ? label.slice(0, 11) + "…" : label, x + barWidth / 2, top + height + 27);
-      });
-      const base64 = canvas.toDataURL("image/png").split(",")[1];
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      return bytes;
-    }
-
     const summary = workbook.addWorksheet("結果総括表", { views: [{ state: "frozen", ySplit: 4 }] });
-    summary.columns = [{ width: 23 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
-    summary.mergeCells("A1:H1");
+    summary.columns = [{ width: 23 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 13 }];
+    summary.mergeCells("A1:M1");
     summary.getCell("A1").value = "テスト結果総括表";
     summary.getCell("A1").font = { bold: true, size: 20, color: { argb: "FFFFFFFF" } };
     summary.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
     summary.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
     summary.getRow(1).height = 34;
-    summary.mergeCells("A2:H2");
+    summary.mergeCells("A2:M2");
     summary.getCell("A2").value = "テスト名：" + (currentTest.name || "") + "　教科：" + (currentTest.subject || "") + "　学年：" + (currentTest.grade || "") + "　クラス：" + (currentTest.class_name || "");
-    summary.mergeCells("A3:H3");
+    summary.mergeCells("A3:M3");
     summary.getCell("A3").value = "受験者数：" + rows.length + "名　満点：" + formatNumber(maxScore) + "点　作成日：" + new Date().toLocaleDateString("ja-JP");
 
     summary.getCell("A5").value = "全体集計";
@@ -1491,17 +1446,6 @@ async function exportExcel() {
         .forEach((value, col) => { summary.getCell(rowNo, col + 1).value = value; });
       summary.getCell(rowNo, 4).numFmt = "0.0%";
     });
-
-    const distributionImage = workbook.addImage({
-      buffer: chartBytes("得点分布", distribution.map(item => item.label), distribution.map(item => item.count), Math.max(...distribution.map(item => item.count), 1)),
-      extension: "png"
-    });
-    summary.addImage(distributionImage, { tl: { col: 4, row: 4 }, ext: { width: 620, height: 270 } });
-    const questionImage = workbook.addImage({
-      buffer: chartBytes("設問別平均得点率", questionStats.map(item => item.label), questionStats.map(item => item.rate), 100),
-      extension: "png"
-    });
-    summary.addImage(questionImage, { tl: { col: 4, row: 22 }, ext: { width: 620, height: 270 } });
 
     const roster = workbook.addWorksheet("個人成績一覧", { views: [{ state: "frozen", ySplit: 1, xSplit: 2 }] });
     const rosterHeaders = ["順位", "生徒番号", "氏名", ...boxes.map((box, index) => box.label || ("問" + (index + 1))), "合計点", "満点", "得点率", "全体偏差値", "市区町村偏差値", "学校偏差値"];
@@ -1560,8 +1504,14 @@ async function exportExcel() {
     hierarchy.columns = hierarchyHeaders.map((header,index) => ({ width: index < 3 ? 18 : 15 }));
     hierarchy.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: hierarchyHeaders.length } };
 
+    // Excel標準の編集可能な縦棒グラフをOOXMLとして追加する（画像化しない）。
     const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const chartedBuffer = await injectNativeSummaryCharts(buffer, {
+      distributionEndRow: 10 + distribution.length,
+      questionStartRow: 25,
+      questionEndRow: 24 + questionStats.length
+    });
+    const blob = new Blob([chartedBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -1582,6 +1532,69 @@ async function exportExcel() {
   }
 }
 
+
+
+/* Excelネイティブ縦棒グラフをワークブックへ追加。チャートはセル範囲を参照し、Excel上で編集可能。 */
+async function injectNativeSummaryCharts(workbookBuffer, ranges) {
+  if (!window.JSZip) throw new Error("Excelグラフ生成ライブラリを読み込めませんでした。");
+  const zip = await JSZip.loadAsync(workbookBuffer);
+  const sheetPath = "xl/worksheets/sheet1.xml";
+  const sheetFile = zip.file(sheetPath);
+  if (!sheetFile) throw new Error("結果総括表シートを確認できません。");
+  let sheetXml = await sheetFile.async("string");
+  if (!sheetXml.includes("</worksheet>")) throw new Error("Excelシート構造を確認できません。");
+  sheetXml = sheetXml.replace("</worksheet>", '<drawing r:id="rId1"/></worksheet>');
+  zip.file(sheetPath, sheetXml);
+
+  const sheetRelsPath = "xl/worksheets/_rels/sheet1.xml.rels";
+  let sheetRels = zip.file(sheetRelsPath)
+    ? await zip.file(sheetRelsPath).async("string")
+    : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  sheetRels = sheetRels.replace("</Relationships>", '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>');
+  zip.file(sheetRelsPath, sheetRels);
+
+  const chartTitle = (value) => '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="ja-JP" sz="1400" b="1"/><a:t>' + value + '</a:t></a:r><a:endParaRPr lang="ja-JP"/></a:p></c:rich></c:tx><c: overlay="0"/></c:title>';
+  const makeChart = (title, categoryRange, valueRange, percentAxis) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<c:date1904 val="0"/><c:lang val="ja-JP"/><c:roundedCorners val="0"/>
+<c:chart>${chartTitle(title)}
+<c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>
+<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:strRef><c:f>'結果総括表'!$B$10</c:f></c:strRef></c:tx>
+<c:spPr><a:solidFill><a:srgbClr val="1769AA"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>
+<c:dLbls><c:showVal val="1"/><c:showLegendKey val="0"/><c:showCatName val="0"/><c:showSerName val="0"/></c:dLbls>
+<c:cat><c:strRef><c:f>'結果総括表'!${categoryRange}</c:f></c:strRef></c:cat>
+<c:val><c:numRef><c:f>'結果総括表'!${valueRange}</c:f></c:numRef></c:val></c:ser>
+<c:gapWidth val="65"/><c:overlap val="0"/><c:axId val="12345601"/><c:axId val="12345602"/></c:barChart>
+<c:catAx><c:axId val="12345601"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="12345602"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>
+<c:valAx><c:axId val="12345602"/><c:scaling><c:orientation val="minMax"/><c:max val="${percentAxis ? 1 : 0}"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="D9E2EA"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${percentAxis ? '0%' : '0'}" sourceLinked="0"/><c:crossAx val="12345601"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>
+</c:plotArea><c:legend><c:legendPos val="b"/><c:layout/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:printSettings><c:headerFooter/><c:pageMargins b="0.75" l="0.7" r="0.7" t="0.75" header="0.3" footer="0.3"/><c:pageSetup/></c:printSettings></c:chartSpace>`;
+
+  zip.file("xl/charts/chart1.xml", makeChart("得点分布（人数）", "$A$11:$A$" + ranges.distributionEndRow, "$B$11:$B$" + ranges.distributionEndRow, false));
+  if (ranges.questionEndRow >= ranges.questionStartRow) {
+    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$" + ranges.questionStartRow + ":$A$" + ranges.questionEndRow, "$D$" + ranges.questionStartRow + ":$D$" + ranges.questionEndRow, true));
+  } else {
+    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$25:$A$25", "$D$25:$D$25", true));
+  }
+
+  const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<xdr:twoCellAnchor><xdr:from><xdr:col>8</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>13</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>20</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="得点分布グラフ"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>
+<xdr:twoCellAnchor><xdr:from><xdr:col>8</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>22</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>13</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>40</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="3" name="設問別平均得点率グラフ"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId2"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>
+</xdr:wsDr>`;
+  zip.file("xl/drawings/drawing1.xml", drawing);
+  zip.file("xl/drawings/_rels/drawing1.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/></Relationships>');
+
+  const typesFile = zip.file("[Content_Types].xml");
+  let types = await typesFile.async("string");
+  const overrides = [
+    '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>',
+    '<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>',
+    '<Override PartName="/xl/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'
+  ];
+  overrides.forEach(item => { if (!types.includes(item.split(' PartName="')[1].split('"')[0])) types = types.replace("</Types>", item + "</Types>"); });
+  zip.file("[Content_Types].xml", types);
+  return await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE", compressionOptions: { level: 6 } });
+}
 
 /* =========================================================
    CSV

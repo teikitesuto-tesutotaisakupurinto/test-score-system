@@ -2510,7 +2510,7 @@ instruction: {
       }
       unassignedSubtotals.forEach((box, index) => {
         const major = unassignedMajors[index];
-        box.parent_box_id = major.id;
+        box.parent_box_id = null;
         box.major_no = major.major_no;
         box.minor_no = null;
         box.subtotal_group = major.major_no;
@@ -2547,7 +2547,7 @@ instruction: {
     });
 
     // 大問枠の外にある解答欄は大問番号を付けない。
-    const independent = sortReadingOrder([...minors.filter(box => !box.parent_box_id), ...children.filter(box => !box.parent_box_id)]);
+    const independent = sortReadingOrder([...minors.filter(box => !box.parent_box_id), ...children.filter(box => !box.parent_box_id && box.box_role !== "subtotal")]);
     independent.forEach((box,index) => {
       box.major_no = null;
       box.minor_no = index + 1;

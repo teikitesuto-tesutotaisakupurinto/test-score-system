@@ -8,9 +8,9 @@ async function initResetData(){
   const auth=await requireRole("teacher");if(!auth)return;
   document.getElementById("teacherName").textContent=auth.profile?.name||"先生";
   document.getElementById("logoutButton").addEventListener("click",logout);
-  document.getElementById("resetTestButton").addEventListener("click",resetOne);
-  document.getElementById("resetAllButton").addEventListener("click",resetAll);
-  await loadTests();
+  document.getElementById("resetTestButton")?.addEventListener("click",resetOne);
+  document.getElementById("resetAllButton")?.addEventListener("click",resetAll);
+  if(document.getElementById("resetTestSelect")) await loadTests();
  }catch(e){status("resetTestStatus",e.message,true);}
 }
 async function loadTests(){

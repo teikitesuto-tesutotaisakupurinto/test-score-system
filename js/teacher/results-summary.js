@@ -822,15 +822,18 @@ function buildRows(answerSheets) {
     const subjectResults = testSubjects.map(subject => {
       const subjectBoxes = boxes.filter(box => (box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__")) === subject.id);
       const answer = answerMap.get(subject.id) || null;
-      const score = subjectBoxes.reduce((sum, box) => sum + (answer ? (scoreMap.get(answer.id + ":" + box.id) || 0) : 0), 0);
       const subjectMax = subjectBoxes.reduce((sum, box) => sum + readSummaryBoxPoints(box.points), 0);
-      return { subjectId: subject.id, subjectName: subject.subject_name, answer, hasAnswer: !!answer, status: answer?.status || "missing", score, maxScore: subjectMax, percentage: subjectMax > 0 ? score / subjectMax * 100 : 0, rank: null, standardScore: null };
+      const score = subjectBoxes.reduce((sum, box) => sum + (answer ? (scoreMap.get(answer.id + ":" + box.id) || 0) : 0), 0);
+      const validAllocation = subjectBoxes.length > 0 && subjectBoxes.every(box => readSummaryBoxPoints(box.points) > 0);
+      const allScoresSaved = !!answer && subjectBoxes.length > 0 && subjectBoxes.every(box => scoreMap.has(answer.id + ":" + box.id));
+      const isComplete = !!answer && ["marked", "published"].includes(answer.status) && validAllocation && allScoresSaved;
+      return { subjectId: subject.id, subjectName: subject.subject_name, answer, hasAnswer: !!answer, status: answer?.status || "missing", isComplete, score, maxScore: subjectMax, percentage: subjectMax > 0 ? score / subjectMax * 100 : 0, rank: null, standardScore: null };
     });
     return {
       student,
       answer: [...answerMap.values()][0],
       answersBySubject: answerMap,
-      isFullyMarked: subjectResults.length > 0 && subjectResults.every(item => item.hasAnswer && ["marked", "published"].includes(item.status)),
+      isFullyMarked: subjectResults.length > 0 && subjectResults.every(item => item.isComplete),
       questionScores,
       subjectResults,
       total,
@@ -1139,7 +1142,7 @@ function renderTable() {
 
   resultBody.innerHTML = rows.map((row, index) => {
     const subjectCells = row.subjectResults.map(item =>
-      "<td>" + (item.hasAnswer ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : "未受験") + "</td>"
+      "<td>" + (item.isComplete ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : item.hasAnswer ? "採点・配点未完了" : "未受験") + "</td>"
     ).join("");
     return "<tr><td><input type='checkbox' data-select-report='" + escapeHtml(row.student.id) + "' aria-label='" + escapeHtml(row.student.name || "生徒") + "の成績表を選択'></td>" +
       "<td>" + escapeHtml(row.student.student_no || "") + "</td><td>" + escapeHtml(row.student.name || "") + "</td>" +
@@ -1148,7 +1151,7 @@ function renderTable() {
       "<td>" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td>" +
       "<td>" + (row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)) + "</td>" +
       "<td>" + (row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)) + "</td>" +
-      "<td>" + row.rank + "</td><td><button type='button' class='btn' data-download-student-report='" + index + "'>PDF</button></td></tr>";
+      "<td>" + row.rank + "</td><td>" + (row.isFullyMarked ? "集計済み" : "未完了") + "</td><td><button type='button' class='btn' data-download-student-report='" + index + "' " + (row.isFullyMarked ? "" : "disabled") + ">PDF</button></td></tr>";
   }).join("");
   const master = document.getElementById("selectAllStudentReports");
   master?.addEventListener("change", () => {

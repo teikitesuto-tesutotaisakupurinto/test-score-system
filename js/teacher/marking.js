@@ -1148,7 +1148,7 @@ async function renderQuestion() {
     '<span class="answer-page-count">' + (answerPageIndex + 1) + ' / ' + getAnswerPageCount() + 'ページ　答案 ' + (pageStart + 1) + '〜' + (pageStart + pageAnswers.length) + ' / ' + answers.length + '</span>' +
     '<button type="button" class="btn" data-answer-page="' + Math.max(0, answerPageIndex - 1) + '" ' + (answerPageIndex === 0 ? 'disabled' : '') + '>前ページ</button>' +
     '<button type="button" class="btn btn-primary" data-answer-page="' + Math.min(getAnswerPageCount() - 1, answerPageIndex + 1) + '" ' + (answerPageIndex >= getAnswerPageCount() - 1 ? 'disabled' : '') + '>次ページ</button>' +
-    '<span class="bulk-mark-actions"><button type="button" class="score-button" data-bulk-mark="circle">一括 ○</button><button type="button" class="score-button" data-bulk-mark="x">一括 ×</button><button type="button" class="score-button" data-bulk-mark="triangle">一括 △</button><button type="button" class="score-button" data-bulk-mark="double_circle">一括 ◎</button></span>';
+    '<span class="bulk-mark-actions"><button type="button" class="score-button" data-bulk-mark="circle">一括 ○</button><button type="button" class="score-button" data-bulk-mark="x">一括 ×</button><button type="button" class="score-button" data-bulk-mark="triangle">一括 △</button></span>';
   answerTableWrap.appendChild(pageNav);
   // 模範解答は生徒答案の一覧とは分離し、上部に小さく表示する。
   const modelCard = await renderModelAnswer(question);
@@ -1958,8 +1958,15 @@ function createMarkElement(mark, target) {
   if (normalized) {
     element.style.left = (x * 100) + "%";
     element.style.top = (y * 100) + "%";
+    element.style.width = (width * 100) + "%";
+    element.style.height = (height * 100) + "%";
     element.style.transform = "translate(-50%, -50%)";
-    element.style.fontSize = Math.max(12, target.clientWidth * width) + "px";
+    element.style.display = "flex";
+    element.style.alignItems = "center";
+    element.style.justifyContent = "center";
+    element.style.lineHeight = "1";
+    element.style.whiteSpace = "nowrap";
+    element.style.fontSize = Math.max(10, Math.min(target.clientWidth * width * 0.94, target.clientHeight * height * 0.94)) + "px";
   } else {
     element.style.left = x + "px";
     element.style.top = y + "px";
@@ -1991,7 +1998,7 @@ function createMarkElement(mark, target) {
     svg.appendChild(path);
     element.appendChild(svg);
   } else {
-    const symbols = { circle: "○", x: "×", triangle: "△", double_circle: "◎", pen: "／" };
+    const symbols = { circle: "○", x: "×", triangle: "△", pen: "／" };
     element.textContent = mark.object_type === "text" ? (mark.text_value || "") : (symbols[mark.object_type] || "");
   }
 
@@ -2014,8 +2021,7 @@ async function placeMark(event, target, answer, question, type) {
   // 各カードは登録済みの解答枠を切り出した画像。記号は枠の中心へ配置し、枠寸法に合わせて縮小する。
   const x = 0.5;
   const y = 0.5;
-  const requestedSize = Number($("markFontSize")?.value) || 32;
-  const fitSize = Math.max(10, Math.min(requestedSize, rect.width * 0.72, rect.height * 0.72));
+  const fitSize = Math.max(10, Math.min(rect.width * 0.94, rect.height * 0.94));
   const widthRatio = fitSize / Math.max(1, rect.width);
   const heightRatio = fitSize / Math.max(1, rect.height);
   const mark = {
@@ -2026,7 +2032,7 @@ async function placeMark(event, target, answer, question, type) {
     object_type: type,
     text_value: type === "text" ? ($("markTextValue")?.value?.trim() || "文字") : null,
     color: $("markColor")?.value || "#d00000",
-    font_size: Number($("markFontSize")?.value) || 32,
+    font_size: fitSize,
     font_family: $("markFontFamily")?.value || "sans-serif",
     stroke_width: Number($("markStrokeWidth")?.value) || 3,
     x, y, width: widthRatio, height: heightRatio, points: null
@@ -3137,9 +3143,6 @@ function markLabel(
 
     triangle:
       "△",
-
-    double_circle:
-      "◎",
 
     text:
       "文字",

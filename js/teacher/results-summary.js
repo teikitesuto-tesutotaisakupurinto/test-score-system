@@ -235,7 +235,13 @@ function setupEvents() {
 }
 
 
+function resultsAreComplete() {
+  return rows.length > 0 && rows.every(row => row.isFullyMarked);
+}
+
 async function downloadTeacherSummaryPdf() {
+  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、正式な総括PDFは出力できません。", true); return; }
+
   const button = document.getElementById("downloadPdfButton");
   if (!rows.length || !currentTest) {
     setStatus("PDFにする集計結果がありません。", true);
@@ -1211,6 +1217,8 @@ async function createStudentReportPdfBlob(row) {
 }
 
 async function exportStudentReportsZip(all) {
+  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、成績表ZIPは出力できません。", true); return; }
+
   const button = document.getElementById(all ? "downloadAllReportsZip" : "downloadSelectedReportsZip");
   const selectedIds = new Set([...resultBody.querySelectorAll("[data-select-report]:checked")].map(input => input.dataset.selectReport));
   const targets = all ? [...rows] : rows.filter(row => selectedIds.has(row.student.id));
@@ -1244,6 +1252,8 @@ async function exportStudentReportsZip(all) {
 }
 
 async function downloadIndividualStudentReport(index) {
+  if (!resultsAreComplete()) { setStatus("この生徒の成績処理が未完了です。", true); return; }
+
   const row = rows[index];
   if (!row || !currentTest) return;
   if (typeof window.html2pdf !== "function") {
@@ -1313,6 +1323,8 @@ async function downloadIndividualStudentReport(index) {
 ========================================================= */
 
 async function exportExcel() {
+  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、Excelは出力できません。", true); return; }
+
   const button = document.getElementById("downloadExcelButton");
   if (!rows.length || !currentTest) {
     setStatus("Excelにする集計結果がありません。", true);
@@ -1576,6 +1588,8 @@ async function exportExcel() {
 ========================================================= */
 
 function exportCsv() {
+  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、CSVは出力できません。", true); return; }
+
 
   if (!rows.length) {
 

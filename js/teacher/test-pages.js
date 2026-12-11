@@ -3303,23 +3303,8 @@ instruction:
         "";
 
 
-      candidates =
-        [];
-
-
       await renderAllPages();
-
-
-      /*
-       * アップロード直後に自動検出。
-       */
-
-      setStatus(
-        "解答用紙を登録しました。枠を自動検出しています..."
-      );
-
-
-      await detectAllPages();
+      setStatus("解答用紙を登録しました。手動で枠を設定してください。");
 
 
     } catch (error) {

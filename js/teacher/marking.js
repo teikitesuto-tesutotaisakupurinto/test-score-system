@@ -3114,7 +3114,7 @@ function isQuestionMarked(
   }
 
 
-  return Number(question.points) > 0 && answers.every(answer =>
+  return answers.length > 0 && Number(question.points) > 0 && answers.every(answer =>
     findScore(answer.id, question.id)?.status === "marked"
   );
 

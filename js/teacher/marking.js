@@ -49,6 +49,7 @@ let teacherUserId = null;
 
 let testId = null;
 let subjectId = null;
+let subjectQueue = [];
 
 
 let test = null;
@@ -166,10 +167,22 @@ async function initialize() {
 
     testId = params.get("test");
     subjectId = params.get("subject");
-    if (!subjectId && testId) {
-      const { data: subjects, error: subjectError } = await DB.from("test_subjects").select("id").eq("test_id", testId).order("sort_order", { ascending: true }).limit(1);
+    if (!testId) throw new Error("テストIDがありません。");
+    if (subjectId === "all") {
+      const { data: subjects, error: subjectError } = await DB.from("test_subjects")
+        .select("id,subject_name,sort_order").eq("test_id", testId).order("sort_order", { ascending: true });
       if (subjectError) throw subjectError;
-      subjectId = subjects?.[0]?.id || null;
+      subjectQueue = (subjects || []).map(row => row.id).filter(Boolean);
+      if (!subjectQueue.length) throw new Error("このテストに教科が登録されていません。");
+      subjectId = subjectQueue[0];
+    } else {
+      subjectQueue = params.get("subjectQueue") ? params.get("subjectQueue").split(",").filter(Boolean) : (subjectId ? [subjectId] : []);
+      if (!subjectId) {
+        const { data: subjects, error: subjectError } = await DB.from("test_subjects").select("id").eq("test_id", testId).order("sort_order", { ascending: true });
+        if (subjectError) throw subjectError;
+        subjectQueue = (subjects || []).map(row => row.id).filter(Boolean);
+        subjectId = subjectQueue[0] || null;
+      }
     }
     if (!subjectId) throw new Error("採点対象の教科がありません。");
 
@@ -285,20 +298,18 @@ function setupEvents() {
         questions.length - 1
       ) {
 
-        if (
-          isAllMarked()
-        ) {
-
-          completeElement
-            ?.classList.add(
-              "show"
-            );
-
-
-          setStatus(
-            "全答案・全設問の採点が完了しました。"
-          );
-
+        if (isAllMarked()) {
+          const currentSubjectIndex = subjectQueue.indexOf(subjectId);
+          const nextSubjectId = currentSubjectIndex >= 0 ? subjectQueue[currentSubjectIndex + 1] : null;
+          if (nextSubjectId) {
+            setStatus("この教科の採点が完了しました。次の教科へ自動で進みます。");
+            location.replace("/teacher/marking/mark?test=" + encodeURIComponent(testId) +
+              "&subject=" + encodeURIComponent(nextSubjectId) +
+              "&subjectQueue=" + encodeURIComponent(subjectQueue.join(",")));
+            return;
+          }
+          completeElement?.classList.add("show");
+          setStatus("全教科・全答案・全設問の採点が完了しました。");
         } else {
 
           setStatus(
@@ -400,7 +411,8 @@ function setupEvents() {
 ========================================================= */
 
 function setupNavigationLinks() {
-  const testQuery = `?test=${encodeURIComponent(testId)}&subject=${encodeURIComponent(subjectId)}`;
+  const queueQuery = subjectQueue.length > 1 ? `&subjectQueue=${encodeURIComponent(subjectQueue.join(","))}` : "";
+  const testQuery = `?test=${encodeURIComponent(testId)}&subject=${encodeURIComponent(subjectId)}${queueQuery}`;
   const points = $("pointsButton");
   const layout = $("layoutButton");
 

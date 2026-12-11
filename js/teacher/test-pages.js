@@ -2585,7 +2585,7 @@ instruction: {
       case "qr":
         return "QR";
       case "subtotal":
-        return box.major_no != null ? `大問${box.major_no} 小問${box.minor_no || 1}` : "小計";
+        return box.major_no != null ? `大問${box.major_no} 小計` : "小計";
       case "total":
         return "総計";
       case "name":

@@ -1027,9 +1027,9 @@ function drawMark(context, mark, box) {
     // 旧一括採点の固定座標は、解答欄中央に配置する。
     x = boxX + boxWidth / 2;
     y = boxY + boxHeight / 2;
-    width = boxWidth * 0.16;
-    height = boxHeight * 0.62;
-    fontSize = Math.max(16, Math.min(width, height));
+    width = boxWidth * 0.94;
+    height = boxHeight * 0.94;
+    fontSize = Math.max(12, Math.min(width, height, boxHeight * 0.82));
   } else {
     const cropWidth = 220;
     const cropHeight = cropWidth * boxHeight / boxWidth;

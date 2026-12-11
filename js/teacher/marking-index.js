@@ -191,95 +191,29 @@ function setupEvents() {
 ========================================================= */
 
 async function loadTests() {
-
-  const {
-    data,
-    error
-  } =
-    await DB
-      .from(
-        "tests"
-      )
-      .select(
-        `
-        id,
-        name,
-        subject,
-        grade,
-        class_name,
-        results_published,
-        status,
-        created_at
-        `
-      )
-      .order(
-        "created_at",
-        {
-          ascending:false
-        }
-      );
-
-
-  if (error) {
-
-    throw error;
-
+  const pageSize = 1000;
+  const allTests = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await DB
+      .from("tests")
+      .select("id,name,subject,grade,class_name,results_published,status,created_at")
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    allTests.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
-
-
-  // 完了・公開済みを含む全テストを一覧表示する。
-  tests = data || [];
-
-
+  // 採点中・完了・公開済みを含む全テストを表示する。
+  tests = allTests;
   testSelect.innerHTML = `
-
-    <option value="">
-      テストを選択してください
-    </option>
-
-    ${
-      tests
-        .map(
-          test => `
-
-            <option
-              value="${escapeHtml(
-                test.id
-              )}"
-            >
-
-              ${escapeHtml(
-                [
-                  test.name,
-                  test.subject,
-                  test.grade,
-                  test.class_name
-                ]
-                  .filter(
-                    value =>
-                      value !== null &&
-                      value !== undefined &&
-                      String(
-                        value
-                      ).trim() !== ""
-                  )
-                  .join(
-                    " / "
-                  )
-              )}
-
-            </option>
-
-          `
-        )
-        .join("")
-    }
-
+    <option value="">テストを選択してください</option>
+    ${tests.map(test => `
+      <option value="${escapeHtml(test.id)}">${escapeHtml([
+        test.name, test.subject, test.grade, test.class_name
+      ].filter(value => value !== null && value !== undefined && String(value).trim() !== "").join(" / "))}</option>
+    `).join("")}
   `;
-
-
   renderTestList();
-
 }
 
 

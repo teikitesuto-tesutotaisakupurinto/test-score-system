@@ -1170,7 +1170,7 @@
       // 旧一括採点データは x=8/y=8 の固定値だったため、解答欄中央へ正規化して表示する。
       x = boxX + boxWidth / 2;
       y = boxY + boxHeight / 2;
-      fontSize = Math.max(16, Math.min(boxWidth * 0.16, boxHeight * 0.62));
+      fontSize = Math.max(12, Math.min(boxWidth * 0.94, boxHeight * 0.94, boxHeight * 0.82));
     } else {
       const cropWidth = 220;
       const cropHeight = cropWidth * boxHeight / boxWidth;

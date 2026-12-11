@@ -1257,6 +1257,7 @@
       groupIds = new Set(answerBoxes.filter(box =>
         Number(box.subtotal_group) === Number(targetBox.subtotal_group)
       ).map(box => box.id));
+      if (!groupIds.size) return 0;
     }
     if (!groupIds.size && targetBox.major_no != null) {
       groupIds = new Set(answerBoxes.filter(box =>

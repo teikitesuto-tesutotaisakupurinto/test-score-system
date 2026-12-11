@@ -2493,6 +2493,38 @@ instruction: {
     const children = boxes.filter(box => ["answer","subtotal"].includes(box.box_role));
     children.forEach(box => updateParent(box));
 
+    // 小計枠は大問ごとに1つ。大問内に置かれた枠はその大問へ、
+    // 大問の外に置かれた枠は読み順で未割当の大問へ自動対応させる。
+    const subtotalBoxes = sortReadingOrder(boxes.filter(box => box.box_role === "subtotal"));
+    if (subtotalBoxes.length) {
+      if (subtotalBoxes.length !== majors.length) {
+        throw new Error("小計枠は大問の数と同じ数だけ配置してください。大問 " + majors.length + " 個に対して小計枠 " + subtotalBoxes.length + " 個です。");
+      }
+      const assignedMajorNos = new Set(subtotalBoxes
+        .map(box => Number(box.major_no))
+        .filter(value => Number.isInteger(value) && value > 0));
+      const unassignedMajors = majors.filter(major => !assignedMajorNos.has(Number(major.major_no)));
+      const unassignedSubtotals = subtotalBoxes.filter(box => !(Number(box.major_no) > 0));
+      if (unassignedMajors.length !== unassignedSubtotals.length) {
+        throw new Error("小計枠と大問の対応が重複しています。各大問に小計枠を1つずつ対応させてください。");
+      }
+      unassignedSubtotals.forEach((box, index) => {
+        const major = unassignedMajors[index];
+        box.parent_box_id = major.id;
+        box.major_no = major.major_no;
+        box.minor_no = null;
+        box.subtotal_group = major.major_no;
+      });
+      const groupCounts = new Map();
+      subtotalBoxes.forEach(box => {
+        const key = Number(box.major_no);
+        groupCounts.set(key, (groupCounts.get(key) || 0) + 1);
+      });
+      if (majors.some(major => groupCounts.get(Number(major.major_no)) !== 1)) {
+        throw new Error("各大問に小計枠を1つずつ割り当ててください。");
+      }
+    }
+
     majors.forEach(major => {
       const directItems = [
         ...minors.filter(box => box.parent_box_id === major.id),
@@ -2710,7 +2742,9 @@ instruction: {
 
       await loadLayout();
       updateAnswerFrameLockButton();
-      setStatus(`枠設定を保存しました。${rows.length}個の枠を登録しました。解答欄枠は固定しました。`);
+      setStatus(`枠設定を保存しました。${rows.length}個の枠を登録しました。配点設定へ移動します。`);
+      const next = "/teacher/tests/points?test=" + encodeURIComponent(selectedTestId) + "&subject=" + encodeURIComponent(selectedSubjectId);
+      window.location.assign(next);
     } catch (error) {
       console.error("saveBoxes:", error);
       showError(error.message || "枠設定を保存できませんでした。");

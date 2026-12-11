@@ -620,7 +620,8 @@ async function load() {
         const role = String(box.box_role || "answer").trim();
         const label = String(box.label || "").trim();
         return ["answer", "minor"].includes(role) &&
-          !excludedLabels.has(label);
+          !excludedLabels.has(label) &&
+          !/^大問\\d+$/.test(label);
       });
 
 
@@ -904,7 +905,8 @@ async function syncTestMaximumScore() {
   if (boxesError) throw boxesError;
   const total = (allBoxes || []).filter(box =>
     ["answer", "minor"].includes(String(box.box_role || "answer").trim()) &&
-    !["QR", "氏名", "生徒番号", "小計", "合計"].includes(String(box.label || "").trim())
+    !["QR", "氏名", "生徒番号", "小計", "合計"].includes(String(box.label || "").trim()) &&
+    !/^大問\\d+$/.test(String(box.label || "").trim())
   ).reduce((sum, box) => sum + readPointValue(box.points), 0);
 
   const { error } = await DB

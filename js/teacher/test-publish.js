@@ -465,6 +465,20 @@ async function checkReadiness() {
   const latest = [...latestByStudentSubject.values()];
   if (!latest.length) return { ready: false, message: "生徒に紐付いた答案がありません。" };
 
+  const { data: testSubjects, error: subjectsError } = await DB.from("test_subjects")
+    .select("id,subject_name")
+    .eq("test_id", selectedTestId);
+  if (subjectsError) throw subjectsError;
+  const expectedSubjects = (testSubjects || []).filter(subject =>
+    answerBoxes.some(box => box.subject_id === subject.id)
+  );
+  const students = [...new Set(latest.map(answer => answer.student_id))];
+  for (const studentId of students) {
+    const present = new Set(latest.filter(answer => answer.student_id === studentId).map(answer => answer.subject_id));
+    const missingSubject = expectedSubjects.find(subject => !present.has(subject.id));
+    if (missingSubject) return { ready: false, message: "全教科の答案が揃っていません。未登録教科：" + missingSubject.subject_name };
+  }
+
   const notFinal = latest.filter(answer => answer.status !== "marked" && answer.status !== "published");
   if (notFinal.length) return { ready: false, message: "未確定の教科別答案が" + notFinal.length + "件あります。" };
 

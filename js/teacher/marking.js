@@ -1330,7 +1330,7 @@ async function createAnswerCard(
       object_type: "pen",
       text_value: null,
       color: $("markColor")?.value || "#d00000",
-      font_size: markFontSize,
+      font_size: 32,
       font_family: $("markFontFamily")?.value || "sans-serif",
       stroke_width: Number($("markStrokeWidth")?.value) || 3,
       x: point.x,

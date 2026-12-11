@@ -1081,6 +1081,8 @@ const testId =
   params.get(
     "test"
   );
+const subjectId = params.get("subject") || "";
+const subjectQuery = subjectId ? "&subject=" + encodeURIComponent(subjectId) : "";
 
 
 if (testId) {
@@ -1112,7 +1114,7 @@ if (testId) {
   if (pointsButton) {
 
     pointsButton.href =
-      `/teacher/tests/points?test=${encoded}`;
+      `/teacher/tests/points?test=${encoded}${subjectQuery}`;
 
   }
 
@@ -1120,7 +1122,7 @@ if (testId) {
   if (modelAnswerButton) {
 
     modelAnswerButton.href =
-      `/teacher/tests/model-answer?test=${encoded}`;
+      `/teacher/tests/model-answer?test=${encoded}${subjectQuery}`;
 
   }
 
@@ -1128,7 +1130,7 @@ if (testId) {
   if (previewButton) {
 
     previewButton.href =
-      `/teacher/tests/preview?test=${encoded}`;
+      `/teacher/tests/preview?test=${encoded}${subjectQuery}`;
 
   }
 

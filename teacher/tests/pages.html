@@ -356,82 +356,6 @@ body {
 
 
 /* =========================================================
-   自動検出候補
-========================================================= */
-
-.auto-box-candidate {
-  position: absolute;
-
-  z-index: 25;
-
-  border:
-    2px dashed #d00000;
-
-  background:
-    rgba(
-      208,
-      0,
-      0,
-      .06
-    );
-
-  cursor: pointer;
-
-  transition:
-    background
-    .1s,
-    border-color
-    .1s;
-}
-
-
-.auto-box-candidate:hover {
-  background:
-    rgba(
-      208,
-      0,
-      0,
-      .18
-    );
-
-  border-color:
-    #a00000;
-}
-
-
-.auto-box-candidate::after {
-  content:
-    "クリックで枠化";
-
-  position: absolute;
-
-  top: 2px;
-
-  left: 2px;
-
-  padding:
-    2px
-    4px;
-
-  background:
-    rgba(
-      0,
-      0,
-      0,
-      .75
-    );
-
-  color: #fff;
-
-  font-size: 9px;
-
-  pointer-events: none;
-
-  white-space: nowrap;
-}
-
-
-/* =========================================================
    枠設定バー
 ========================================================= */
 
@@ -1027,9 +951,6 @@ body {
 <script
   src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
 ></script>
-
-
-<!-- OpenCV.jsはtest-pages.js側で複数CDNを順番に試して初期化します。 -->
 
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>

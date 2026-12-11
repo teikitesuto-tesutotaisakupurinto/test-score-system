@@ -895,10 +895,16 @@ function render() {
 
 
 async function syncTestMaximumScore() {
-  const total = boxes.reduce((sum, box) => {
-    const value = readPointValue(box.points);
-    return sum + (Number.isFinite(value) && value >= 0 ? value : 0);
-  }, 0);
+  const { data: allBoxes, error: boxesError } = await DB
+    .from("layout_boxes")
+    .select("points,box_role,label,box_type")
+    .eq("test_id", testId)
+    .eq("box_type", "answer");
+  if (boxesError) throw boxesError;
+  const total = (allBoxes || []).filter(box =>
+    ["answer", "minor"].includes(String(box.box_role || "answer").trim()) &&
+    !["QR", "氏名", "生徒番号", "小計", "合計"].includes(String(box.label || "").trim())
+  ).reduce((sum, box) => sum + readPointValue(box.points), 0);
 
   const { error } = await DB
     .from("tests")

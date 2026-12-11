@@ -1400,6 +1400,12 @@ async function exportExcel() {
     summary.mergeCells("A3:M3");
     summary.getCell("A3").value = "受験者数：" + rows.length + "名　満点：" + formatNumber(maxScore) + "点　作成日：" + new Date().toLocaleDateString("ja-JP");
 
+    summary.getCell("A2").font = { bold: true, size: 11, color: { argb: "FF263746" } };
+    summary.getCell("A3").font = { size: 10, color: { argb: "FF526273" } };
+    summary.getRow(2).height = 24;
+    summary.getRow(3).height = 22;
+
+
     summary.getCell("A5").value = "全体集計";
     summary.getCell("A5").font = { bold: true, size: 13 };
     const metrics = [["受験者数", rows.length], ["平均点", Number(average.toFixed(2))], ["最高点", highest], ["最低点", lowest], ["標準偏差", Number(standardDeviation.toFixed(2))]];
@@ -1414,6 +1420,17 @@ async function exportExcel() {
       value.font = { bold: true, size: 14 };
       value.alignment = { horizontal: "center" };
     });
+    summary.getRow(5).height = 25;
+    summary.getRow(6).height = 23;
+    summary.getRow(7).height = 30;
+    for (let col = 1; col <= 5; col++) {
+      const header = summary.getCell(6, col);
+      const value = summary.getCell(7, col);
+      header.alignment = { horizontal: "center", vertical: "middle" };
+      value.alignment = { horizontal: "center", vertical: "middle" };
+      value.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF3F9" } };
+      value.border = { top: { style: "thin", color: { argb: "FFB8CAD8" } }, bottom: { style: "thin", color: { argb: "FFB8CAD8" } }, left: { style: "thin", color: { argb: "FFB8CAD8" } }, right: { style: "thin", color: { argb: "FFB8CAD8" } } };
+    }
 
     summary.getCell("A9").value = "得点分布表";
     summary.getCell("A9").font = { bold: true, size: 13 };
@@ -1446,6 +1463,33 @@ async function exportExcel() {
         .forEach((value, col) => { summary.getCell(rowNo, col + 1).value = value; });
       summary.getCell(rowNo, 4).numFmt = "0.0%";
     });
+    [10, 24].forEach(rowNo => {
+      summary.getRow(rowNo).height = 24;
+      summary.getRow(rowNo).eachCell(cell => {
+        cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+        cell.alignment = { horizontal: "center", vertical: "middle" };
+      });
+    });
+    distribution.forEach((item, index) => {
+      const row = summary.getRow(11 + index);
+      row.height = 21;
+      row.eachCell(cell => {
+        cell.border = { bottom: { style: "hair", color: { argb: "FFD7E0E8" } } };
+        cell.alignment = { vertical: "middle", horizontal: cell.col === 1 ? "left" : "center" };
+        if (index % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F7FA" } };
+      });
+    });
+    questionStats.forEach((item, index) => {
+      const row = summary.getRow(25 + index);
+      row.height = 20;
+      row.eachCell(cell => {
+        cell.border = { bottom: { style: "hair", color: { argb: "FFD7E0E8" } } };
+        cell.alignment = { vertical: "middle", horizontal: cell.col === 1 ? "left" : "center" };
+        if (index % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F7FA" } };
+      });
+    });
+
 
     const roster = workbook.addWorksheet("個人成績一覧", { views: [{ state: "frozen", ySplit: 1, xSplit: 2 }] });
     const rosterHeaders = ["順位", "生徒番号", "氏名", ...boxes.map((box, index) => box.label || ("問" + (index + 1))), "合計点", "満点", "得点率", "全体偏差値", "市区町村偏差値", "学校偏差値"];

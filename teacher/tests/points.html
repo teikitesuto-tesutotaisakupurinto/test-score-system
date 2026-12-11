@@ -296,6 +296,9 @@ let DB =
 let testId =
   null;
 
+let selectedSubjectId =
+  null;
+
 let boxes =
   [];
 
@@ -387,6 +390,7 @@ async function initialize() {
       params.get(
         "id"
       );
+    selectedSubjectId = params.get("subject") || null;
 
 
     if (!testId) {
@@ -426,30 +430,31 @@ function setLinks() {
     encodeURIComponent(
       testId
     );
+  const subjectQuery = selectedSubjectId ? "&subject=" + encodeURIComponent(selectedSubjectId) : "";
 
 
   document.getElementById(
     "layoutButton"
   ).href =
-    `/teacher/tests/pages?test=${encoded}`;
+    `/teacher/tests/pages?test=${encoded}${subjectQuery}`;
 
 
   document.getElementById(
     "modelAnswerButton"
   ).href =
-    `/teacher/tests/model-answer?test=${encoded}`;
+    `/teacher/tests/model-answer?test=${encoded}${subjectQuery}`;
 
 
   document.getElementById(
     "markingButton"
   ).href =
-    `/teacher/marking?test=${encoded}`;
+    `/teacher/marking?test=${encoded}${subjectQuery}`;
 
 
   document.getElementById(
     "previewButton"
   ).href =
-    `/teacher/tests/preview?test=${encoded}`;
+    `/teacher/tests/preview?test=${encoded}${subjectQuery}`;
 
 }
 
@@ -502,6 +507,17 @@ async function load() {
   }
 
 
+  const { data: subjectRows, error: subjectError } = await DB
+    .from("test_subjects")
+    .select("id,subject_name,sort_order")
+    .eq("test_id", testId)
+    .order("sort_order", { ascending: true });
+  if (subjectError) throw subjectError;
+  if (!subjectRows?.length) throw new Error("このテストに教科が登録されていません。");
+  if (!selectedSubjectId) selectedSubjectId = subjectRows[0].id;
+  const selectedSubject = subjectRows.find(item => item.id === selectedSubjectId);
+  if (!selectedSubject) throw new Error("指定された教科がこのテストにありません。");
+
   document.getElementById(
     "testName"
   ).textContent =
@@ -513,7 +529,7 @@ async function load() {
     "testMeta"
   ).textContent =
     [
-      test.subject,
+      selectedSubject.subject_name,
       test.grade,
       test.class_name
     ]
@@ -546,6 +562,7 @@ async function load() {
       .select(
         `
         id,
+        subject_id,
         page_no,
         box_type,
         label,
@@ -560,6 +577,7 @@ async function load() {
         "test_id",
         testId
       )
+      .eq("subject_id", selectedSubjectId)
       .eq(
         "box_type",
         "answer"
@@ -601,8 +619,7 @@ async function load() {
         const role = String(box.box_role || "answer").trim();
         const label = String(box.label || "").trim();
         return ["answer", "minor"].includes(role) &&
-          !excludedLabels.has(label) &&
-          !/^大問/.test(label);
+          !excludedLabels.has(label);
       });
 
 

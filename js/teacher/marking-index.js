@@ -32,8 +32,6 @@ let tests =
   [];
 
 let selectedTestId = null;
-let selectedSubjectId = null;
-let subjectRows = [];
 
 
 /* =========================================================
@@ -46,7 +44,6 @@ const testSelect =
   );
 
 
-const subjectSelect = document.getElementById("subjectSelect");
 
 const startButton =
   document.getElementById(
@@ -153,8 +150,6 @@ function setupEvents() {
     () => {
 
       selectedTestId = testSelect.value || null;
-      selectedSubjectId = null;
-      loadSubjectOptions().catch(error => showError(error.message));
       updateStartButton();
       updateTestDetailsButton();
 
@@ -164,7 +159,6 @@ function setupEvents() {
   );
 
 
-  subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; updateStartButton(); });
   testDetailsButton?.addEventListener("click", event => {
     if (!selectedTestId) { event.preventDefault(); return; }
     testDetailsButton.href = "/teacher/tests/edit?test=" + encodeURIComponent(selectedTestId);
@@ -233,11 +227,8 @@ async function loadTests() {
   }
 
 
-  tests =
-    (data || []).filter(test =>
-      !test.results_published &&
-      !["completed", "published"].includes(String(test.status || "").toLowerCase())
-    );
+  // 完了・公開済みを含む全テストを一覧表示する。
+  tests = data || [];
 
 
   testSelect.innerHTML = `
@@ -445,15 +436,7 @@ function renderTestList() {
             </div>
 
 
-            <button
-              type="button"
-              class="btn"
-              data-test-id="${escapeHtml(
-                test.id
-              )}"
-            >
-              このテストを採点
-            </button>
+            <div class="test-row-actions"><a class="btn" href="/teacher/tests/edit?test=${encodeURIComponent(test.id)}">テスト設定</a><a class="btn" href="/teacher/tests/pages?test=${encodeURIComponent(test.id)}">枠設定</a><a class="btn" href="/teacher/tests/points?test=${encodeURIComponent(test.id)}">配点設定</a><a class="btn btn-primary" href="/teacher/marking/mark?test=${encodeURIComponent(test.id)}&subject=all">全教科を採点</a></div>
 
 
           </div>
@@ -463,59 +446,12 @@ function renderTestList() {
       .join("");
 
 
-  testList
-    .querySelectorAll(
-      "[data-test-id]"
-    )
-    .forEach(
-      button => {
-
-        button.addEventListener(
-          "click",
-          () => {
-
-            selectedTestId =
-              button.dataset.testId;
-
-
-            testSelect.value =
-              selectedTestId;
-
-
-            updateStartButton();
-            updateTestDetailsButton();
-
-            startMarking();
-
-          }
-        );
-
-      }
-    );
-
 }
 
 
 /* =========================================================
    START
 ========================================================= */
-
-async function loadSubjectOptions() {
-  if (!subjectSelect) return;
-  subjectSelect.disabled = true;
-  subjectSelect.replaceChildren(new Option("教科を読み込み中...", ""));
-  if (!selectedTestId) { subjectSelect.replaceChildren(new Option("先にテストを選択してください", "")); return; }
-  const { data, error } = await DB.from("test_subjects").select("id,subject_name,sort_order").eq("test_id", selectedTestId).order("sort_order", { ascending: true });
-  if (error) throw error;
-  subjectRows = data || [];
-  subjectSelect.replaceChildren(new Option("教科を選択してください", ""));
-  subjectRows.forEach(row => subjectSelect.add(new Option(row.subject_name, row.id)));
-  subjectSelect.disabled = false;
-  if (subjectRows.length === 1) subjectSelect.value = subjectRows[0].id;
-  selectedSubjectId = subjectSelect.value || null;
-  updateStartButton();
-  updateTestDetailsButton();
-}
 
 function startMarking() {
 
@@ -530,14 +466,13 @@ function startMarking() {
   }
 
 
-  if (!selectedSubjectId) { showError("教科を選択してください。"); return; }
 
   /*
    * 答案選択画面には行かない。
    */
 
   location.href =
-    `/teacher/marking/mark?test=${encodeURIComponent(selectedTestId)}&subject=${encodeURIComponent(selectedSubjectId)}`;
+    `/teacher/marking/mark?test=${encodeURIComponent(selectedTestId)}&subject=all`;
 
 }
 
@@ -564,8 +499,7 @@ function updateStartButton() {
   }
 
 
-  startButton.disabled =
-    !selectedTestId || !selectedSubjectId;
+  startButton.disabled = !selectedTestId;
 
 }
 

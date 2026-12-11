@@ -1553,27 +1553,27 @@ async function injectNativeSummaryCharts(workbookBuffer, ranges) {
   sheetRels = sheetRels.replace("</Relationships>", '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>');
   zip.file(sheetRelsPath, sheetRels);
 
-  const chartTitle = (value) => '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="ja-JP" sz="1400" b="1"/><a:t>' + value + '</a:t></a:r><a:endParaRPr lang="ja-JP"/></a:p></c:rich></c:tx><c: overlay="0"/></c:title>';
-  const makeChart = (title, categoryRange, valueRange, percentAxis) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  const chartTitle = (value) => '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="ja-JP" sz="1400" b="1"/><a:t>' + value + '</a:t></a:r><a:endParaRPr lang="ja-JP"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>';
+  const makeChart = (title, categoryRange, valueRange, percentAxis, seriesHeaderCell) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <c:date1904 val="0"/><c:lang val="ja-JP"/><c:roundedCorners val="0"/>
 <c:chart>${chartTitle(title)}
 <c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>
-<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:strRef><c:f>'結果総括表'!$B$10</c:f></c:strRef></c:tx>
+<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:strRef><c:f>'結果総括表'!${seriesHeaderCell}</c:f></c:strRef></c:tx>
 <c:spPr><a:solidFill><a:srgbClr val="1769AA"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>
 <c:dLbls><c:showVal val="1"/><c:showLegendKey val="0"/><c:showCatName val="0"/><c:showSerName val="0"/></c:dLbls>
 <c:cat><c:strRef><c:f>'結果総括表'!${categoryRange}</c:f></c:strRef></c:cat>
 <c:val><c:numRef><c:f>'結果総括表'!${valueRange}</c:f></c:numRef></c:val></c:ser>
 <c:gapWidth val="65"/><c:overlap val="0"/><c:axId val="12345601"/><c:axId val="12345602"/></c:barChart>
 <c:catAx><c:axId val="12345601"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="12345602"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>
-<c:valAx><c:axId val="12345602"/><c:scaling><c:orientation val="minMax"/><c:max val="${percentAxis ? 1 : 0}"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="D9E2EA"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${percentAxis ? '0%' : '0'}" sourceLinked="0"/><c:crossAx val="12345601"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>
+<c:valAx><c:axId val="12345602"/><c:scaling><c:orientation val="minMax"/>${percentAxis ? '<c:max val="1"/>' : ""}</c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="D9E2EA"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="${percentAxis ? '0%' : '0'}" sourceLinked="0"/><c:crossAx val="12345601"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>
 </c:plotArea><c:legend><c:legendPos val="b"/><c:layout/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:printSettings><c:headerFooter/><c:pageMargins b="0.75" l="0.7" r="0.7" t="0.75" header="0.3" footer="0.3"/><c:pageSetup/></c:printSettings></c:chartSpace>`;
 
-  zip.file("xl/charts/chart1.xml", makeChart("得点分布（人数）", "$A$11:$A$" + ranges.distributionEndRow, "$B$11:$B$" + ranges.distributionEndRow, false));
+  zip.file("xl/charts/chart1.xml", makeChart("得点分布（人数）", "$A$11:$A$" + ranges.distributionEndRow, "$B$11:$B$" + ranges.distributionEndRow, false, "B10"));
   if (ranges.questionEndRow >= ranges.questionStartRow) {
-    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$" + ranges.questionStartRow + ":$A$" + ranges.questionEndRow, "$D$" + ranges.questionStartRow + ":$D$" + ranges.questionEndRow, true));
+    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$" + ranges.questionStartRow + ":$A$" + ranges.questionEndRow, "$D$" + ranges.questionStartRow + ":$D$" + ranges.questionEndRow, true, "D24"));
   } else {
-    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$25:$A$25", "$D$25:$D$25", true));
+    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$25:$A$25", "$D$25:$D$25", true, "D24"));
   }
 
   const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

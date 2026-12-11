@@ -517,6 +517,7 @@ async function load() {
   if (!selectedSubjectId) selectedSubjectId = subjectRows[0].id;
   const selectedSubject = subjectRows.find(item => item.id === selectedSubjectId);
   if (!selectedSubject) throw new Error("指定された教科がこのテストにありません。");
+  setLinks();
 
   document.getElementById(
     "testName"

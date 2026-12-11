@@ -2559,26 +2559,33 @@ async function quickScore(
     color:
       "#d00000",
 
-    font_size:
-      32,
+    font_size: (() => {
+      const area = card.querySelector(".answer-image-area");
+      const rect = area?.getBoundingClientRect() || { width: 220, height: 60 };
+      return Math.max(10, Math.min(rect.width * 0.94, rect.height * 0.94));
+    })(),
 
     stroke_width:
       3,
 
     x:
-      8,
+      0.5,
 
     y:
-      8,
+      0.5,
 
-    width:
-      40,
+    width: (() => {
+      const rect = card.querySelector(".answer-image-area")?.getBoundingClientRect() || { width: 220 };
+      return Math.min(rect.width * 0.94, (card.querySelector(".answer-image-area")?.getBoundingClientRect().height || 60) * 0.94) / Math.max(1, rect.width);
+    })(),
 
-    height:
-      40,
+    height: (() => {
+      const rect = card.querySelector(".answer-image-area")?.getBoundingClientRect() || { width: 220, height: 60 };
+      return Math.min(rect.width * 0.94, rect.height * 0.94) / Math.max(1, rect.height);
+    })(),
 
     points:
-      value
+      null
 
   };
 
@@ -2874,7 +2881,7 @@ async function applyBulkMark(type) {
       const answer = card._answer;
       const markArea = card.querySelector(".answer-image-area");
       const rect = markArea?.getBoundingClientRect() || { width: 220, height: 60 };
-      const fittedSize = Math.max(10, Math.min(32, rect.width * 0.72, rect.height * 0.72));
+      const fittedSize = Math.max(10, Math.min(rect.width * 0.94, rect.height * 0.94));
       const mark = {
         id: crypto.randomUUID(),
         answer_sheet_id: answer.id,

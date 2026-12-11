@@ -1532,6 +1532,41 @@ function safeExportName(value) {
   return String(value || "生徒").replace(/[\\/:*?"<>|]/g, "_").slice(0, 80);
 }
 
+function createReturnCoverCanvas(student) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1240;
+  canvas.height = 1754;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("答案表紙を作成できませんでした。");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#1f2937";
+  context.textAlign = "center";
+  context.font = "bold 54px sans-serif";
+  context.fillText("採点済み答案", canvas.width / 2, 420);
+  context.strokeStyle = "#64748b";
+  context.lineWidth = 3;
+  context.beginPath(); context.moveTo(150, 480); context.lineTo(1090, 480); context.stroke();
+  context.textAlign = "left";
+  context.font = "bold 38px sans-serif";
+  context.fillText("氏名", 170, 610);
+  context.font = "36px sans-serif";
+  context.fillText(String(student.students?.name || "—"), 390, 610);
+  context.font = "bold 38px sans-serif";
+  context.fillText("生徒番号", 170, 710);
+  context.font = "36px sans-serif";
+  context.fillText(String(student.students?.student_no || "—"), 390, 710);
+  context.font = "bold 38px sans-serif";
+  context.fillText("テスト", 170, 810);
+  context.font = "36px sans-serif";
+  context.fillText(String(tests.find(test => test.id === currentTestId)?.name || "—"), 390, 810, 680);
+  context.textAlign = "center";
+  context.fillStyle = "#64748b";
+  context.font = "26px sans-serif";
+  context.fillText("定期テスト対策プリント運営事務局", canvas.width / 2, 1510);
+  return canvas;
+}
+
 async function exportAnswerBatch(format, all) {
   const targets = selectedReturnAnswers(all);
   if (!targets.length) { setStatus("出力する生徒を選択してください。", true); return; }
@@ -1548,8 +1583,9 @@ async function exportAnswerBatch(format, all) {
       const bundle = await loadAnswerBundleForExport(student);
       if (!bundle.canvases.length) throw new Error((student.students?.name || "生徒") + "さんの答案ページがありません。");
       const baseName = safeExportName([student.students?.student_no, student.students?.name].filter(Boolean).join("_"));
-      if (format === "zip") zip.file(baseName + "_採点済み答案.pdf", createAnswerPdf(bundle.canvases).output("blob"));
-      else combinedCanvases.push(...bundle.canvases);
+      const studentCanvases = [createReturnCoverCanvas(student), ...bundle.canvases];
+      if (format === "zip") zip.file(baseName + "_採点済み答案.pdf", createAnswerPdf(studentCanvases).output("blob"));
+      else combinedCanvases.push(...studentCanvases);
       completed++;
       setStatus("答案を準備しています " + completed + " / " + targets.length + "人");
     }

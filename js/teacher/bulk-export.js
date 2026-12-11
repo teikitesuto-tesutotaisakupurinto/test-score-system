@@ -49,7 +49,7 @@
       setProgress("出力対象のテスト・採点済み答案・解答欄がありません。", true);
       return;
     }
-    const incomplete = rows.filter(row => !["marked", "published"].includes(row.answer.status));
+    const incomplete = rows.filter(row => !row.isFullyMarked);
     if (incomplete.length) {
       setProgress("未確定答案があるため一括出力できません。先に全員の採点を完了してください。", true);
       return;

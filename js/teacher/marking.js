@@ -400,7 +400,7 @@ function setupEvents() {
 ========================================================= */
 
 function setupNavigationLinks() {
-  const testQuery = `?test=${encodeURIComponent(testId)}`;
+  const testQuery = `?test=${encodeURIComponent(testId)}&subject=${encodeURIComponent(subjectId)}`;
   const points = $("pointsButton");
   const layout = $("layoutButton");
 

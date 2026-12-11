@@ -11,7 +11,7 @@ async function initResetData(){
   document.getElementById("resetTestButton")?.addEventListener("click",resetOne);
   document.getElementById("resetAllButton")?.addEventListener("click",resetAll);
   if(document.getElementById("resetTestSelect")) await loadTests();
- }catch(e){status("resetTestStatus",e.message,true);}
+ }catch(e){status(document.getElementById("resetTestStatus")?"resetTestStatus":"resetAllStatus",e.message,true);}
 }
 async function loadTests(){
  tests=[];for(let from=0;;from+=1000){
@@ -69,4 +69,4 @@ async function resetAll(){
  }catch(e){status("resetAllStatus",(dbDone?"データベース初期化済み。Storageの後処理が未完了です: ":"初期化に失敗しました: ")+e.message,true);if(dbDone)await loadTests();}
  finally{button.disabled=false;}
 }
-function status(id,message,error=false){const el=document.getElementById(id);el.textContent=message;el.style.color=error?"#b42318":"";}
+function status(id,message,error=false){const el=document.getElementById(id);if(!el)return;el.textContent=message;el.style.color=error?"#b42318":"";}

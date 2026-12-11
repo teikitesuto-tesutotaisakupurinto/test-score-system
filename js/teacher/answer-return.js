@@ -606,14 +606,20 @@ async function loadStudents(
         answer.student_id;
 
 
-      await loadAnswer();
-
+      const selectedAnswer = answer.answers.find(item => item.id === requestedAnswerId) || answer.answers[0];
+      if (selectedAnswer) {
+        answerSheetId = selectedAnswer.id;
+        currentSubjectId = selectedAnswer.subject_id || null;
+        await loadAnswerData();
+        await renderPreview();
+        enableActions();
+        setStatus("指定された採点済み答案を表示しています。");
+      } else {
+        await loadAnswer();
+      }
       return;
-
     }
-
   }
-
 
   setStatus(
     `${students.length}人の採点済み答案があります。`
@@ -1533,11 +1539,11 @@ async function exportAnswerBatch(format, all) {
   buttons.forEach(button => button.disabled = true);
   const previousStudentId = currentStudentId;
   const previousTestId = currentTestId;
+  if (format === "zip" && !window.JSZip) { setStatus("ZIP出力ライブラリを読み込めませんでした。", true); return; }
   const zip = format === "zip" ? new window.JSZip() : null;
   const combinedCanvases = [];
   let completed = 0;
   try {
-    if (format === "zip" && !window.JSZip) throw new Error("ZIP出力ライブラリを読み込めませんでした。");
     for (const student of targets) {
       const bundle = await loadAnswerBundleForExport(student);
       if (!bundle.canvases.length) throw new Error((student.students?.name || "生徒") + "さんの答案ページがありません。");

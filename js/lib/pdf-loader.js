@@ -268,11 +268,11 @@
         try {
           canvas.toBlob(result => {
             if (result && result.size > 0) resolve(result);
-            else reject(new Error("PDFページの画像変換に失敗しました。"));
+            else resolve(null);
           }, "image/png");
         } catch (error) { reject(error); }
       });
-      return blob;
+      if (blob && blob.size > 0) return blob;
     }
     try {
       const dataUrl = canvas.toDataURL("image/png");

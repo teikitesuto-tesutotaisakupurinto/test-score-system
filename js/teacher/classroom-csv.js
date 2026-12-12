@@ -12,8 +12,8 @@
   function createRows() {
     const header = ["テスト名", "実施日", "教科", "学年", "クラス", "生徒番号", "氏名", "得点", "満点", "得点率(%)", "順位"];
     const output = [header];
-    const subjects = Array.isArray(window.testSubjects) ? window.testSubjects : [];
-    const students = Array.isArray(window.rows) ? window.rows : [];
+    const subjects = Array.isArray(testSubjects) ? testSubjects : [];
+    const students = Array.isArray(rows) ? rows : [];
 
     students.forEach(studentRow => {
       const student = studentRow.student || {};
@@ -22,11 +22,11 @@
           const result = (studentRow.subjectResults || []).find(item => item.subjectId === subject.id);
           if (!result) return;
           output.push([
-            window.currentTest.name,
-            window.currentTest.test_date || "",
+            currentTest.name,
+            currentTest.test_date || "",
             subject.subject_name || "",
-            student.grade || window.currentTest.grade || "",
-            student.class_name || window.currentTest.class_name || "",
+            student.grade || currentTest.grade || "",
+            student.class_name || currentTest.class_name || "",
             student.student_no || "",
             student.name || "",
             format(result.score),
@@ -39,7 +39,7 @@
         output.push([
           window.currentTest.name,
           window.currentTest.test_date || "",
-          window.currentTest.subject || subjects[0]?.subject_name || "",
+          currentTest.subject || subjects[0]?.subject_name || "",
           student.grade || window.currentTest.grade || "",
           student.class_name || window.currentTest.class_name || "",
           student.student_no || "",
@@ -56,11 +56,11 @@
 
   function download() {
     const button = document.getElementById("downloadClassroomCsvButton");
-    if (!window.currentTest || !Array.isArray(window.rows) || !window.rows.length) {
+    if (!currentTest || !Array.isArray(rows) || !rows.length) {
       if (typeof window.setStatus === "function") window.setStatus("出力する成績がありません。", true);
       return;
     }
-    if (!window.currentTest.results_published || !window.rows.every(row => row.isFullyMarked)) {
+    if (!currentTest.results_published || !rows.every(row => row.isFullyMarked)) {
       if (typeof window.setStatus === "function") window.setStatus("採点完了・成績公開後に出力できます。", true);
       return;
     }
@@ -71,7 +71,7 @@
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = safeFileName(window.currentTest.name) + "_Googleスプレッドシート用成績.csv";
+      anchor.download = safeFileName(currentTest.name) + "_Googleスプレッドシート用成績.csv";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();

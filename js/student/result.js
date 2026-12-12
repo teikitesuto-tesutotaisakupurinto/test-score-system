@@ -1170,6 +1170,7 @@
       const wrapper = document.createElement("section");
       wrapper.className = "student-answer-full-page";
       wrapper.style.cssText = "margin:0 0 18px;padding:12px;border:1px solid #d9dee3;border-radius:8px;background:#fff;max-width:980px;";
+      container.appendChild(wrapper);
       const heading = document.createElement("div");
       heading.textContent = "答案 " + pageNo + "ページ";
       heading.style.cssText = "font-size:13px;font-weight:700;margin-bottom:8px;color:#333;";
@@ -1263,7 +1264,6 @@
         msg.textContent = error.message || "答案画像を表示できませんでした。";
         wrapper.appendChild(msg);
       }
-      container.appendChild(wrapper);
     }
   }
 

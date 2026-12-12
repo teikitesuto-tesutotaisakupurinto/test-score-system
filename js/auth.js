@@ -54,7 +54,7 @@ function renderAccessDenied(title="アクセスが拒否されました",message
 async function getStudentForUser(userId){
  if(!userId)return null;
  if(!APP_AUTH_CACHE.studentPromises.has(userId)){
-  const promise=(async()=>{const {data,error}=await getSupabaseClient().from("students").select("id,student_no,name,grade,class_name,active,auth_user_id").eq("auth_user_id",userId).eq("active",true).maybeSingle();if(error)throw new Error("生徒情報を確認できませんでした。");return data||null;})().catch(e=>{APP_AUTH_CACHE.studentPromises.delete(userId);throw e;});
+  const promise=(async()=>{const {data,error}=await getSupabaseClient().from("students").select("id,student_no,name,grade,class_name,school_name,municipality,active,auth_user_id").eq("auth_user_id",userId).eq("active",true).maybeSingle();if(error)throw new Error("生徒情報を確認できませんでした。");return data||null;})().catch(e=>{APP_AUTH_CACHE.studentPromises.delete(userId);throw e;});
   APP_AUTH_CACHE.studentPromises.set(userId,promise);
  }
  return APP_AUTH_CACHE.studentPromises.get(userId);

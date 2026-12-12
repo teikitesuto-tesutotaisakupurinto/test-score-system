@@ -644,7 +644,7 @@ function mapCropRect(box, template, imageWidth, imageHeight) {
   return { x:x*sx, y:y*sy, width:width*sx, height:height*sy };
 }
 
-async function makeAnswerCropBlob(source, rect) {
+async function makeAnswerCropBlob(cropSource, rect) {
   const sx = Math.max(0, Math.floor(rect.x));
   const sy = Math.max(0, Math.floor(rect.y));
   const sw = Math.max(1, Math.min(source.width - sx, Math.ceil(rect.width)));
@@ -682,12 +682,25 @@ async function prepareAnswerCrops(answerId, testId, subjectId, parsed, uploadedP
     if (!blob) continue;
     const source = await openCropSource(blob);
     try {
+      const template = config.templates.get(job.pageNo);
+      let cropSource = source;
+      try {
+        const normalized = await window.AnswerCornerNormalizer?.normalize(source, template);
+        if (normalized) {
+          cropSource = normalized;
+          console.info("四隅マーカーを検出し、答案ページを補正しました。", { answerId, pageNo: job.pageNo });
+        } else {
+          console.info("四隅マーカーを確認できないため、従来の切り抜き方式を使用します。", { answerId, pageNo: job.pageNo });
+        }
+      } catch (alignmentError) {
+        console.warn("答案ページの補正に失敗したため、従来の切り抜き方式を使用します。", { answerId, pageNo: job.pageNo, error: alignmentError });
+      }
       const tasks = job.boxes.slice();
       const workers = Array.from({ length: Math.min(3, tasks.length) }, async () => {
         while (tasks.length) {
           const box = tasks.shift();
           try {
-            const rect = mapCropRect(box, config.templates.get(job.pageNo), source.width, source.height);
+            const rect = mapCropRect(box, template, cropSource.width, cropSource.height);
             const cropBlob = await makeAnswerCropBlob(source, rect);
             const extension = cropBlob.type === "image/webp" ? "webp" : "png";
             const path = [testId, answerId, "crops", box.id + "." + extension].join("/");

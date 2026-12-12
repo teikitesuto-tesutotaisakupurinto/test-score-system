@@ -42,7 +42,7 @@ function readCachedAsset(file) {
 }
 function serveCachedAsset(res,pathname) {
  const file=resolveFile(pathname);
- if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+ if(!file)return notFound(res);
  const ext=path.extname(file).toLowerCase();
  return send(res,200,readCachedAsset(file),{
   "Content-Type":MIME[ext]||"application/octet-stream",
@@ -50,6 +50,7 @@ function serveCachedAsset(res,pathname) {
  });
 }
 function forbidden(res,reason="このページを利用するには、ログインと適切な権限が必要です。"){const file=path.join(ROOT,"403.html");let html=fs.existsSync(file)?fs.readFileSync(file,"utf8"):"<!doctype html><html lang=ja><meta charset=utf-8><title>403 Forbidden</title><h1>403 アクセスが拒否されました</h1><p>ログインまたは権限を確認してください。</p><a href=/login>ログイン</a>";html=html.replace(/<body([^>]*)>/i,'<body$1><script>document.addEventListener("DOMContentLoaded",()=>{const p=document.querySelector("[data-server-forbidden-message]");if(p)p.textContent='+JSON.stringify(reason)+';});</script>');send(res,403,html,{"Content-Type":"text/html; charset=utf-8"});}
+function notFound(res){const file=path.join(ROOT,"404.html");const html=fs.existsSync(file)?fs.readFileSync(file,"utf8"):"<!doctype html><html lang=ja><meta charset=utf-8><title>404</title><h1>ページが見つかりません。</h1><p>URLを確認してください。</p>";return send(res,404,html,{"Content-Type":"text/html; charset=utf-8"});}
 async function validateSession(req,res){const cookies=parseCookies(req.headers.cookie);let access=cookies.app_access,refresh=cookies.app_refresh;if(!access&&!refresh)return null;if(access){const cached=SESSION_CACHE.get(access);if(cached&&cached.expiresAt>Date.now())return cached.session;if(cached)SESSION_CACHE.delete(access);}let userResult=access?await supa("/auth/v1/user",access):null;
  if((!userResult||!userResult.response.ok)&&refresh){const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refresh})});const next=await r.json().catch(()=>null);if(r.ok&&next?.access_token&&next?.refresh_token){access=next.access_token;refresh=next.refresh_token;userResult=await supa("/auth/v1/user",access);res.setHeader("Set-Cookie",cookieHeaders(access,refresh,next.expires_in,secureRequest(req)));}else return null;}
  if(!userResult?.response.ok||!userResult.data?.id)return null;
@@ -73,11 +74,11 @@ const server=http.createServer(async(req,res)=>{try{
   const p=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(verified.data.id),body.access_token);if(!p.response.ok||!Array.isArray(p.data)||!p.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json"});
   const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
  }
- if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+ if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return notFound(res);
   if(Object.hasOwn(LEGACY_ADMIN_TEST_REDIRECTS,pathname)){res.writeHead(302,{Location:LEGACY_ADMIN_TEST_REDIRECTS[pathname]+parsed.search, "Cache-Control":"no-store"});return res.end();}
  if(PUBLIC_ASSETS.has(pathname))return serveCachedAsset(res,pathname);
  if(PUBLIC_PATHS.has(pathname)){
-  const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+  const file=resolveFile(pathname);if(!file)return notFound(res);
   return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
  }
  if(/\.(?:css|js|mjs|woff2?)$/i.test(pathname)){
@@ -86,11 +87,12 @@ const server=http.createServer(async(req,res)=>{try{
   return serveCachedAsset(res,pathname);
  }
  if(/\.(?:svg|png|jpe?g|webp|ico|pdf)$/i.test(pathname)){
+  const file=resolveFile(pathname);if(!file)return notFound(res);
   const assetSession=await validateSession(req,res);if(!assetSession||!roleAllowed(pathname,assetSession.role))return forbidden(res,"この機能ファイルを取得する権限がありません。ログイン状態と利用権限を確認してください。");
-  const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
   return send(res,200,readCachedAsset(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream","Cache-Control":"private, max-age=300"});
  }
  if(ADMIN_DENY_PREFIXES.some(prefix=>pathname===prefix||pathname.startsWith(prefix+"/")))return forbidden(res,"この管理コンソールには採点・答案処理機能を設置していません。");
+ if(!resolveFile(pathname)&&!(/\.(?:css|js|mjs|woff2?|svg|png|jpe?g|webp|ico|pdf)$/i.test(pathname)))return notFound(res);
  const session=await validateSession(req,res);if(!session)return forbidden(res,"ログイン状態を確認できません。通常ログインまたは管理コンソールログインから再度ログインしてください。");
  if(!roleAllowed(pathname,session.role))return forbidden(res,"このアカウントには、この画面を利用する権限がありません。");
  if(pathname==="/teacher/dashboard"){res.writeHead(302,{Location:"/teacher/"});return res.end();}

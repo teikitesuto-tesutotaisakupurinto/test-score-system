@@ -111,10 +111,15 @@
       const style = document.createElement("style");
       style.textContent = css;
       report.prepend(style);
+      // 画面外配置はhtml2canvasが白紙化することがあるため、
+      // 元ページでは透明に置き、複製側でのみ可視化して撮影する。
       report.style.position = "fixed";
-      report.style.left = "-10000px";
+      report.style.left = "0";
       report.style.top = "0";
-      report.style.zIndex = "-1";
+      report.style.zIndex = "2147483647";
+      report.style.opacity = "0";
+      report.style.pointerEvents = "none";
+      report.style.visibility = "visible";
       document.body.appendChild(report);
       if (document.fonts?.ready) await document.fonts.ready;
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -123,7 +128,7 @@
         margin: 0,
         filename: safe(test.name) + "_" + safe(student.name || "生徒") + "_成績表.pdf",
         image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".formal-student-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "static", left: "0", top: "0", zIndex: "auto", transform: "none" }); } },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".formal-student-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "absolute", left: "0", top: "0", zIndex: "2147483647", opacity: "1", pointerEvents: "auto", visibility: "visible", display: "block", transform: "none", width: "794px", maxWidth: "none" }); } },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"], avoid: [".report-distribution", ".report-history-table tr"] }
       }).from(report).save();

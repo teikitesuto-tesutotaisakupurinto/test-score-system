@@ -437,6 +437,17 @@
     return new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "numeric", day: "numeric" }).format(date);
   }
 
+  // HTML文字列へ安全に埋め込むためのエスケープ関数。
+  // 生徒名・教科名・設問名などにHTML記号が含まれていてもタグとして解釈させない。
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function showError(message) {
     const main = document.querySelector(".student-main");
     if (!main) {

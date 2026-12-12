@@ -226,10 +226,17 @@
 
 </style>
 <style>
-.analysis-table{width:100%;border-collapse:collapse;margin:8px 0 18px;min-width:720px}
-.analysis-table th,.analysis-table td{border:1px solid #d7dee5;padding:7px 9px;text-align:center;white-space:nowrap}
-.analysis-table th{background:#e8eef4;font-weight:700}
-.analysis-table .mean-bin{background:#fff4d6;font-weight:700}
+.teacher-distribution{width:100%;max-width:1000px;border:1px solid #d7dee5;border-radius:8px;padding:12px;background:#fff}
+.teacher-distribution-axis,.teacher-distribution-row{display:grid;grid-template-columns:140px 70px minmax(180px,1fr);gap:10px;align-items:center}
+.teacher-distribution-axis{font-size:12px;font-weight:700;color:#344054;padding:0 6px 8px;border-bottom:1px solid #d7dee5}
+.teacher-distribution-row{min-height:32px;padding:4px 6px;border-bottom:1px solid #edf0f2}
+.teacher-distribution-row .range{text-align:left;font-size:13px}
+.teacher-distribution-row .count{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.teacher-distribution-row .bar-track{height:14px;background:repeating-linear-gradient(to right,#e5e7eb 0,#e5e7eb 1px,transparent 1px,transparent 25%);border-left:2px solid #667085;display:block}
+.teacher-distribution-row .bar-track i{display:block;height:100%;background:#1644cf}
+.teacher-distribution-row.mean-bin{background:#fff4d6;font-weight:700}
+.teacher-distribution-scale{display:flex;justify-content:space-between;margin:5px 0 0 230px;font-size:11px;color:#667085}
+@media(max-width:600px){.teacher-distribution-axis,.teacher-distribution-row{grid-template-columns:95px 48px minmax(100px,1fr);gap:6px}.teacher-distribution-scale{margin-left:155px}}
 #analysisCard h3{margin:18px 0 8px;font-size:15px}
 #analysisCard h4{margin:12px 0 6px;font-size:13px}
 </style>
@@ -494,7 +501,7 @@ src="/js/auth.js?v=20261126"
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
 <script
-src="/js/teacher/results-summary.js?v=20261212-test-subjects-fix1"
+src="/js/teacher/results-summary.js?v=20261212-report-chart2"
 ></script>
 
 

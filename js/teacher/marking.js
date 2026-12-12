@@ -1332,12 +1332,18 @@ async function createAnswerCard(
     "answer-image-area";
   imageArea.style.position = "relative";
   imageArea.style.padding = "0";
+  imageArea.style.display = "block";
+  imageArea.style.width = "fit-content";
+  imageArea.style.maxWidth = "100%";
+  imageArea.style.height = "auto";
+  imageArea.style.minHeight = "0";
+  imageArea.style.margin = "0 auto";
 
 
   imageArea.dataset.answerId = answer.id;
   imageArea.dataset.questionId = question.id;
   imageArea.appendChild(select);
-  imageArea.style.height = "clamp(110px, 18vh, 170px)";
+  imageArea.style.height = "auto";
 
   imageArea.addEventListener("click", async event => {
     activeAnswerIndex = index;
@@ -1729,7 +1735,10 @@ async function renderAnswerImage(target, answer, question) {
       if (!imageUrl) throw new Error("事前生成した答案画像のURLを取得できません。");
       const frame = document.createElement("div");
       frame.className = "marking-crop-frame prepared-answer-crop";
-      frame.style.aspectRatio = `${Math.max(1, Number(question.width) || 1)} / ${Math.max(1, Number(question.height) || 1)}`;
+      const cropWidth = Math.max(1, Number(question.width) || 1);
+      const cropHeight = Math.max(1, Number(question.height) || 1);
+      const displayHeight = 160;
+      frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:min(100%, ${displayHeight * cropWidth / cropHeight}px);max-width:100%;aspect-ratio:${cropWidth} / ${cropHeight};background:#fff;`;
       const image = document.createElement("img");
       image.src = imageUrl;
       image.alt = "生徒答案の解答欄";

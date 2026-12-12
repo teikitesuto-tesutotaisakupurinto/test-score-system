@@ -628,8 +628,29 @@
     }
 
 
-    pages =
-      data || [];
+    pages = data || [];
+
+    // answer_sheet_pages.width_px は縮小後の答案画像サイズ。
+    // 枠座標の基準はテスト登録時の test_pages の原寸なので、別に取得する。
+    const { data: sourcePages, error: sourcePageError } = await supabaseClient
+      .from("test_pages")
+      .select("page_no,width_px,height_px")
+      .eq("test_id", answer.test_id);
+
+    if (sourcePageError) throw sourcePageError;
+
+    const sourceByPage = new Map(
+      (sourcePages || []).map(sourcePage => [Number(sourcePage.page_no), sourcePage])
+    );
+
+    pages = pages.map(page => {
+      const sourcePage = sourceByPage.get(Number(page.page_no));
+      return {
+        ...page,
+        layout_width_px: Number(sourcePage?.width_px) || Number(page.width_px),
+        layout_height_px: Number(sourcePage?.height_px) || Number(page.height_px)
+      };
+    });
 
   }
 
@@ -1217,8 +1238,8 @@
 
     // 枠・採点記号の座標は元PDFのピクセル寸法を基準に保存されている。
     // 表示用画像が縮小されていても、同じ座標系へ変換して重ね合わせる。
-    const sourceWidth = Number(page.width_px) || image.naturalWidth;
-    const sourceHeight = Number(page.height_px) || image.naturalHeight;
+    const sourceWidth = Number(page.layout_width_px) || image.naturalWidth;
+    const sourceHeight = Number(page.layout_height_px) || image.naturalHeight;
     const scaleX = image.naturalWidth / sourceWidth;
     const scaleY = image.naturalHeight / sourceHeight;
 

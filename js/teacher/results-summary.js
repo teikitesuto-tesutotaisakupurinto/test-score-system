@@ -1282,12 +1282,14 @@ async function createStudentReportPdfBlob(row) {
 }
 
 async function exportStudentReportsZip(all) {
-  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、成績表ZIPは出力できません。", true); return; }
+  if (!resultsAreAvailable()) { setStatus("成績表にする集計結果がありません。", true); return; }
 
   const button = document.getElementById(all ? "downloadAllReportsZip" : "downloadSelectedReportsZip");
   const selectedIds = new Set([...resultBody.querySelectorAll("[data-select-report]:checked")].map(input => input.dataset.selectReport));
-  const targets = all ? [...rows] : rows.filter(row => selectedIds.has(row.student.id));
-  if (!targets.length) { setStatus("成績表を出力する生徒を選択してください。", true); return; }
+  const requestedTargets = all ? [...rows] : rows.filter(row => selectedIds.has(row.student.id));
+  const targets = requestedTargets.filter(row => row.isFullyMarked);
+  if (!requestedTargets.length) { setStatus("成績表を出力する生徒を選択してください。", true); return; }
+  if (!targets.length) { setStatus("選択した生徒に採点完了者がいません。未完了の成績表は出力しません。", true); return; }
   if (!window.JSZip || typeof window.html2pdf !== "function") { setStatus("PDF・ZIP出力ライブラリを読み込めません。", true); return; }
   if (button) button.disabled = true;
   const original = button?.textContent;
@@ -1307,7 +1309,8 @@ async function exportStudentReportsZip(all) {
     link.download = String(currentTest.name || "成績表").replace(/[\\/:*?"<>|]/g, "_") + (all ? "_全員" : "_選択者") + "_成績表.zip";
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    setStatus(targets.length + "人分の成績表をZIP出力しました。");
+    const skipped = requestedTargets.length - targets.length;
+    setStatus(targets.length + "人分の成績表ZIPを出力しました。" + (skipped ? " 採点未完了の" + skipped + "人は除外しました。" : ""));
   } catch (error) {
     console.error("student report zip:", error);
     setStatus(error.message || "成績表ZIPを作成できませんでした。", true);
@@ -1317,10 +1320,9 @@ async function exportStudentReportsZip(all) {
 }
 
 async function downloadIndividualStudentReport(index) {
-  if (!resultsAreComplete()) { setStatus("この生徒の成績処理が未完了です。", true); return; }
-
   const row = rows[index];
   if (!row || !currentTest) return;
+  if (!row.isFullyMarked) { setStatus("この生徒の成績処理が未完了のため、成績表PDFは出力できません。", true); return; }
   if (typeof window.html2pdf !== "function") {
     setStatus("PDF作成ライブラリを読み込めませんでした。", true);
     return;
@@ -1533,7 +1535,7 @@ async function exportExcel() {
       summary.getCell(rowNo, 2).value = bin.count;
       summary.getCell(rowNo, 3).value = rows.length ? bin.count / rows.length : 0;
       summary.getCell(rowNo, 3).numFmt = "0.0%";
-      const meanBin = average >= bin.lower && (average < bin.upper || index === distribution.length - 1);
+      const meanBin = average >= bin.lower && (average < bin.upper || bin.upper === maxScore);
       summary.getCell(rowNo, 4).value = meanBin ? "← 平均 " + formatNumber(average) + "点" : "";
     });
 
@@ -1686,6 +1688,19 @@ async function exportExcel() {
     groupSheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
     groupSheet.getColumn(8).numFmt = "0.0%";
     groupSheet.columns = [16,24,12,12,12,12,14,15].map(width => ({ width }));
+
+    const highlights = workbook.addWorksheet("重点設問分析");
+    highlights.addRow(["区分", "大問", "設問", "平均得点率", "正答者", "誤答者", "無答者", "識別指数"]);
+    const orderedQuestions = questionStats.filter(item => item.max > 0).slice().sort((a,b)=>b.rate-a.rate);
+    const topQuestions = orderedQuestions.slice(0, Math.min(5, orderedQuestions.length));
+    const weakQuestions = orderedQuestions.slice(-Math.min(5, orderedQuestions.length)).reverse();
+    [...topQuestions.map(item=>({label:"正答率上位",item})), ...weakQuestions.map(item=>({label:"正答率下位・重点確認",item}))].forEach(({label,item}) => {
+      highlights.addRow([label,item.major,item.label,item.rate/100,item.correct,item.wrong,item.blank,item.discrimination == null ? "—" : Number(item.discrimination.toFixed(1))]);
+    });
+    highlights.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    highlights.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    highlights.getColumn(4).numFmt = "0.0%";
+    highlights.columns = [24,14,18,15,12,12,12,14].map(width => ({ width }));
 
     // Excel標準の編集可能な縦棒グラフをOOXMLとして追加する（画像化しない）。
     const buffer = await workbook.xlsx.writeBuffer();

@@ -547,23 +547,28 @@
       data;
 
 
-    await Promise.all([
+    // 答案ページの取得を最優先にする。採点記号・得点・枠情報の取得失敗で
+    // 元答案そのものが非表示にならないよう、補助データは個別に読み込む。
+    await loadPages();
 
-      loadPages(),
-
-      loadScores(),
-
-      loadMarks(),
-
-      loadBoxes()
-
-    ]);
-
+    const optionalLoads = [
+      ["scores", loadScores],
+      ["marks", loadMarks],
+      ["boxes", loadBoxes]
+    ];
+    for (const [label, loader] of optionalLoads) {
+      try {
+        await loader();
+      } catch (loadError) {
+        console.warn("student answer optional data (" + label + "):", loadError);
+        if (label === "scores") scores = [];
+        if (label === "marks") marks = [];
+        if (label === "boxes") boxes = [];
+      }
+    }
 
     renderSummary();
-
     renderQuestionResults();
-
     await renderMarkedPages();
 
   }
@@ -1106,29 +1111,25 @@
       );
 
 
-      const canvas =
-        await createMarkedCanvas(
-          page
-        );
+      try {
+        const canvas = await createMarkedCanvas(page);
+        canvas.classList.add("student-answer-canvas");
+        canvas.style.cssText = `
+          display:block;
+          width:100%;
+          max-width:1080px;
+          height:auto;
+        `;
+        wrapper.appendChild(canvas);
+      } catch (pageError) {
+        console.error("student marked answer page:", page.page_no, pageError);
+        const notice = document.createElement("div");
+        notice.className = "empty-state";
+        notice.textContent = "答案画像を表示できませんでした。画像の取得権限または保存状態を確認してください。";
+        wrapper.appendChild(notice);
+      }
 
-
-      canvas.classList.add("student-answer-canvas");
-      canvas.style.cssText = `
-        display:block;
-        width:100%;
-        max-width:1080px;
-        height:auto;
-      `;
-
-
-      wrapper.appendChild(
-        canvas
-      );
-
-
-      container.appendChild(
-        wrapper
-      );
+      container.appendChild(wrapper);
 
     }
 

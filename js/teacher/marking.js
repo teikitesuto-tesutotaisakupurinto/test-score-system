@@ -2158,14 +2158,16 @@ async function quickScore(
   }
 
 
-  const input =
-    card.querySelector(
-      ".score-input"
-    );
+  // 採点画面では入力欄を非表示にしているため、
+  // ANSWER CARD が保持する内部入力値を使用する。
+  const input = card._scoreInput;
 
+  if (!input) {
+    setStatus("採点対象の点数データを取得できませんでした。", true);
+    return;
+  }
 
-  const state =
-    card._scoreState;
+  const state = card._scoreState;
 
 
   const value =

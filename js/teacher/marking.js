@@ -1795,6 +1795,27 @@ async function getOriginalAnswerImage(answer, page) {
 }
 
 async function renderAnswerImage(target, answer, question) {
+  const page = (pages.get(answer.id) || []).find(item => Number(item.page_no) === Number(question.pageNo));
+
+  // 答案用紙全体を先に表示し、採点対象の解答欄プレビューも従来どおり残す。
+  if (page?.file_path) {
+    try {
+      const original = await getOriginalAnswerImage(answer, page);
+      const sheet = document.createElement("div");
+      sheet.className = "answer-sheet-full-preview";
+      sheet.style.cssText = "display:flex;justify-content:center;align-items:flex-start;width:100%;max-height:440px;overflow:auto;margin:0 0 8px;background:#eef1f4;border-bottom:1px solid #d5dbe0;padding:4px;box-sizing:border-box;";
+      const fullImage = document.createElement("img");
+      fullImage.src = original.currentSrc || original.src;
+      fullImage.alt = "答案用紙 全体";
+      fullImage.draggable = false;
+      fullImage.style.cssText = "display:block;width:auto;height:auto;max-width:100%;max-height:420px;object-fit:contain;background:#fff;";
+      sheet.appendChild(fullImage);
+      target.appendChild(sheet);
+    } catch (error) {
+      console.warn("答案用紙全体のプレビューを表示できませんでした。", { answerId: answer.id, pageNo: question.pageNo, error });
+    }
+  }
+
   const region = regions.get(`${answer.id}:${question.id}`);
   if (region?.image_path) {
     try {
@@ -1816,17 +1837,19 @@ async function renderAnswerImage(target, answer, question) {
       frame.className = "marking-crop-frame prepared-answer-crop";
       frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:min(100%, ${160 * cropWidth / cropHeight}px);max-width:100%;aspect-ratio:${cropWidth} / ${cropHeight};background:#fff;`;
       image.style.cssText = "display:block;width:100%;height:100%;object-fit:fill";
+      frame.setAttribute("aria-label", "採点対象の解答欄");
       frame.appendChild(image);
       target.appendChild(frame);
       return;
     } catch (error) {
-      console.warn("答案クロップ画像を読み込めないため、答案原本に切り替えます。", error);
+      console.warn("答案クロップ画像を読み込めないため、答案原本から表示します。", error);
     }
   }
 
-  const page = (pages.get(answer.id) || []).find(item => Number(item.page_no) === Number(question.pageNo));
   if (!page?.file_path) {
-    target.innerHTML = '<div class="answer-error">答案原本が登録されていません（ページ情報または保存先を確認してください）。</div>';
+    if (!target.querySelector(".answer-sheet-full-preview")) {
+      target.innerHTML = '<div class="answer-error">答案原本が登録されていません（ページ情報または保存先を確認してください）。</div>';
+    }
     return;
   }
   try {
@@ -1841,7 +1864,9 @@ async function renderAnswerImage(target, answer, question) {
     );
     target.appendChild(createCroppedImageElement(image, rect, "答案原本の解答欄"));
   } catch (error) {
-    target.innerHTML = `<div class="answer-error">${escapeHtml(error.message || "答案原本を表示できませんでした。")}</div>`;
+    if (!target.querySelector(".answer-sheet-full-preview")) {
+      target.innerHTML = `<div class="answer-error">${escapeHtml(error.message || "答案原本を表示できませんでした。")}</div>`;
+    }
   }
 }
 

@@ -1932,7 +1932,7 @@ async function handleKeyboard(
 
 
   /*
-   * L = ○ + 満点
+   * K = ○ + 満点
    */
 
   if (
@@ -1958,7 +1958,7 @@ async function handleKeyboard(
 
 
   /*
-   * K = × + 0点
+   * L = × + 0点
    */
 
   if (

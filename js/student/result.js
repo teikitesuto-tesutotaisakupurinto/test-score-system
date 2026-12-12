@@ -455,6 +455,16 @@
     return new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 }).format(number);
   }
 
+  // URLまたはBlob URLから画像を読み込み、Canvas描画に使える状態で返す。
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("画像を読み込めませんでした: " + String(src || "")));
+      image.src = src;
+    });
+  }
+
   function showError(message) {
     const main = document.querySelector(".student-main");
     if (!main) {

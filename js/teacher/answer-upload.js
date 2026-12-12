@@ -735,29 +735,47 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
 
   const uploadedPaths = [originalPath];
   try {
-    const pageRows = [];
-    // ページ画像も同時送信せず1ページずつ保存し、メモリと通信負荷を抑える。
-    for (let index = 0; index < parsed.length; index++) {
-      const page = parsed[index];
-      const pageNo = index + 1;
-      const mimeType = page.mimeType || page.blob?.type || "image/png";
-      const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : mimeType === "image/gif" ? "gif" : mimeType === "image/bmp" ? "bmp" : "png";
-      const reuseOriginal = parsed.length === 1 && page.type === "image" && page.blob === file;
-      const path = reuseOriginal
-        ? originalPath
-        : [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.${extension}`].join("/");
-      if (!reuseOriginal) {
-        await uploadStorageWithRetry(path, page.blob, {
-          contentType: mimeType, cacheControl: "3600"
-        }, `答案ページ ${pageNo}/${parsed.length}`);
-        if (!uploadedPaths.includes(path)) uploadedPaths.push(path);
+    const pageRows = new Array(parsed.length);
+    // Chromebookのメモリ負荷を抑えながら、ページ画像を最大3件ずつ並列保存する。
+    // 同時アップロード数を固定し、ページ数に比例して通信を増やさない。
+    const pageTasks = parsed.map((page, index) => ({ page, index }));
+    let pageTaskIndex = 0;
+    let pageUploadError = null;
+    const pageUploadWorkers = Array.from(
+      { length: Math.min(3, pageTasks.length) },
+      async () => {
+        while (!pageUploadError) {
+          const taskIndex = pageTaskIndex++;
+          if (taskIndex >= pageTasks.length) return;
+          const { page, index } = pageTasks[taskIndex];
+          const pageNo = index + 1;
+          try {
+            const mimeType = page.mimeType || page.blob?.type || "image/png";
+            const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : mimeType === "image/gif" ? "gif" : mimeType === "image/bmp" ? "bmp" : "png";
+            const reuseOriginal = parsed.length === 1 && page.type === "image" && page.blob === file;
+            const path = reuseOriginal
+              ? originalPath
+              : [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.${extension}`].join("/");
+            if (!reuseOriginal) {
+              await uploadStorageWithRetry(path, page.blob, {
+                contentType: mimeType, cacheControl: "3600"
+              }, `答案ページ ${pageNo}/${parsed.length}`);
+              uploadedPaths.push(path);
+            }
+            pageRows[index] = {
+              answer_sheet_id: answer.id, page_no: pageNo, file_path: path,
+              file_type: mimeType, original_name: page.sourcePath || page.name || file.name,
+              width_px: Number(page.width) || null, height_px: Number(page.height) || null
+            };
+          } catch (error) {
+            pageUploadError = error;
+          }
+        }
       }
-      pageRows.push({
-        answer_sheet_id: answer.id, page_no: pageNo, file_path: path,
-        file_type: mimeType, original_name: page.sourcePath || page.name || file.name,
-        width_px: Number(page.width) || null, height_px: Number(page.height) || null
-      });
-    }
+    );
+    await Promise.all(pageUploadWorkers);
+    if (pageUploadError) throw pageUploadError;
+
     const { error: pageRowsError } = await DB.from("answer_sheet_pages").insert(pageRows);
     if (pageRowsError) throw pageRowsError;
 

@@ -458,20 +458,28 @@ async function uploadFiles() {
       const file = files[index];
       let parsed = [];
       let originalPath = null;
+      let originalUploadTask = null;
       let registrationStarted = false;
 
-      setProgress(index, files.length, `ファイル解析・QR照合中: ${index + 1}/${files.length}件（${file.name}）`);
+      setProgress(index, files.length, `原本を先行保存しながら解析中: ${index + 1}/${files.length}件（${file.name}）`);
       try {
+        // 原本のStorage転送とPDF展開・QR照合を並行実行し、原本保存待ちを解析時間に重ねる。
+        // 結果は必ず回収し、QR不一致・解析失敗時は保存済み原本だけを後片付けする。
+        originalUploadTask = uploadOriginalSource(file, uploadTestId)
+          .then(path => ({ path }), error => ({ error }));
+
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
 
-        setProgress(index, files.length, `QR本人確認中: ${index + 1}/${files.length}件（${file.name}）`);
+        setProgress(index, files.length, `QR本人確認中（原本転送中）: ${index + 1}/${files.length}件（${file.name}）`);
         const identity = await identifyStudentFromWholeAnswer(parsed);
         const student = identity.student || null;
         if (!student) throw new Error(identity.reason || "QRコードから本人を特定できませんでした。");
 
-        setProgress(index, files.length, `原本保存中: ${index + 1}/${files.length}件（${file.name}）`);
-        originalPath = await uploadOriginalSource(file, uploadTestId);
+        setProgress(index, files.length, `原本保存の確認中: ${index + 1}/${files.length}件（${file.name}）`);
+        const originalUploadResult = await originalUploadTask;
+        if (originalUploadResult.error) throw originalUploadResult.error;
+        originalPath = originalUploadResult.path;
         if (!originalPath) throw new Error("原本ファイルの保存先を取得できませんでした。");
 
         setProgress(index, files.length, `答案ページ登録中: ${index + 1}/${files.length}件（${file.name}）`);
@@ -485,7 +493,11 @@ async function uploadFiles() {
         console.error("答案ファイル処理失敗:", file.name, error);
         addLog(`失敗: ${file.name} — ${error?.message || String(error)}`, true);
 
-        // processStudentAnswer開始前に失敗した場合だけ、一時原本を片付ける。
+        // 原本転送が進行中なら完了結果を回収し、登録開始前の一時原本だけ削除する。
+        if (originalUploadTask && !registrationStarted) {
+          const uploadResult = await originalUploadTask;
+          originalPath = uploadResult.path || null;
+        }
         if (originalPath && !registrationStarted) {
           try {
             const { error: cleanupError } = await DB.storage.from("test-files").remove([originalPath]);

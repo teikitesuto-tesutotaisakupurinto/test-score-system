@@ -1160,7 +1160,7 @@ function renderAnalysis() {
       const isMean = mean >= bin.low && (mean < bin.high || bin.high === bins[9].high);
       const share = bin.count / peakCount * 100;
       return "<div class='teacher-distribution-row" + (isMean ? " mean-bin" : "") + "'><span class='range'>" + formatNumber(bin.low) + "～" + formatNumber(bin.high) + "点" + (isMean ? " <b>← 平均</b>" : "") + "</span><span class='count'>" + bin.count + "人</span><span class='bar-track'><i style='width:" + share.toFixed(1) + "%'></i></span></div>";
-    }).join("") + "<div class='teacher-distribution-scale'><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>";
+    }).join("") + "<div class='teacher-distribution-scale'><span>0%</span><span>10%</span><span>20%</span><span>30%</span><span>40%</span><span>50%</span><span>60%</span><span>70%</span><span>80%</span><span>90%</span><span>100%</span></div></div>";
 
   const ranked = rows.filter(row => row.isFullyMarked).slice().sort((a,b)=>b.total-a.total);
   const groupSize = Math.max(1, Math.ceil(ranked.length * 0.27));

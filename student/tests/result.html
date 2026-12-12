@@ -21,12 +21,17 @@
 
 <link
   rel="stylesheet"
-  href="/css/student-result.css?v=20261212-student-result-fix2"
+  href="/css/student-result.css?v=20261212-report-download-chart3"
 >
 
 
 
 <script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+<style>
+#downloadPdfButton.download-disabled,
+#downloadPdfButton:disabled{background:#d1d5db!important;border-color:#c4c9d1!important;color:#6b7280!important;cursor:not-allowed!important;opacity:1!important;box-shadow:none!important}
+#downloadPdfButton:not(:disabled){background:#1769aa;color:#fff}
+</style>
 </head>
 
 
@@ -82,7 +87,7 @@
 </div>
 
 
-<div class="student-result-actions"><a href="/student/tests" class="btn">テスト一覧へ戻る</a><button id="downloadPdfButton" class="btn btn-primary" type="button">成績表PDF</button></div>
+<div class="student-result-actions"><a href="/student/tests" class="btn">テスト一覧へ戻る</a><button id="downloadPdfButton" class="btn btn-primary download-disabled" type="button" disabled aria-disabled="true" title="ダウンロード許可を確認しています">成績表PDF</button></div>
 
 <section id="previousComparison" class="student-result-card" style="display:none"></section>
 
@@ -139,7 +144,7 @@ src="/js/auth.js?v=20261212-student-school-context"
 
 
 <script
-src="/js/student/result.js?v=20261212-subtotal-total-overlay1"
+src="/js/student/result.js?v=20261212-report-download-chart3"
 ></script>
 
 

@@ -110,7 +110,7 @@
       ].join("");
       frame = document.createElement("iframe");
       frame.setAttribute("aria-hidden", "true");
-      frame.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
+      frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none";
       document.body.appendChild(frame);
       const doc = frame.contentDocument;
       doc.open();
@@ -120,8 +120,10 @@
       await new Promise(resolve => setTimeout(resolve, 150));
       frame.contentWindow.focus();
       frame.contentWindow.print();
-      const cleanup = () => { frame?.remove(); frame = null; window.removeEventListener("focus", cleanup); };
-      window.addEventListener("focus", () => setTimeout(cleanup, 300), { once: true });
+      const cleanup = () => { frame?.remove(); frame = null; window.removeEventListener("focus", onPrintReturn); };
+      const onPrintReturn = () => setTimeout(cleanup, 300);
+      window.addEventListener("focus", onPrintReturn, { once: true });
+      frame.contentWindow.addEventListener("afterprint", cleanup, { once: true });
       setTimeout(cleanup, 60000);
     } catch (error) {
       console.error("student report print:", error);
@@ -151,7 +153,7 @@
     const date = value => {
       if (!value) return "";
       const raw = String(value);
-      const match = raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+      const match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
       if (match) return match[1] + "/" + String(Number(match[2])).padStart(2,"0") + "/" + String(Number(match[3])).padStart(2,"0");
       const parsed = new Date(value);
       return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("ja-JP");

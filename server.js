@@ -50,6 +50,7 @@ function serveCachedAsset(res,pathname) {
  });
 }
 function forbidden(res,reason="このページを利用するには、ログインと適切な権限が必要です。"){const file=path.join(ROOT,"403.html");let html=fs.existsSync(file)?fs.readFileSync(file,"utf8"):"<!doctype html><html lang=ja><meta charset=utf-8><title>403 Forbidden</title><h1>403 アクセスが拒否されました</h1><p>ログインまたは権限を確認してください。</p><a href=/login>ログイン</a>";html=html.replace(/<body([^>]*)>/i,'<body$1><script>document.addEventListener("DOMContentLoaded",()=>{const p=document.querySelector("[data-server-forbidden-message]");if(p)p.textContent='+JSON.stringify(reason)+';});</script>');send(res,403,html,{"Content-Type":"text/html; charset=utf-8"});}
+function notFound(res){const file=path.join(ROOT,"404.html");const html=fs.existsSync(file)?fs.readFileSync(file,"utf8"):"<!doctype html><html lang=ja><meta charset=utf-8><title>404</title><h1>ページが見つかりません。</h1><p>URLを確認してください。</p>";return send(res,404,html,{"Content-Type":"text/html; charset=utf-8"});}
 async function validateSession(req,res){const cookies=parseCookies(req.headers.cookie);let access=cookies.app_access,refresh=cookies.app_refresh;if(!access&&!refresh)return null;if(access){const cached=SESSION_CACHE.get(access);if(cached&&cached.expiresAt>Date.now())return cached.session;if(cached)SESSION_CACHE.delete(access);}let userResult=access?await supa("/auth/v1/user",access):null;
  if((!userResult||!userResult.response.ok)&&refresh){const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refresh})});const next=await r.json().catch(()=>null);if(r.ok&&next?.access_token&&next?.refresh_token){access=next.access_token;refresh=next.refresh_token;userResult=await supa("/auth/v1/user",access);res.setHeader("Set-Cookie",cookieHeaders(access,refresh,next.expires_in,secureRequest(req)));}else return null;}
  if(!userResult?.response.ok||!userResult.data?.id)return null;
@@ -91,6 +92,7 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,200,readCachedAsset(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream","Cache-Control":"private, max-age=300"});
  }
  if(ADMIN_DENY_PREFIXES.some(prefix=>pathname===prefix||pathname.startsWith(prefix+"/")))return forbidden(res,"この管理コンソールには採点・答案処理機能を設置していません。");
+ if(!resolveFile(pathname)&&!(/\.(?:css|js|mjs|woff2?|svg|png|jpe?g|webp|ico|pdf)$/i.test(pathname)))return notFound(res);
  const session=await validateSession(req,res);if(!session)return forbidden(res,"ログイン状態を確認できません。通常ログインまたは管理コンソールログインから再度ログインしてください。");
  if(!roleAllowed(pathname,session.role))return forbidden(res,"このアカウントには、この画面を利用する権限がありません。");
  if(pathname==="/teacher/dashboard"){res.writeHead(302,{Location:"/teacher/"});return res.end();}

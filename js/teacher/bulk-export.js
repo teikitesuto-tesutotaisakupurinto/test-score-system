@@ -263,19 +263,56 @@
   }
 
   async function htmlPdf(element, orientation, pageMargin) {
+    // html2pdf/html2canvasの複製DOMでスタイルが引き継がれず白紙になるケースを防ぐ。
     document.body.appendChild(element);
+    const previous = {
+      position: element.style.position, left: element.style.left, top: element.style.top,
+      zIndex: element.style.zIndex, opacity: element.style.opacity,
+      visibility: element.style.visibility, display: element.style.display
+    };
     try {
+      Object.assign(element.style, {
+        position: "relative", left: "0", top: "0", zIndex: "2147483647",
+        opacity: "1", visibility: "visible", display: "block",
+        background: "#ffffff", color: "#111111"
+      });
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       await Promise.all(Array.from(element.querySelectorAll("img")).map(img => img.complete ? Promise.resolve() : new Promise(resolve => { img.onload = resolve; img.onerror = resolve; })));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const worker = window.html2pdf().set({
         margin: pageMargin === 0 ? 0 : [8, 8, 9, 8],
         image: { type: "jpeg", quality: 0.97 },
-        html2canvas: { scale: 1.6, useCORS: true, backgroundColor: "#ffffff", logging: false },
+        html2canvas: {
+          scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
+          scrollX: 0, scrollY: 0,
+          onclone: clonedDocument => {
+            clonedDocument.documentElement.classList.remove("app-auth-pending");
+            clonedDocument.body.style.visibility = "visible";
+            clonedDocument.body.style.background = "#ffffff";
+            const clonedReport = clonedDocument.querySelector(".school-report, .formal-report");
+            if (clonedReport) Object.assign(clonedReport.style, {
+              position: "relative", left: "0", top: "0", zIndex: "2147483647",
+              opacity: "1", visibility: "visible", display: "block",
+              transform: "none", background: "#ffffff", color: "#111111"
+            });
+          }
+        },
         jsPDF: { unit: "mm", format: "a4", orientation: orientation || "portrait" },
         pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".keep-together"] }
       }).from(element);
-      return await worker.outputPdf("blob");
+      await worker.toCanvas();
+      const canvas = await worker.get("canvas");
+      if (!canvas || !canvas.width || !canvas.height) throw new Error("成績表の画像を生成できませんでした。");
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let hasInk = false;
+      for (let i = 0; i < pixels.length; i += 320) {
+        if (pixels[i] < 238 || pixels[i + 1] < 238 || pixels[i + 2] < 238) { hasInk = true; break; }
+      }
+      if (!hasInk) throw new Error("成績表が白紙として検出されたため、PDF出力を中止しました。");
+      return await worker.toPdf().outputPdf("blob");
     } finally {
+      Object.assign(element.style, previous);
       element.remove();
     }
   }

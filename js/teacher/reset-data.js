@@ -18,7 +18,9 @@ async function loadTests(){
   const {data,error}=await DB.from("tests").select("id,name,subject,grade,class_name,created_at").order("created_at",{ascending:false}).range(from,from+999);
   if(error)throw error;tests.push(...(data||[]));if(!data||data.length<1000)break;
  }
- const select=document.getElementById("resetTestSelect");select.replaceChildren(new Option("テストを選択してください",""));
+ const select=document.getElementById("resetTestSelect");
+ if(!select) return;
+ select.replaceChildren(new Option("テストを選択してください",""));
  tests.forEach(t=>select.add(new Option([t.name,t.subject,t.grade,t.class_name].filter(Boolean).join(" / "),t.id)));
 }
 async function getAllStoragePaths(){

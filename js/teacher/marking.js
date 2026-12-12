@@ -1797,25 +1797,6 @@ async function getOriginalAnswerImage(answer, page) {
 async function renderAnswerImage(target, answer, question) {
   const page = (pages.get(answer.id) || []).find(item => Number(item.page_no) === Number(question.pageNo));
 
-  // 答案用紙全体を先に表示し、採点対象の解答欄プレビューも従来どおり残す。
-  if (page?.file_path) {
-    try {
-      const original = await getOriginalAnswerImage(answer, page);
-      const sheet = document.createElement("div");
-      sheet.className = "answer-sheet-full-preview";
-      sheet.style.cssText = "display:flex;justify-content:center;align-items:flex-start;width:100%;max-height:440px;overflow:auto;margin:0 0 8px;background:#eef1f4;border-bottom:1px solid #d5dbe0;padding:4px;box-sizing:border-box;";
-      const fullImage = document.createElement("img");
-      fullImage.src = original.currentSrc || original.src;
-      fullImage.alt = "答案用紙 全体";
-      fullImage.draggable = false;
-      fullImage.style.cssText = "display:block;width:auto;height:auto;max-width:100%;max-height:420px;object-fit:contain;background:#fff;";
-      sheet.appendChild(fullImage);
-      target.appendChild(sheet);
-    } catch (error) {
-      console.warn("答案用紙全体のプレビューを表示できませんでした。", { answerId: answer.id, pageNo: question.pageNo, error });
-    }
-  }
-
   const region = regions.get(`${answer.id}:${question.id}`);
   if (region?.image_path) {
     try {

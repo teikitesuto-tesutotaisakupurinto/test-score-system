@@ -183,8 +183,10 @@
         const hi = Math.ceil((n + 1) * panel.max / 10);
         const count = Number(row.count || 0);
         const ownBucket = panel.max > 0 && panel.own != null ? Math.min(9, Math.max(0, Math.floor(panel.own / panel.max * 10))) : -1;
-        const star = ownBucket === n ? "<span class='report-star'>★</span>" : "";
-        return "<tr><td class='range'>" + lo + " ～ " + hi + "</td><td class='count'>" + count + star + "</td><td class='bar-cell'><div class='report-bar-track'><i class='report-bar' style='width:" + (count / peak * 100) + "%'></i></div></td></tr>";
+        const isOwn = ownBucket === n;
+        const star = isOwn ? "<span class='report-star'>★ あなた</span>" : "";
+        const barWidth = count > 0 ? Math.max(2, count / peak * 100) : 0;
+        return "<tr" + (isOwn ? " class='report-own-bucket'" : "") + "><td class='range'>" + lo + " ～ " + hi + "</td><td class='count'>" + count + star + "</td><td class='bar-cell'><div class='report-bar-track'><i class='report-bar' style='width:" + barWidth + "%'></i></div></td></tr>";
       }).join("");
       return "<section class='report-distribution'><div class='report-distribution-title'>【" + safe(panel.title) + "】</div><table class='report-dist-table'><thead><tr><th class='range'>得点</th><th class='count'>人数</th><th class='bar-cell'>0　20　40　60 (%)</th></tr></thead><tbody>" + rows + "</tbody></table></section>";
     }).join("");
@@ -336,20 +338,14 @@
       student_report_download_enabled: false
     };
 
-    // ダウンロード許可は、直接取得できる場合のみ設定値で上書きする。
-    const { data: testRecord, error: testError } = await supabaseClient
-      .from("tests")
-      .select("id,name,subject,grade,class_name,test_date,max_score,results_published,results_published_at,student_report_download_enabled")
-      .eq("id", testId)
-      .eq("results_published", true)
-      .maybeSingle();
-    if (testError) {
-      console.warn("成績表ダウンロード許可を確認できません。安全のため無効にします。", testError);
+    // ダウンロード許可は、生徒本人向けの専用RPCで取得する。testsテーブルのRLSに依存しない。
+    const { data: downloadPermission, error: permissionError } = await supabaseClient
+      .rpc("get_student_report_download_permission", { p_test_id: testId });
+    if (permissionError) {
+      console.warn("成績表ダウンロード許可を確認できません。安全のため無効にします。", permissionError);
       test.student_report_download_enabled = false;
-    } else if (testRecord) {
-      test = { ...test, ...testRecord };
     } else {
-      test.student_report_download_enabled = false;
+      test.student_report_download_enabled = downloadPermission === true;
     }
 
     const reportDownloadButton = document.getElementById("downloadPdfButton");

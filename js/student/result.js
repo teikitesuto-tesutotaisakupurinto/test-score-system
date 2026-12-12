@@ -98,18 +98,71 @@
     }
   }
 
-  function downloadStudentReportCsv() {
-    const report = multiSubjectReport;
-    if (!report?.overall) { showError("全教科の成績データがありません。"); return; }
-    const info = report.test || test || {};
-    const rows = [["テスト名",info.name || ""],["実施日",info.test_date || ""],["学年",student.grade || info.grade || ""],["クラス",student.class_name || info.class_name || ""],["氏名",student.name || ""],[],["教科","得点","満点","平均点","偏差値","順位","受験者数"],...(report.subjects || []).map(row => [row.subject_name,row.score,row.max_score,row.average_score,row.standard_score,row.student_rank,row.examinee_count]),["総合",report.overall.score,report.overall.max_score,report.overall.average_score,report.overall.standard_score,report.overall.student_rank,report.overall.examinee_count]];
-    const csv = "\uFEFF" + rows.map(row => row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
-    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = String(info.name || "成績表") + "_全教科成績.csv";
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  async function downloadStudentReportCsv() {
+    const button = document.getElementById("downloadCsvButton");
+    if (!test || !student) {
+      showError("生徒情報またはテスト情報を取得できていません。ページを再読み込みしてください。");
+      return;
+    }
+    if (button) {
+      button.disabled = true;
+      button.textContent = "CSVを作成しています...";
+    }
+    let objectUrl = null;
+    try {
+      if (!multiSubjectReport) await loadMultiSubjectReport();
+      const report = multiSubjectReport;
+      if (!report?.overall) throw new Error("成績データを取得できませんでした。");
+      const info = report.test || test || {};
+      // 本人の情報と集計値のみを出力し、他の生徒の氏名・生徒番号・個人別得点は含めない。
+      const rows = [
+        ["テスト名", info.name || ""],
+        ["実施日", info.test_date || ""],
+        ["学年", student.grade || info.grade || ""],
+        ["クラス", student.class_name || info.class_name || ""],
+        ["氏名", student.name || ""],
+        [],
+        ["教科", "得点", "満点", "受験者平均点", "偏差値", "本人順位", "受験者数"],
+        ...(report.subjects || []).map(row => [
+          row.subject_name, row.score, row.max_score, row.average_score,
+          row.standard_score, row.student_rank, row.examinee_count
+        ]),
+        [
+          "総合", report.overall.score, report.overall.max_score,
+          report.overall.average_score, report.overall.standard_score,
+          report.overall.student_rank, report.overall.examinee_count
+        ],
+        [],
+        ["注記", "このCSVには本人以外の氏名・生徒番号・個人別得点は含まれていません。"]
+      ];
+      const csvText = "\uFEFF" + rows.map(row =>
+        row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")
+      ).join("\r\n");
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8" });
+      objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const safeName = String(info.name || "成績表").replace(/[\\/:*?"<>|]/g, "_");
+      link.href = objectUrl;
+      link.download = safeName + "_本人用成績表.csv";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      // ChromeOS/Chromebookでダウンロード開始前にURLが失効しないよう遅延解放する。
+      window.setTimeout(() => {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+      }, 2000);
+      objectUrl = null;
+    } catch (error) {
+      console.error("student report csv:", error);
+      showError(error?.message || "成績表CSVを作成できませんでした。");
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (button) {
+        button.disabled = false;
+        button.textContent = "成績表CSV";
+      }
+    }
   }
 
   function buildStudentReportElement() {

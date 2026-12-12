@@ -1045,9 +1045,9 @@ async function prepareMissingAnswerCrops() {
   for (let start = 0; start < answerIds.length; start += 300) {
     const chunk = answerIds.slice(start, start + 300);
     const data = await fetchAllMarkingRows(() => DB.from("answer_regions")
-      .select("answer_sheet_id,layout_box_id")
+      .select("answer_sheet_id,layout_box_id,image_path")
       .in("answer_sheet_id", chunk));
-    (data || []).forEach(row => existing.add(`${row.answer_sheet_id}:${row.layout_box_id}`));
+    (data || []).forEach(row => { if (row.image_path) existing.add(`${row.answer_sheet_id}:${row.layout_box_id}`); });
   }
 
   const missingByAnswer = new Map();

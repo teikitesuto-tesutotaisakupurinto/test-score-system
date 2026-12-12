@@ -1381,7 +1381,7 @@ async function createAnswerCard(
   imageArea.style.position = "relative";
   imageArea.style.padding = "0";
   imageArea.style.display = "block";
-  imageArea.style.width = "fit-content";
+  imageArea.style.width = "100%";
   imageArea.style.maxWidth = "100%";
   imageArea.style.height = "auto";
   imageArea.style.minHeight = "0";

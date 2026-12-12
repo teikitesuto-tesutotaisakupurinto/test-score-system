@@ -65,65 +65,74 @@
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
     if (!test || !student || test.student_report_download_enabled !== true) return;
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      showError("PDF出力画面を開けませんでした。ブラウザーのポップアップを許可してください。");
+    if (typeof window.html2pdf !== "function") {
+      showError("PDF作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
       return;
     }
-    if (button) { button.disabled = true; button.textContent = "成績表を準備しています..."; }
+    if (button) { button.disabled = true; button.textContent = "成績表を作成しています..."; }
+    let report = null;
     try {
       if (!multiSubjectReport) await loadMultiSubjectReport();
       await loadReportSupplementalData();
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
-      const report = buildStudentReportElement();
+      report = buildStudentReportElement();
       const css = [
-        "@page{size:A4 portrait;margin:0}",
-        "html,body{margin:0!important;padding:0!important;width:210mm;min-height:297mm;background:#fff;color:#111}",
-        "body{font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
-        ".formal-student-report{width:210mm;min-height:297mm;padding:8mm 8mm 7mm;overflow:visible;box-sizing:border-box;background:#fff;color:#111}",
+        ".formal-student-report{width:794px;min-height:1123px;padding:30px 30px 26px;overflow:visible;box-sizing:border-box;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif}",
         ".formal-student-report *{box-sizing:border-box}",
-        ".report-issued{text-align:right;font-size:9px;height:6mm}",
-        ".report-identity{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 3mm}",
-        ".report-identity th{background:#56b8d6;border:1px solid #333;font-size:9px;font-weight:700;padding:1.3mm .5mm;text-align:center}",
-        ".report-identity td{border:1px solid #333;font-size:10px;padding:2mm .6mm;text-align:center;height:10mm}",
-        ".report-test-name{font-size:13px;font-weight:700;margin:2mm 0 1mm;padding-left:5mm}",
-        ".report-test-date{font-size:10px;font-weight:600;margin:0 0 3mm 5mm;border-bottom:1px solid #333;width:75%;padding-bottom:1mm}",
-        ".report-section-title{font-size:11px;font-weight:800;margin:2.5mm 0 1.5mm;padding-left:1mm}",
-        ".report-main-table{width:88%;margin:0 auto 2mm;border-collapse:collapse;table-layout:fixed}",
-        ".report-main-table th{background:#56b8d6;border:1px solid #333;font-size:8.5px;padding:1.3mm .4mm;text-align:center}",
-        ".report-main-table td{border:1px solid #333;font-size:9px;padding:1.4mm .6mm;text-align:center;height:6mm}",
+        ".report-issued{text-align:right;font-size:9px;height:23px}",
+        ".report-identity{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 12px}",
+        ".report-identity th{background:#56b8d6;border:1px solid #333;font-size:9px;font-weight:700;padding:5px 2px;text-align:center}",
+        ".report-identity td{border:1px solid #333;font-size:10px;padding:8px 2px;text-align:center;height:38px}",
+        ".report-test-name{font-size:13px;font-weight:700;margin:8px 0 4px;padding-left:18px}",
+        ".report-test-date{font-size:10px;font-weight:600;margin:0 0 12px 18px;border-bottom:1px solid #333;width:75%;padding-bottom:4px}",
+        ".report-section-title{font-size:11px;font-weight:800;margin:10px 0 6px;padding-left:4px}",
+        ".report-main-table{width:88%;margin:0 auto 8px;border-collapse:collapse;table-layout:fixed}",
+        ".report-main-table th{background:#56b8d6;border:1px solid #333;font-size:8.5px;padding:5px 2px;text-align:center}",
+        ".report-main-table td{border:1px solid #333;font-size:9px;padding:5px 2px;text-align:center;height:23px}",
         ".report-main-table .total-row td{font-weight:800;background:#f1f5f7}",
-        ".report-distribution-grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm;margin:0 5mm}",
+        ".report-distribution-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px 19px;margin:0 19px}",
         ".report-distribution{break-inside:avoid;min-width:0}",
-        ".report-distribution-title{font-size:9px;font-weight:800;margin:0 0 .8mm}",
+        ".report-distribution-title{font-size:9px;font-weight:800;margin:0 0 3px}",
         ".report-dist-table{width:100%;border-collapse:collapse;table-layout:fixed}",
-        ".report-dist-table th{background:#56b8d6;border:1px solid #333;font-size:7px;padding:.5mm .3mm;text-align:center}",
-        ".report-dist-table td{border:1px solid #555;font-size:7px;padding:.35mm .5mm;height:3.7mm;text-align:center;line-height:1.1}",
+        ".report-dist-table th{background:#56b8d6;border:1px solid #333;font-size:7px;padding:2px 1px;text-align:center}",
+        ".report-dist-table td{border:1px solid #555;font-size:7px;padding:1px 2px;height:14px;text-align:center;line-height:1.1}",
         ".report-dist-table .range{width:25%}.report-dist-table .count{width:13%}.report-dist-table .bar-cell{width:62%;text-align:left}",
-        ".report-bar-track{height:2.2mm;width:100%;position:relative;background:repeating-linear-gradient(to right,transparent 0,transparent calc(10% - .3px),#aab2b9 calc(10% - .3px),#aab2b9 10%);border-left:1px solid #333}",
-        ".report-bar{height:1.7mm;background:#1644cf;display:block;min-width:0}",
+        ".report-bar-track{height:8px;width:100%;position:relative;background:repeating-linear-gradient(to right,transparent 0,transparent calc(10% - .3px),#aab2b9 calc(10% - .3px),#aab2b9 10%);border-left:1px solid #333}",
+        ".report-bar{height:6px;background:#1644cf;display:block;min-width:0}",
         ".report-dist-axis{display:flex;justify-content:space-between;font-size:5.2px;font-weight:500;line-height:1.2;white-space:nowrap}",
-        ".report-star{color:#d11b22;font-weight:900;margin-left:1mm;font-size:8px}",
-        ".report-history-title{text-align:center;font-size:11px;font-weight:800;margin:3mm 0 1.5mm}",
+        ".report-star{color:#d11b22;font-weight:900;margin-left:4px;font-size:8px}",
+        ".report-history-title{text-align:center;font-size:11px;font-weight:800;margin:11px 0 6px}",
         ".report-history-table{width:100%;border-collapse:collapse;table-layout:fixed}",
-        ".report-history-table th{background:#56b8d6;border:1px solid #333;font-size:7.5px;padding:1.2mm .3mm;text-align:center}",
-        ".report-history-table td{border:1px solid #333;font-size:7.5px;padding:1mm .3mm;text-align:center;height:6mm;overflow-wrap:anywhere}",
-        ".report-history-table .history-name{text-align:left;padding-left:1mm}",
-        ".report-history-empty td{height:7mm}"
+        ".report-history-table th{background:#56b8d6;border:1px solid #333;font-size:7.5px;padding:4px 1px;text-align:center}",
+        ".report-history-table td{border:1px solid #333;font-size:7.5px;padding:3px 1px;text-align:center;height:23px;overflow-wrap:anywhere}",
+        ".report-history-table .history-name{text-align:left;padding-left:4px}",
+        ".report-history-empty td{height:27px}"
       ].join("");
-      printWindow.document.open();
-      printWindow.document.write("<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>成績表</title><style>" + css + "</style></head><body>" + report.outerHTML + "</body></html>");
-      printWindow.document.close();
-      if (printWindow.document.fonts && printWindow.document.fonts.ready) await printWindow.document.fonts.ready;
-      await new Promise(resolve => setTimeout(resolve, 350));
-      printWindow.focus();
-      printWindow.print();
-      printWindow.addEventListener("afterprint", function(){ printWindow.close(); }, { once: true });
+      const style = document.createElement("style");
+      style.textContent = css;
+      report.prepend(style);
+      report.style.position = "fixed";
+      report.style.left = "-10000px";
+      report.style.top = "0";
+      report.style.zIndex = "-1";
+      document.body.appendChild(report);
+      if (document.fonts?.ready) await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const safeName = String(test.name || "成績表").replace(/[\\/:*?"<>|]/g, "_");
+      const studentName = String(student.name || "生徒").replace(/[\\/:*?"<>|]/g, "_");
+      await window.html2pdf().set({
+        margin: 0,
+        filename: safeName + "_" + studentName + "_成績表.pdf",
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        pagebreak: { mode: ["css", "legacy"], avoid: [".report-distribution", ".report-history-table tr"] }
+      }).from(report).save();
     } catch (error) {
-      console.error("student report print:", error);
-      printWindow.close();
+      console.error("student report pdf:", error);
       showError(error && error.message ? error.message : "成績表PDFを作成できませんでした。");
     } finally {
+      report?.remove();
       if (button) {
         const allowed = test?.student_report_download_enabled === true;
         button.disabled = !allowed;

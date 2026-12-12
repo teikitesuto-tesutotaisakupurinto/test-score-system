@@ -1875,36 +1875,28 @@ instruction: {
     const children = boxes.filter(box => ["answer","subtotal"].includes(box.box_role));
     children.forEach(box => updateParent(box));
 
-    // 小計枠は大問ごとに1つ。大問内に置かれた枠はその大問へ、
-    // 大問の外に置かれた枠は読み順で未割当の大問へ自動対応させる。
+    // 小計枠は大問ごとに1つ。作成途中は不足・超過を許容し、
+    // 未割当の小計だけを未割当の大問へ読み順で仮対応させる。
+    // 個数・重複の最終チェックは保存時の validateBoxes() で行う。
     const subtotalBoxes = sortReadingOrder(boxes.filter(box => box.box_role === "subtotal"));
     if (subtotalBoxes.length) {
-      if (subtotalBoxes.length !== majors.length) {
-        throw new Error("小計枠は大問の数と同じ数だけ配置してください。大問 " + majors.length + " 個に対して小計枠 " + subtotalBoxes.length + " 個です。");
-      }
-      const assignedMajorNos = new Set(subtotalBoxes
-        .map(box => Number(box.major_no))
-        .filter(value => Number.isInteger(value) && value > 0));
-      const unassignedMajors = majors.filter(major => !assignedMajorNos.has(Number(major.major_no)));
+      const assignedCounts = new Map();
+      subtotalBoxes.forEach(box => {
+        const majorNo = Number(box.major_no);
+        if (Number.isInteger(majorNo) && majorNo > 0) {
+          assignedCounts.set(majorNo, (assignedCounts.get(majorNo) || 0) + 1);
+        }
+      });
+      const unassignedMajors = majors.filter(major => !assignedCounts.has(Number(major.major_no)));
       const unassignedSubtotals = subtotalBoxes.filter(box => !(Number(box.major_no) > 0));
-      if (unassignedMajors.length !== unassignedSubtotals.length) {
-        throw new Error("小計枠と大問の対応が重複しています。各大問に小計枠を1つずつ対応させてください。");
-      }
-      unassignedSubtotals.forEach((box, index) => {
+      unassignedSubtotals.slice(0, unassignedMajors.length).forEach((box, index) => {
         const major = unassignedMajors[index];
         box.parent_box_id = null;
         box.major_no = major.major_no;
         box.minor_no = null;
         box.subtotal_group = major.major_no;
+        assignedCounts.set(Number(major.major_no), 1);
       });
-      const groupCounts = new Map();
-      subtotalBoxes.forEach(box => {
-        const key = Number(box.major_no);
-        groupCounts.set(key, (groupCounts.get(key) || 0) + 1);
-      });
-      if (majors.some(major => groupCounts.get(Number(major.major_no)) !== 1)) {
-        throw new Error("各大問に小計枠を1つずつ割り当ててください。");
-      }
     }
 
     majors.forEach(major => {
@@ -2140,6 +2132,22 @@ instruction: {
   ======================================================= */
 
   function validateBoxes() {
+
+    const majors = boxes.filter(box => box.box_role === "major");
+    const subtotals = boxes.filter(box => box.box_role === "subtotal");
+    if (subtotals.length !== majors.length) {
+      throw new Error("保存するには大問1つにつき小計枠が1つ必要です。現在：大問 " + majors.length + " 個／小計 " + subtotals.length + " 個");
+    }
+    const subtotalCounts = new Map();
+    subtotals.forEach(box => {
+      const majorNo = Number(box.major_no);
+      if (Number.isInteger(majorNo) && majorNo > 0) {
+        subtotalCounts.set(majorNo, (subtotalCounts.get(majorNo) || 0) + 1);
+      }
+    });
+    if (majors.some(major => subtotalCounts.get(Number(major.major_no)) !== 1)) {
+      throw new Error("小計枠の対応が重複または未設定です。各大問に小計枠を1つずつ配置してください。");
+    }
 
     const ids =
       new Set();

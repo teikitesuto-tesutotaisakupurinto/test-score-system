@@ -1050,6 +1050,28 @@ async function loadReferencePages() {
     }
   }
 
+  // 実際に解答・解説PDFとして登録されたページは test_pages に保存される。
+  // このテストでは original_name が「解答解説.pdf」のページ画像がここにある。
+  if (!modelRows.length) {
+    const { data: answerGuidePages, error: answerGuideError } = await DB
+      .from("test_pages")
+      .select("page_no,image_path,width_px,height_px,original_name,subject_id")
+      .eq("test_id", testId)
+      .eq("subject_id", subjectId)
+      .order("page_no", { ascending: true });
+    if (answerGuideError) {
+      console.warn("解答・解説ページを取得できませんでした。", answerGuideError);
+    } else {
+      modelRows = (answerGuidePages || [])
+        .filter(page => page.image_path)
+        .map(page => ({
+          ...page,
+          file_path: page.image_path,
+          storage_bucket: "test-files"
+        }));
+    }
+  }
+
   const pathsByBucket = new Map();
   modelRows.forEach(page => {
     if (!page.file_path) return;

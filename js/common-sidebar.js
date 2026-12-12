@@ -24,6 +24,7 @@
    <nav id="appSidebarLinks" aria-label="メインメニュー"></nav>
   </aside>`;
  document.body.appendChild(root);document.body.classList.add("has-app-sidebar");
+ const topbar=document.querySelector(".topbar");if(topbar&&!topbar.querySelector(".app-topbar-brand")){const brand=document.createElement("div");brand.className="app-topbar-brand";brand.innerHTML="<svg class=\"app-brand-mark\" viewBox=\"0 0 48 48\" role=\"img\" aria-label=\"答案アップシステム\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"10\" fill=\"#eaf3fb\"/><path d=\"M14 10h14l7 7v21H14z\" fill=\"#174f7b\"/><path d=\"M28 10v8h7\" fill=\"#8bd7e8\"/><path d=\"M19 24h11M19 29h11\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><rect x=\"10\" y=\"8\" width=\"5\" height=\"5\" rx=\"1\" fill=\"#19a7bd\"/><rect x=\"33\" y=\"8\" width=\"5\" height=\"5\" rx=\"1\" fill=\"#19a7bd\"/><rect x=\"10\" y=\"35\" width=\"5\" height=\"5\" rx=\"1\" fill=\"#19a7bd\"/><rect x=\"33\" y=\"35\" width=\"5\" height=\"5\" rx=\"1\" fill=\"#19a7bd\"/></svg><span class=\"app-brand-copy\"><strong>答案アップシステム</strong><small>TEST MANAGEMENT</small></span>";topbar.appendChild(brand);}
  // Remove an accidental leading standalone ">" text node left by legacy page markup.
  for(const node of Array.from(document.body.childNodes)){
   if(node.nodeType===Node.TEXT_NODE&&!node.textContent.trim())continue;

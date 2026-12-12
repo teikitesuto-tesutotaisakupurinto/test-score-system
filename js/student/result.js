@@ -46,6 +46,8 @@
   let standardStats = null;
   let reportStats = null;
   let multiSubjectReport = null;
+  let reportDistributions = null;
+  let reportHistory = [];
 
 
   const params =
@@ -61,42 +63,172 @@
 
 
   async function downloadStudentReportPdf() {
-    const button=document.getElementById("downloadPdfButton");
-    if(!test||!student||test.student_report_download_enabled===false)return;
-    if(button){button.disabled=true;button.textContent="成績表を準備しています...";}
-    let report=null,printStyle=null;
-    try{
-      if(!multiSubjectReport)await loadMultiSubjectReport();
-      if(!multiSubjectReport?.overall)throw new Error("成績データを取得できませんでした。");
-      report=buildStudentReportElement();
-      report.id="studentReportPrintTarget";
-      document.body.appendChild(report);
-      printStyle=document.createElement("style");
-      printStyle.id="studentReportPrintStyle";
-      printStyle.textContent=`
-        @page{size:A4 portrait;margin:0}
-        @media print{
-          html,body{margin:0!important;padding:0!important;background:#fff!important}
-          body>*:not(#studentReportPrintTarget){display:none!important}
-          #studentReportPrintTarget{display:block!important;position:absolute!important;left:0!important;top:0!important;width:210mm!important;min-width:210mm!important;max-width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;padding:9mm 10mm!important;overflow:hidden!important;box-shadow:none!important}
-          #studentReportPrintTarget *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
-        }`;
-      document.head.appendChild(printStyle);
-      await document.fonts?.ready;
-      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      if(!report.innerText.trim())throw new Error("成績表の内容がありません。");
-      // ブラウザー標準印刷で文字・罫線・表をベクターとして出力する。
-      // html2canvas/html2pdfによるページ全体の画像化は行わない。
-      window.print();
-    }catch(error){
-      console.error("student report print:",error);
-      showError(error?.message||"成績表PDFを作成できませんでした。");
-    }finally{
-      const cleanup=()=>{report?.remove();printStyle?.remove();window.removeEventListener("afterprint",cleanup);};
-      window.addEventListener("afterprint",cleanup,{once:true});
-      if(!window.matchMedia("print").matches)cleanup();
-      if(button){button.disabled=false;button.textContent="成績表PDF";}
+    const button = document.getElementById("downloadPdfButton");
+    if (!test || !student || test.student_report_download_enabled === false) return;
+    if (button) { button.disabled = true; button.textContent = "成績表を準備しています..."; }
+    let frame = null;
+    try {
+      if (!multiSubjectReport) await loadMultiSubjectReport();
+      await loadReportSupplementalData();
+      if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
+
+      const report = buildStudentReportElement();
+      const css = [
+        "@page{size:A4 portrait;margin:0}",
+        "html,body{margin:0!important;padding:0!important;width:210mm;height:297mm;background:#fff;color:#111}",
+        "body{font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+        ".formal-student-report{width:210mm;height:297mm;padding:8mm 8mm 7mm;overflow:hidden;box-sizing:border-box;background:#fff;color:#111}",
+        ".formal-student-report *{box-sizing:border-box}",
+        ".report-issued{text-align:right;font-size:9px;height:6mm}",
+        ".report-identity{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 3mm}",
+        ".report-identity th{background:#56b8d6;border:1px solid #333;font-size:9px;font-weight:700;padding:1.3mm .5mm;text-align:center}",
+        ".report-identity td{border:1px solid #333;font-size:10px;padding:2mm .6mm;text-align:center;height:10mm}",
+        ".report-test-name{font-size:13px;font-weight:700;margin:2mm 0 1mm;padding-left:5mm}",
+        ".report-test-date{font-size:10px;font-weight:600;margin:0 0 3mm 5mm;border-bottom:1px solid #333;width:75%;padding-bottom:1mm}",
+        ".report-section-title{font-size:11px;font-weight:800;margin:2.5mm 0 1.5mm;padding-left:1mm}",
+        ".report-main-table{width:88%;margin:0 auto 2mm;border-collapse:collapse;table-layout:fixed}",
+        ".report-main-table th{background:#56b8d6;border:1px solid #333;font-size:8.5px;padding:1.3mm .4mm;text-align:center}",
+        ".report-main-table td{border:1px solid #333;font-size:9px;padding:1.4mm .6mm;text-align:center;height:6mm}",
+        ".report-main-table .total-row td{font-weight:800;background:#f1f5f7}",
+        ".report-distribution-grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm;margin:0 5mm}",
+        ".report-distribution{break-inside:avoid;min-width:0}",
+        ".report-distribution-title{font-size:9px;font-weight:800;margin:0 0 .8mm}",
+        ".report-dist-table{width:100%;border-collapse:collapse;table-layout:fixed}",
+        ".report-dist-table th{background:#56b8d6;border:1px solid #333;font-size:7px;padding:.5mm .3mm;text-align:center}",
+        ".report-dist-table td{border:1px solid #555;font-size:7px;padding:.35mm .5mm;height:3.7mm;text-align:center;line-height:1.1}",
+        ".report-dist-table .range{width:25%}.report-dist-table .count{width:13%}.report-dist-table .bar-cell{width:62%;text-align:left}",
+        ".report-bar-track{height:2.2mm;width:100%;position:relative;background:repeating-linear-gradient(to right,transparent 0,transparent calc(20% - .3px),#aab2b9 calc(20% - .3px),#aab2b9 20%);border-left:1px solid #333}",
+        ".report-bar{height:1.7mm;background:#1644cf;display:block;min-width:0}",
+        ".report-star{color:#d11b22;font-weight:900;margin-left:1mm;font-size:8px}",
+        ".report-history-title{text-align:center;font-size:11px;font-weight:800;margin:3mm 0 1.5mm}",
+        ".report-history-table{width:100%;border-collapse:collapse;table-layout:fixed}",
+        ".report-history-table th{background:#56b8d6;border:1px solid #333;font-size:7.5px;padding:1.2mm .3mm;text-align:center}",
+        ".report-history-table td{border:1px solid #333;font-size:7.5px;padding:1mm .3mm;text-align:center;height:6mm;overflow-wrap:anywhere}",
+        ".report-history-table .history-name{text-align:left;padding-left:1mm}",
+        ".report-history-empty td{height:7mm}",
+        ".report-footnote{font-size:7px;margin-top:2mm;color:#333}"
+      ].join("");
+      frame = document.createElement("iframe");
+      frame.setAttribute("aria-hidden", "true");
+      frame.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;border:0;opacity:0;pointer-events:none";
+      document.body.appendChild(frame);
+      const doc = frame.contentDocument;
+      doc.open();
+      doc.write("<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>成績表</title><style>" + css + "</style></head><body>" + report.outerHTML + "</body></html>");
+      doc.close();
+      if (doc.fonts && doc.fonts.ready) await doc.fonts.ready;
+      await new Promise(resolve => setTimeout(resolve, 150));
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      const cleanup = () => { frame?.remove(); frame = null; window.removeEventListener("focus", cleanup); };
+      window.addEventListener("focus", () => setTimeout(cleanup, 300), { once: true });
+      setTimeout(cleanup, 60000);
+    } catch (error) {
+      console.error("student report print:", error);
+      showError(error?.message || "成績表PDFを作成できませんでした。");
+      frame?.remove();
+    } finally {
+      if (button) { button.disabled = false; button.textContent = "成績表PDF"; }
     }
+  }
+
+  async function loadReportSupplementalData() {
+    const [distributionResult, historyResult] = await Promise.all([
+      supabaseClient.rpc("get_student_test_report_distributions", { p_test_id: testId }),
+      supabaseClient.rpc("get_student_test_report_history", { p_test_id: testId })
+    ]);
+    if (distributionResult.error) throw distributionResult.error;
+    if (historyResult.error) throw historyResult.error;
+    reportDistributions = distributionResult.data || null;
+    reportHistory = Array.isArray(historyResult.data) ? historyResult.data : [];
+  }
+
+  function buildStudentReportElement() {
+    const report = document.createElement("article");
+    report.className = "formal-student-report";
+    const safe = value => escapeHtml(value == null ? "" : String(value));
+    const fmt = value => value == null || value === "" ? "" : formatNumber(value);
+    const date = value => {
+      if (!value) return "";
+      const raw = String(value);
+      const match = raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+      if (match) return match[1] + "/" + String(Number(match[2])).padStart(2,"0") + "/" + String(Number(match[3])).padStart(2,"0");
+      const parsed = new Date(value);
+      return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("ja-JP");
+    };
+    const overall = multiSubjectReport?.overall || {};
+    const subjectList = Array.isArray(multiSubjectReport?.subjects) ? multiSubjectReport.subjects : [];
+    const total = Number(overall.score || 0);
+    const max = Number(overall.max_score || test.max_score || 0);
+    const subjects = subjectList.map(row => {
+      const rank = row.student_rank == null ? "" : fmt(row.student_rank) + " / " + fmt(row.examinee_count);
+      return "<tr><td>" + safe(row.subject_name) + "</td><td>(" + fmt(row.max_score) + ")</td><td>" + fmt(row.score) + "</td><td>" + fmt(row.average_score) + "</td><td>" + fmt(row.standard_score) + "</td><td>" + rank + "</td></tr>";
+    }).join("");
+    const overallRank = overall.student_rank == null ? "" : fmt(overall.student_rank) + " / " + fmt(overall.examinee_count);
+    const subjectDistributions = Array.isArray(reportDistributions?.subjects) ? reportDistributions.subjects : [];
+    const panels = subjectDistributions.map(item => ({
+      title: item.subject_name,
+      max: Number(item.max_score || 0),
+      own: item.own_score == null ? null : Number(item.own_score),
+      buckets: Array.isArray(item.distribution) ? item.distribution : []
+    }));
+    const overallDist = reportDistributions?.overall;
+    if (overallDist) panels.push({
+      title: "総合",
+      max: Number(overallDist.max_score || max),
+      own: overallDist.own_score == null ? null : Number(overallDist.own_score),
+      buckets: Array.isArray(overallDist.distribution) ? overallDist.distribution : []
+    });
+    const distributionHtml = panels.map(panel => {
+      const buckets = panel.buckets.slice().sort((a,b) => Number(b.bucket_no)-Number(a.bucket_no));
+      const peak = Math.max(1, ...buckets.map(row => Number(row.count || 0)));
+      const rows = buckets.map(row => {
+        const n = Number(row.bucket_no);
+        const lo = Math.floor(n * panel.max / 10);
+        const hi = Math.ceil((n + 1) * panel.max / 10);
+        const count = Number(row.count || 0);
+        const ownBucket = panel.max > 0 && panel.own != null ? Math.min(9, Math.max(0, Math.floor(panel.own / panel.max * 10))) : -1;
+        const star = ownBucket === n ? "<span class='report-star'>★</span>" : "";
+        return "<tr><td class='range'>" + lo + " ～ " + hi + "</td><td class='count'>" + count + star + "</td><td class='bar-cell'><div class='report-bar-track'><i class='report-bar' style='width:" + (count / peak * 100) + "%'></i></div></td></tr>";
+      }).join("");
+      return "<section class='report-distribution'><div class='report-distribution-title'>【" + safe(panel.title) + "】</div><table class='report-dist-table'><thead><tr><th class='range'>得点</th><th class='count'>人数</th><th class='bar-cell'>0　20　40　60 (%)</th></tr></thead><tbody>" + rows + "</tbody></table></section>";
+    }).join("");
+    const subjectOrder = ["国語","数学","社会","理科","英語"];
+    const seenSubjects = new Set(subjectOrder);
+    subjectList.forEach(row => { if (row.subject_name && !seenSubjects.has(row.subject_name)) { subjectOrder.push(row.subject_name); seenSubjects.add(row.subject_name); } });
+    reportHistory = Array.isArray(reportHistory) ? reportHistory : [];
+    const historyRows = reportHistory.slice(0,4).map(row => {
+      const data = row.subjects || {};
+      const cells = subjectOrder.map(name => {
+        const item = data[name];
+        return "<td>" + (item?.standard_score == null ? "" : fmt(item.standard_score)) + "</td>";
+      }).join("");
+      const rank = row.overall?.student_rank == null ? "" : fmt(row.overall.student_rank) + " / " + fmt(row.overall.examinee_count);
+      return "<tr><td>" + date(row.test_date) + "</td><td class='history-name'>" + safe(row.name) + "<br>" + safe(row.class_name || "") + "</td>" + cells + "<td>" + (row.overall?.standard_score == null ? "" : fmt(row.overall.standard_score)) + "</td><td>" + rank + "</td></tr>";
+    });
+    while (historyRows.length < 4) historyRows.push("<tr class='report-history-empty'>" + new Array(subjectOrder.length + 4).fill("<td>&nbsp;</td>").join("") + "</tr>");
+    const identity = [
+      ["教場",""],["学年",student.grade || test.grade || ""],["クラス",student.class_name || test.class_name || ""],
+      ["氏名",student.name || ""],["性別",""],["在学校",student.school_name || ""]
+    ];
+    const identityHtml = identity.map(item => "<th>" + safe(item[0]) + "</th>").join("");
+    const identityValues = identity.map(item => "<td>" + safe(item[1]) + "</td>").join("");
+    report.innerHTML =
+      "<div class='report-issued'>" + date(new Date().toISOString()) + "　</div>" +
+      "<table class='report-identity'><thead><tr>" + identityHtml + "</tr></thead><tbody><tr>" + identityValues + "</tr></tbody></table>" +
+      "<div class='report-test-name'>テスト名　" + safe(test.name) + "</div>" +
+      "<div class='report-test-date'>実施日　" + date(test.test_date) + "</div>" +
+      "<div class='report-section-title'>●今回の成績</div>" +
+      "<table class='report-main-table'><thead><tr><th style='width:19%'>科目</th><th style='width:12%'>配点</th><th style='width:12%'>得点</th><th style='width:19%'>受験者平均点</th><th style='width:13%'>偏差値</th><th style='width:25%'>順位 / 受験者数</th></tr></thead><tbody>" +
+      subjects + "<tr class='total-row'><td>総合計</td><td>(" + fmt(max) + ")</td><td>" + fmt(total) + "</td><td>" + fmt(overall.average_score) + "</td><td>" + fmt(overall.standard_score) + "</td><td>" + overallRank + "</td></tr></tbody></table>" +
+      "<div class='report-section-title'>●度数分布表　（あなたの得点の位置を★で表示しています）</div>" +
+      "<div class='report-distribution-grid'>" + distributionHtml + "</div>" +
+      "<div class='report-history-title'>◆過去の成績推移（偏差値）◆</div>" +
+      "<table class='report-history-table'><thead><tr><th style='width:13%'>実施日</th><th style='width:25%'>テスト名称</th>" +
+      subjectOrder.map(name => "<th>" + safe(name) + "</th>").join("") +
+      "<th>総合</th><th style='width:13%'>位 / 人中</th></tr></thead><tbody>" + historyRows.join("") + "</tbody></table>" +
+      "<div class='report-footnote'>※過去に成績が公開されたテストのみ掲載しています。比較対象がない場合は空欄です。</div>";
+    return report;
   }
 
   async function downloadStudentReportCsv() {

@@ -216,7 +216,7 @@
     const identityHtml = identity.map(item => "<th>" + safe(item[0]) + "</th>").join("");
     const identityValues = identity.map(item => "<td>" + safe(item[1]) + "</td>").join("");
     report.innerHTML =
-      "<div class='report-issued'>" + date(new Date().toISOString()) + "　</div>" +
+      "<div class='report-issued'>" + new Date().toLocaleDateString("ja-JP", { year:"numeric", month:"long", day:"numeric", weekday:"long" }) + "</div>" +
       "<table class='report-identity'><thead><tr>" + identityHtml + "</tr></thead><tbody><tr>" + identityValues + "</tr></tbody></table>" +
       "<div class='report-test-name'>テスト名　" + safe(test.name) + "</div>" +
       "<div class='report-test-date'>実施日　" + date(test.test_date) + "</div>" +
@@ -228,8 +228,7 @@
       "<div class='report-history-title'>◆過去の成績推移（偏差値）◆</div>" +
       "<table class='report-history-table'><thead><tr><th style='width:13%'>実施日</th><th style='width:25%'>テスト名称</th>" +
       subjectOrder.map(name => "<th>" + safe(name) + "</th>").join("") +
-      "<th>総合</th><th style='width:13%'>位 / 人中</th></tr></thead><tbody>" + historyRows.join("") + "</tbody></table>" +
-      "<div class='report-footnote'>※過去に成績が公開されたテストのみ掲載しています。比較対象がない場合は空欄です。</div>";
+      "<th>総合</th><th style='width:13%'>位 / 人中</th></tr></thead><tbody>" + historyRows.join("") + "</tbody></table>";
     return report;
   }
 

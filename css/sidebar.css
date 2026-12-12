@@ -137,3 +137,12 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
 .app-sidebar-group-title[aria-expanded="true"] .app-sidebar-group-caret{transform:rotate(90deg)}.app-sidebar-group-items{padding:4px 0 0}.app-sidebar-group-items[hidden]{display:none}
 .app-sidebar-sub-link{display:flex;align-items:center;gap:10px;min-height:34px;padding:7px 10px 7px 17px;color:#303b45;text-decoration:none;font-size:13px;border-bottom:1px solid #edf0f2}.app-sidebar-sub-link:hover{background:#f1f5f8;color:#0b4b87}
 .app-sidebar-sub-arrow{width:0;height:0;flex:0 0 auto;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:5px solid #f28c28}
+
+/* Original square brand mark for Answer Upload System */
+body.has-app-sidebar .topbar .system-name{display:none!important}
+.app-topbar-brand{display:flex;align-items:center;gap:9px;flex:0 0 auto;margin-left:16px;color:#fff;line-height:1.12;white-space:nowrap}
+.app-brand-mark{display:block;width:38px;height:38px;flex:0 0 38px}
+.app-brand-copy{display:flex;flex-direction:column;gap:3px}
+.app-brand-copy strong{font-size:14px;font-weight:800;letter-spacing:.02em}
+.app-brand-copy small{font-size:9px;font-weight:700;letter-spacing:.16em;opacity:.82}
+@media(max-width:700px){.app-topbar-brand{gap:6px;margin-left:8px}.app-brand-mark{width:31px;height:31px;flex-basis:31px}.app-brand-copy strong{font-size:11px}.app-brand-copy small{font-size:8px}body.has-app-sidebar .topbar{padding-right:8px}#teacherName{display:none}}

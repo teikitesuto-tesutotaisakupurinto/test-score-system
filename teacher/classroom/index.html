@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google Classroom連携 - テスト成績システム</title>
+<link rel="stylesheet" href="/css/common.css?v=20261209-finalfix">
+<style>
+.classroom-main{max-width:1100px;margin:0 auto;padding:24px}
+.classroom-card{background:#fff;border:1px solid #d7dfe6;border-radius:8px;padding:22px;margin:16px 0}
+.classroom-heading{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.classroom-heading .material-symbols-rounded{font-size:32px;color:#1769aa}
+.classroom-status{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:6px;background:#f3f6f8;margin:14px 0}
+.classroom-dot{width:9px;height:9px;border-radius:50%;background:#98a2b3}
+.classroom-dot.connected{background:#159455}
+.classroom-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.classroom-btn{border:1px solid #1769aa;background:#1769aa;color:#fff;border-radius:5px;padding:10px 16px;font-size:14px;cursor:pointer}
+.classroom-btn.secondary{background:#fff;color:#34495e;border-color:#cbd5df}
+.classroom-btn:disabled{opacity:.55;cursor:not-allowed}
+.classroom-table{width:100%;border-collapse:collapse;margin-top:12px}
+.classroom-table th,.classroom-table td{padding:11px;border-bottom:1px solid #e5eaf0;text-align:left;font-size:13px}
+.classroom-table th{background:#f4f7f9}
+.classroom-message{font-size:13px;color:#536474;line-height:1.7;white-space:pre-wrap}
+.classroom-error{color:#b42318}
+@media(max-width:650px){.classroom-main{padding:12px}.classroom-card{padding:16px}.classroom-table{min-width:560px}.classroom-table-wrap{overflow:auto}}
+</style>
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+</head>
+<body>
+<header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="teacherName">-</span><button id="logoutButton" class="logout-button" type="button">ログアウト</button></header>
+<main class="classroom-main">
+ <div class="page-header"><h1>Google Classroom連携</h1></div>
+ <section class="classroom-card">
+  <div class="classroom-heading"><span class="material-symbols-rounded" aria-hidden="true">school</span><h2>Googleアカウント接続</h2></div>
+  <div id="connectionStatus" class="classroom-status"><span class="classroom-dot"></span><span>接続状態を確認しています...</span></div>
+  <div id="connectionEmail" class="classroom-message"></div>
+  <div class="classroom-actions">
+   <button id="connectButton" class="classroom-btn" type="button">Googleアカウントを接続</button>
+   <button id="disconnectButton" class="classroom-btn secondary" type="button" hidden>接続を解除</button>
+   <button id="refreshCoursesButton" class="classroom-btn secondary" type="button" hidden>クラス一覧を更新</button>
+  </div>
+  <p id="connectionMessage" class="classroom-message" role="status"></p>
+ </section>
+ <section id="coursesCard" class="classroom-card" hidden>
+  <h2>Google Classroomのクラス</h2>
+  <div class="classroom-table-wrap"><table class="classroom-table"><thead><tr><th>クラス名</th><th>セクション</th><th>教室コード</th><th>状態</th></tr></thead><tbody id="courseRows"></tbody></table></div>
+ </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/config.js?v=20261116"></script>
+<script src="/js/auth.js?v=20261212-classroom"></script>
+<script src="/js/teacher/classroom.js?v=20261212-classroom1"></script>
+<script src="/js/common-sidebar.js?v=20261212-classroom"></script>
+</body>
+</html>

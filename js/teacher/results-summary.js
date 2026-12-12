@@ -1530,14 +1530,11 @@ async function createStudentReportPdfBlob(row) {
   const report = buildStudentReportElement(row, reportData);
   // 元要素を画面外へ置くとhtml2canvasが空のキャンバスを返す環境がある。
   // 元ページ上では透明に置き、html2canvasの複製側だけを表示状態にして撮影する。
-  report.style.position = "fixed";
-  report.style.left = "0";
-  report.style.top = "0";
-  report.style.zIndex = "2147483647";
-  report.style.opacity = "0";
-  report.style.pointerEvents = "none";
-  report.style.display = "block";
-  report.style.visibility = "visible";
+  Object.assign(report.style, {
+    position: "relative", left: "0", top: "0", zIndex: "2147483647",
+    opacity: "1", pointerEvents: "none", display: "block",
+    visibility: "visible", background: "#ffffff"
+  });
   document.body.appendChild(report);
   try {
     if (document.fonts?.ready) await document.fonts.ready;
@@ -1545,11 +1542,38 @@ async function createStudentReportPdfBlob(row) {
     const worker = window.html2pdf().set({
       margin: 0,
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".teacher-individual-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "absolute", left: "0", top: "0", zIndex: "2147483647", opacity: "1", pointerEvents: "auto", visibility: "visible", display: "block", transform: "none", width: "794px", maxWidth: "none" }); } },
+      html2canvas: {
+        scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
+        scrollX: 0, scrollY: 0,
+        onclone: clonedDocument => {
+          clonedDocument.documentElement.classList.remove("app-auth-pending");
+          clonedDocument.body.style.visibility = "visible";
+          clonedDocument.body.style.background = "#ffffff";
+          const clonedReport = clonedDocument.querySelector(".teacher-individual-report");
+          if (clonedReport) Object.assign(clonedReport.style, {
+            position: "relative", left: "0", top: "0", zIndex: "2147483647",
+            opacity: "1", pointerEvents: "auto", visibility: "visible",
+            display: "block", transform: "none", width: "794px", maxWidth: "none",
+            background: "#ffffff", color: "#111111"
+          });
+        }
+      },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       pagebreak: { mode: ["css", "legacy"], avoid: [".report-distribution", ".report-history-table tr"] }
     }).from(report);
-    const blob = await worker.outputPdf("blob");
+    await worker.toCanvas();
+    const canvas = await worker.get("canvas");
+    if (!canvas || !canvas.width || !canvas.height) throw new Error("成績表の画像を生成できませんでした。");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("成績表の画像を読み取れませんでした。");
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let inkSamples = 0;
+    for (let i = 0; i < pixels.length; i += 32) {
+      if (pixels[i] < 245 || pixels[i + 1] < 245 || pixels[i + 2] < 245) inkSamples++;
+      if (inkSamples > 20) break;
+    }
+    if (inkSamples <= 20) throw new Error("成績表が白紙として検出されたため、PDF出力を中止しました。");
+    const blob = await worker.toPdf().outputPdf("blob");
     if (!(blob instanceof Blob) || blob.size < 1000) throw new Error("PDFの内容を生成できませんでした。");
     return blob;
   } finally {

@@ -1162,21 +1162,17 @@ async function renderQuestion() {
     '<button type="button" class="btn btn-primary" data-answer-page="' + Math.min(getAnswerPageCount() - 1, answerPageIndex + 1) + '" ' + (answerPageIndex >= getAnswerPageCount() - 1 ? 'disabled' : '') + '>次ページ</button>' +
     '<span class="bulk-mark-actions"><button type="button" class="score-button" data-bulk-mark="circle">一括 ○</button><button type="button" class="score-button" data-bulk-mark="x">一括 ×</button><button type="button" class="score-button" data-bulk-mark="triangle">一括 △</button></span>';
   answerTableWrap.appendChild(pageNav);
-  // 模範解答は生徒答案の一覧とは分離し、上部に小さく表示する。
-  const modelCard = await renderModelAnswer(question);
-  if (modelCard) answerTableWrap.appendChild(modelCard);
-
+  // 模範解答を必ず最左列に置き、その右側に照合済み生徒の答案枠を並べる。
   const grid = document.createElement("div");
   grid.className = "answer-grid";
-  const fragments = await Promise.all(pageAnswers.map((answer, offset) => createAnswerCard(answer, question, pageStart + offset)));
+  const modelCard = await renderModelAnswer(question);
+  if (modelCard) grid.appendChild(modelCard);
 
-
-  fragments.forEach(
-    card =>
-      grid.appendChild(
-        card
-      )
-  );
+  // 大きな答案画像を同時に大量展開しない。1人ずつ読み込み、画像欠落とメモリ負荷を防ぐ。
+  for (let offset = 0; offset < pageAnswers.length; offset++) {
+    const card = await createAnswerCard(pageAnswers[offset], question, pageStart + offset);
+    grid.appendChild(card);
+  }
 
 
   answerTableWrap.appendChild(
@@ -1221,77 +1217,17 @@ async function createAnswerCard(
     );
 
 
-  const head =
-    document.createElement(
-      "div"
-    );
-
-
-  head.className =
-    "answer-card-head";
-
-
-  const label =
-    document.createElement(
-      "span"
-    );
-
-
-  label.className =
-    "answer-label";
-
-
-  /*
-   * 生徒名・番号は出さない。
-   */
-
-  // 採点画面では生徒名・生徒番号を表示せず、答案番号だけで識別する。
-  label.textContent = `答案 ${String(index + 1).padStart(3, "0")}`;
-
-
-  const state =
-    document.createElement(
-      "span"
-    );
-
-
-  state.className =
-    "answer-state";
-
-
-  const existing =
-    findScore(
-      answer.id,
-      question.id
-    );
-
-
-  if (
-    existing?.status ===
-    "marked"
-  ) {
-
-    state.textContent =
-      "採点済み";
-
-
-    state.classList.add(
-      "marked"
-    );
-
-  } else {
-
-    state.textContent =
-      "未採点";
-
-  }
-
+  // 生徒名・答案番号・見出しは表示しない。必要な一括選択だけ枠の右上に置く。
+  const existing = findScore(answer.id, question.id);
+  const state = document.createElement("span");
+  state.className = "answer-state";
+  state.textContent = existing?.status === "marked" ? "採点済み" : "未採点";
+  if (existing?.status === "marked") state.classList.add("marked");
 
   const select = document.createElement("input");
   select.type = "checkbox";
-  select.className = "answer-select";
+  select.className = "answer-select answer-select-overlay";
   select.setAttribute("aria-label", "一括採点対象にする");
-  head.append(select, label, state);
 
 
   const imageArea =
@@ -1306,13 +1242,10 @@ async function createAnswerCard(
   imageArea.style.padding = "0";
 
 
-  imageArea.dataset.answerId =
-    answer.id;
-
-
-  imageArea.dataset.questionId =
-    question.id;
-
+  imageArea.dataset.answerId = answer.id;
+  imageArea.dataset.questionId = question.id;
+  imageArea.appendChild(select);
+  imageArea.style.height = "clamp(110px, 18vh, 170px)";
 
   imageArea.addEventListener("click", async event => {
     activeAnswerIndex = index;
@@ -1667,11 +1600,10 @@ async function createAnswerCard(
 
   const subtotal = document.createElement("div");
   subtotal.className = "subtotal-summary";
-  card.append(head, imageArea, score, subtotal, status);
+  card.append(imageArea, score, subtotal);
 
   card._subtotalElement = subtotal;
-  card._scoreState =
-    status;
+  card._scoreState = status;
 
 
   card._scoreInput =
@@ -1755,7 +1687,7 @@ async function renderAnswerImage(
     const image = document.createElement("img");
     image.src = data.signedUrl;
     image.alt = "答案";
-    await waitForImage(image);
+    await waitForMarkingImage(image);
 
     const template = templatePages.get(Number(question.pageNo));
     const rect = mapTemplateRectToImage(
@@ -1864,6 +1796,17 @@ function mapTemplateRectToImage(rect, templateWidth, templateHeight, imageWidth,
   return { x:x*sx, y:y*sy, width:width*sx, height:height*sy };
 }
 
+function waitForMarkingImage(image) {
+  return new Promise((resolve, reject) => {
+    if (image.complete && image.naturalWidth > 0) {
+      resolve(image);
+      return;
+    }
+    image.addEventListener("load", () => resolve(image), { once: true });
+    image.addEventListener("error", () => reject(new Error("答案画像の読み込みに失敗しました。ストレージの画像URLまたは保存状態を確認してください。")), { once: true });
+  });
+}
+
 function createCroppedImageElement(image, rect, alt = "答案画像") {
   const sx = Math.max(0, Math.floor(rect.x));
   const sy = Math.max(0, Math.floor(rect.y));
@@ -1877,13 +1820,16 @@ function createCroppedImageElement(image, rect, alt = "答案画像") {
   // cross-origin and taint a canvas even when the image itself displays.
   const frame = document.createElement("div");
   frame.className = "marking-crop-frame";
-  frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:100%;max-width:100%;aspect-ratio:${sw} / ${sh};background:#fff;`;
+  const maxFrameHeight = 160;
+  const fittedWidth = maxFrameHeight * sw / sh;
+  frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:min(100%, ${fittedWidth}px);max-width:100%;aspect-ratio:${sw} / ${sh};background:#fff;`;
 
   const cropped = document.createElement("img");
   cropped.src = image.currentSrc || image.src;
   cropped.alt = alt;
   cropped.draggable = false;
-  cropped.style.cssText = `position:absolute;max-width:none!important;width:${image.naturalWidth / sw * 100}%;height:${image.naturalHeight / sh * 100}%;left:${-sx / sw * 100}%;top:${-sy / sh * 100}%;`;
+  // 画像全体ではなく、指定された答案枠の部分だけを表示する。CSS側のmax-height制限も解除。
+  cropped.style.cssText = `position:absolute;display:block;max-width:none!important;max-height:none!important;width:${image.naturalWidth / sw * 100}%;height:${image.naturalHeight / sh * 100}%;left:${-sx / sw * 100}%;top:${-sy / sh * 100}%;object-fit:fill!important;`;
   frame.appendChild(cropped);
   return frame;
 }
@@ -1895,17 +1841,11 @@ async function renderModelAnswer(question) {
 
   const card = document.createElement("article");
   card.className = "answer-card model-answer-card";
-  const head = document.createElement("div");
-  head.className = "answer-card-head";
-  const label = document.createElement("span");
-  label.className = "answer-label";
-  label.textContent = "模範解答";
-  head.appendChild(label);
-
   const imageArea = document.createElement("div");
   imageArea.className = "answer-image-area";
   imageArea.style.cursor = "default";
-  card.append(head, imageArea);
+  imageArea.style.height = "clamp(110px, 18vh, 170px)";
+  card.appendChild(imageArea);
 
   try {
     const { data, error } = await DB.storage.from("test-files").createSignedUrl(model.file_path, 1800);

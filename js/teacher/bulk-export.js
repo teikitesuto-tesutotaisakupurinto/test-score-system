@@ -359,6 +359,7 @@
       </tbody></table>
       <div class="section-title">●度数分布表　<span>（あなたの得点の位置を★で表示しています）</span></div>
       <table class="distribution"><thead><tr><th>得点帯</th><th>人数</th><th>人数の割合（最大人数を100%）</th><th>本人</th></tr></thead><tbody>${distributionRows}</tbody></table>
+      <div class="distribution-scale"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
       <div class="history-title">◆あなたの過去の成績推移（偏差値）◆</div>
       <table class="history"><thead><tr><th>実施日</th><th>テスト名称</th><th>教科</th><th>得点</th><th>偏差値</th><th>順位／人数</th></tr></thead>
       <tbody><tr><td colspan="6">過去の確定成績はありません</td></tr></tbody></table>
@@ -400,6 +401,7 @@
       .school-report .distribution .own-bucket td{background:#fff0f0;font-weight:800}
       .school-report .distribution .own-bucket .bar{background:#d51f2a}
       .school-report .distribution .mine{color:#d51f2a;font-weight:800}
+      .school-report .distribution-scale{display:flex;justify-content:flex-end;gap:10%;font-size:7px;color:#667085;margin:-5px 8% 5px 28%}
       .school-report .distribution .mine{width:8%;text-align:center;color:#d00000;font-weight:800}
       .school-report .history-title{text-align:center;font-weight:800;font-size:11px;margin:7px 0 3px}
       .school-report .history th{font-size:8.5px}

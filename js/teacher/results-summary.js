@@ -1154,11 +1154,13 @@ function renderAnalysis() {
     const index = Math.min(9, Math.max(0, Math.floor(row.total / binWidth)));
     bins[index].count++;
   });
-  distributionAnalysis.innerHTML = "<table class='analysis-table'><thead><tr><th>得点範囲</th><th>人数</th><th>構成比</th><th>平均点</th></tr></thead><tbody>" +
+  const peakCount = Math.max(1, ...bins.map(bin => bin.count));
+  distributionAnalysis.innerHTML = "<div class='teacher-distribution'><div class='teacher-distribution-axis'><span>得点帯</span><span>人数</span><span>人数の割合（最大人数を100%）</span></div>" +
     bins.slice().reverse().map(bin => {
       const isMean = mean >= bin.low && (mean < bin.high || bin.high === bins[9].high);
-      return "<tr" + (isMean ? " class='mean-bin'" : "") + "><td>" + formatNumber(bin.low) + "～" + formatNumber(bin.high) + "点</td><td>" + bin.count + "人</td><td>" + (bin.count / rows.length * 100).toFixed(1) + "%</td><td>" + (isMean ? "← 平均 " + formatNumber(mean) + "点" : "—") + "</td></tr>";
-    }).join("") + "</tbody></table>";
+      const share = bin.count / peakCount * 100;
+      return "<div class='teacher-distribution-row" + (isMean ? " mean-bin" : "") + "'><span class='range'>" + formatNumber(bin.low) + "～" + formatNumber(bin.high) + "点" + (isMean ? " <b>← 平均</b>" : "") + "</span><span class='count'>" + bin.count + "人</span><span class='bar-track'><i style='width:" + share.toFixed(1) + "%'></i></span></div>";
+    }).join("") + "<div class='teacher-distribution-scale'><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>";
 
   const ranked = rows.filter(row => row.isFullyMarked).slice().sort((a,b)=>b.total-a.total);
   const groupSize = Math.max(1, Math.ceil(ranked.length * 0.27));

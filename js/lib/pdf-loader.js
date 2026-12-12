@@ -237,21 +237,16 @@
   async function pdfToPages(blob, scale = 2) {
     const pdf = await loadPdf(blob);
     const pages = new Array(pdf.numPages);
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < pdf.numPages) {
-        const index = cursor++;
-        const page = await renderPdfPage(pdf, index + 1, scale);
-        pages[index] = {
-          pageNo: index + 1,
-          blob: page.blob,
-          width: page.width,
-          height: page.height
-        };
-      }
-    };
-    // 同時描画数を3に制限し、ページ順を保ったまま並列化する。
-    await Promise.all(Array.from({ length: Math.min(3, pdf.numPages) }, worker));
+    // 大容量PDFのCanvasを同時生成しない。Chromebookのメモリ使用量を抑える。
+    for (let index = 0; index < pdf.numPages; index++) {
+      const page = await renderPdfPage(pdf, index + 1, scale);
+      pages[index] = {
+        pageNo: index + 1,
+        blob: page.blob,
+        width: page.width,
+        height: page.height
+      };
+    }
     return pages;
   }
 

@@ -37,18 +37,21 @@
     const dark=i=>{const p=i*4;return (px[p]*299+px[p+1]*587+px[p+2]*114)/1000<68;};
     for(let start=0;start<w*h;start++){
       if(seen[start]||!dark(start))continue;
-      let count=0;stack[count++]=start;seen[start]=1;
+      let stackSize=0,componentSize=0;stack[stackSize++]=start;seen[start]=1;
       let x0=w,y0=h,x1=0,y1=0;
-      while(count){
-        const q=stack[--count],x=q%w,y=(q/w)|0;
+      while(stackSize){
+        const q=stack[--stackSize],x=q%w,y=(q/w)|0;componentSize++;
         if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-        const n=[x?q-1:-1,x+1<w?q+1:-1,y?q-w:-1,y+1<h?q+w:-1];
-        for(const z of n)if(z>=0&&!seen[z]&&dark(z)){seen[z]=1;stack[count++]=z;}
+        let z;
+        if(x>0){z=q-1;if(!seen[z]&&dark(z)){seen[z]=1;stack[stackSize++]=z;}}
+        if(x+1<w){z=q+1;if(!seen[z]&&dark(z)){seen[z]=1;stack[stackSize++]=z;}}
+        if(y>0){z=q-w;if(!seen[z]&&dark(z)){seen[z]=1;stack[stackSize++]=z;}}
+        if(y+1<h){z=q+w;if(!seen[z]&&dark(z)){seen[z]=1;stack[stackSize++]=z;}}
       }
       const bw=x1-x0+1,bh=y1-y0+1;
       if(bw<minSize||bh<minSize||bw>maxSize||bh>maxSize)continue;
       const aspect=bw/bh;if(aspect<.68||aspect>1.46)continue;
-      const fill=count/(bw*bh);if(fill<.70)continue;
+      const fill=componentSize/(bw*bh);if(fill<.70)continue;
       const cx=(x0+x1)/2,cy=(y0+y1)/2,left=cx<w/2,top=cy<h/2;
       if((left?cx>w*.34:cx<w*.66)||(top?cy>h*.34:cy<h*.66))continue;
       const corner=top?(left?0:1):(left?3:2),distance=Math.hypot((cx-(left?0:w))/w,(cy-(top?0:h))/h);

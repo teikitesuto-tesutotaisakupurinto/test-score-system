@@ -235,12 +235,16 @@ function setupEvents() {
 }
 
 
+function resultsAreAvailable() {
+  return !!currentTest && rows.length > 0;
+}
+
 function resultsAreComplete() {
-  return rows.length > 0 && rows.every(row => row.isFullyMarked);
+  return resultsAreAvailable() && rows.every(row => row.isFullyMarked);
 }
 
 async function downloadTeacherSummaryPdf() {
-  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、正式な総括PDFは出力できません。", true); return; }
+  if (!resultsAreAvailable()) { setStatus("PDFにする集計結果がありません。", true); return; }
 
   const button = document.getElementById("downloadPdfButton");
   if (!rows.length || !currentTest) {
@@ -296,6 +300,7 @@ function buildTeacherSummaryReport() {
     const subjectCells = row.subjectResults.map(item => "<td class=\"num\">" + (item.hasAnswer ? formatNumber(item.score) + " / " + formatNumber(item.maxScore) : "未受験") + "</td>").join("");
     return "<tr><td>" + safe(row.student.student_no) + "</td><td class=\"name\">" + safe(row.student.name) + "</td>" + subjectCells + "<td class=\"num strong\">" + formatNumber(row.total) + " / " + formatNumber(row.maxScore) + "</td><td class=\"num\">" + row.percentage.toFixed(1) + "%</td><td class=\"num\">" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td><td class=\"num\">" + row.rank + "</td></tr>";
   }).join("");
+  const incompleteCount = rows.filter(row => !row.isFullyMarked).length;
   const issued = new Date().toLocaleDateString("ja-JP");
   report.innerHTML = `
     <style>
@@ -326,6 +331,7 @@ function buildTeacherSummaryReport() {
       <div class="eyebrow">成績資料</div>
       <h1>テスト結果総括表</h1>
       <div class="meta"><span>テスト：${safe(currentTest.name)}</span><span>教科：${safe(currentTest.subject)}　学年：${safe(currentTest.grade)}　クラス：${safe(currentTest.class_name)}</span><span>発行日：${issued}</span></div>
+      <div style="font-size:9px;margin:3px 0 5px;color:${incompleteCount ? "#9a3412" : "#166534"}">${incompleteCount ? "暫定集計：採点未完了 " + incompleteCount + " 名を含みます。" : "採点完了済みの確定集計です。"}</div>
       <div class="stats">
         <div class="stat best"><div class="best-word">BEST</div><div class="stat-label">平均点</div><div class="stat-value">${formatNumber(average)}点</div></div>
         <div class="stat"><div class="stat-label">受験者数</div><div class="stat-value">${rows.length}名</div></div>
@@ -409,25 +415,16 @@ async function loadTests() {
     );
 
 
-  if (
-    requested &&
-    tests.some(
-      test =>
-        test.id ===
-        requested
-    )
-  ) {
+  const selectedTest = requested && tests.some(test => test.id === requested)
+    ? requested
+    : (tests[0]?.id || "");
 
-    testId =
-      requested;
-
-
-    testSelect.value =
-      requested;
-
-
+  if (selectedTest) {
+    testId = selectedTest;
+    testSelect.value = selectedTest;
     await loadResults();
-
+  } else {
+    setStatus("登録されているテストがありません。");
   }
 
 }
@@ -807,7 +804,9 @@ function buildRows(answerSheets) {
   const studentMap = new Map(students.map(student => [student.id, student]));
   const scoreMap = new Map();
   scores.forEach(score => {
-    if (score.status === "marked") scoreMap.set(score.answer_sheet_id + ":" + score.layout_box_id, Number(score.score) || 0);
+    if (["marked", "published"].includes(String(score.status || "").toLowerCase())) {
+      scoreMap.set(score.answer_sheet_id + ":" + score.layout_box_id, Number(score.score) || 0);
+    }
   });
 
   const answerMapByStudent = new Map();
@@ -1323,7 +1322,7 @@ async function downloadIndividualStudentReport(index) {
 ========================================================= */
 
 async function exportExcel() {
-  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、Excelは出力できません。", true); return; }
+  if (!resultsAreAvailable()) { setStatus("Excelにする集計結果がありません。", true); return; }
 
   const button = document.getElementById("downloadExcelButton");
   if (!rows.length || !currentTest) {
@@ -1370,25 +1369,46 @@ async function exportExcel() {
       count: bin.count
     }));
 
+    const rankedForAnalysis = [...rows].filter(row => row.isFullyMarked).sort((a,b) => b.total - a.total);
+    const groupSize = Math.max(1, Math.ceil(rankedForAnalysis.length * 0.27));
+    const upperGroup = rankedForAnalysis.slice(0, groupSize);
+    const lowerGroup = rankedForAnalysis.slice(-groupSize);
     const questionStats = boxes.map((box, index) => {
       const values = rows.map(row => Number(row.questionScores[index]) || 0);
       const qAverage = values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
-      const pointValue = box.points && typeof box.points === "object" ? (box.points.value ?? box.points.points ?? box.points.score ?? box.points.max_points) : box.points;
-      const qMax = Number(pointValue) || 0;
+      const qMax = readSummaryBoxPoints(box.points);
+      let correct = 0, wrong = 0, blank = 0, partial = 0;
+      rows.forEach(row => {
+        const subjectId = box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__");
+        const answer = row.answersBySubject.get(subjectId);
+        const saved = answer && scores.find(score => score.answer_sheet_id === answer.id && score.layout_box_id === box.id &&
+          ["marked", "published"].includes(String(score.status || "").toLowerCase()));
+        if (!saved) blank++;
+        else if (qMax > 0 && Number(saved.score) >= qMax) correct++;
+        else if (Number(saved.score) <= 0) wrong++;
+        else partial++;
+      });
+      const groupRate = group => {
+        if (!group.length || qMax <= 0) return 0;
+        return group.reduce((sum, row) => sum + (Number(row.questionScores[index]) || 0) / qMax, 0) / group.length;
+      };
+      const discrimination = rankedForAnalysis.length >= 4 ? (groupRate(upperGroup) - groupRate(lowerGroup)) * 100 : null;
       return {
         label: box.label || ("問" + (index + 1)),
+        major: Number(box.major_no) > 0 ? "大問" + box.major_no : "未分類",
         max: qMax,
         average: qAverage,
         rate: qMax > 0 ? qAverage / qMax * 100 : 0,
         highest: values.length ? Math.max(...values) : 0,
         lowest: values.length ? Math.min(...values) : 0,
-        full: values.filter(value => qMax > 0 && value >= qMax).length,
-        zero: values.filter(value => value === 0).length
+        full: correct,
+        correct, wrong, blank, partial,
+        discrimination
       };
     });
 
     const summary = workbook.addWorksheet("結果総括表", { views: [{ state: "frozen", ySplit: 4 }] });
-    summary.columns = [{ width: 23 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 13 }];
+    summary.columns = [{ width: 15 }, { width: 17 }, { width: 12 }, { width: 12 }, { width: 14 }, { width: 12 }, { width: 12 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 12 }, { width: 13 }];
     summary.mergeCells("A1:M1");
     summary.getCell("A1").value = "テスト結果総括表";
     summary.getCell("A1").font = { bold: true, size: 20, color: { argb: "FFFFFFFF" } };
@@ -1398,7 +1418,8 @@ async function exportExcel() {
     summary.mergeCells("A2:M2");
     summary.getCell("A2").value = "テスト名：" + (currentTest.name || "") + "　教科：" + (currentTest.subject || "") + "　学年：" + (currentTest.grade || "") + "　クラス：" + (currentTest.class_name || "");
     summary.mergeCells("A3:M3");
-    summary.getCell("A3").value = "受験者数：" + rows.length + "名　満点：" + formatNumber(maxScore) + "点　作成日：" + new Date().toLocaleDateString("ja-JP");
+    const incompleteCount = rows.filter(row => !row.isFullyMarked).length;
+    summary.getCell("A3").value = "受験者数：" + rows.length + "名　満点：" + formatNumber(maxScore) + "点　採点未完了：" + incompleteCount + "名　作成日：" + new Date().toLocaleDateString("ja-JP");
 
     summary.getCell("A2").font = { bold: true, size: 11, color: { argb: "FF263746" } };
     summary.getCell("A3").font = { size: 10, color: { argb: "FF526273" } };
@@ -1434,7 +1455,7 @@ async function exportExcel() {
 
     summary.getCell("A9").value = "得点分布表";
     summary.getCell("A9").font = { bold: true, size: 13 };
-    ["得点範囲", "人数", "構成比"].forEach((value, index) => {
+    ["得点範囲", "人数", "構成比", "平均点位置"].forEach((value, index) => {
       const cell = summary.getCell(10, index + 1);
       cell.value = value;
       cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -1446,13 +1467,15 @@ async function exportExcel() {
       summary.getCell(rowNo, 2).value = bin.count;
       summary.getCell(rowNo, 3).value = rows.length ? bin.count / rows.length : 0;
       summary.getCell(rowNo, 3).numFmt = "0.0%";
+      const meanBin = average >= bin.lower && (average < bin.upper || index === distribution.length - 1);
+      summary.getCell(rowNo, 4).value = meanBin ? "← 平均 " + formatNumber(average) + "点" : "";
     });
 
-    summary.getCell("A23").value = "設問別分析";
+    summary.getCell("A23").value = "大問・設問別分析（正答・誤答・無答・識別指数）";
     summary.getCell("A23").font = { bold: true, size: 13 };
     summary.mergeCells("A5:E5");
     summary.mergeCells("A9:C9");
-    summary.mergeCells("A23:H23");
+    summary.mergeCells("A23:L23");
     [["A5:E5", 5], ["A9:C9", 9], ["A23:H23", 23]].forEach(([range, rowNo]) => {
       const cell = summary.getCell("A" + rowNo);
       cell.font = { bold: true, size: 12, color: { argb: "FF174A70" } };
@@ -1460,7 +1483,7 @@ async function exportExcel() {
       cell.alignment = { vertical: "middle" };
       summary.getRow(rowNo).height = 24;
     });
-    const questionHeaders = ["設問", "配点", "平均点", "平均得点率", "最高点", "最低点", "満点者", "0点者"];
+    const questionHeaders = ["大問", "設問", "配点", "平均点", "平均得点率", "最高点", "最低点", "正答者", "誤答者", "無答者", "部分点", "識別指数"];
     questionHeaders.forEach((value, index) => {
       const cell = summary.getCell(24, index + 1);
       cell.value = value;
@@ -1469,9 +1492,9 @@ async function exportExcel() {
     });
     questionStats.forEach((item, index) => {
       const rowNo = 25 + index;
-      [item.label, item.max, Number(item.average.toFixed(2)), item.rate / 100, item.highest, item.lowest, item.full, item.zero]
+      [item.major, item.label, item.max, Number(item.average.toFixed(2)), item.rate / 100, item.highest, item.lowest, item.correct, item.wrong, item.blank, item.partial, item.discrimination == null ? "—" : Number(item.discrimination.toFixed(1))]
         .forEach((value, col) => { summary.getCell(rowNo, col + 1).value = value; });
-      summary.getCell(rowNo, 4).numFmt = "0.0%";
+      summary.getCell(rowNo, 5).numFmt = "0.0%";
     });
     [10, 24].forEach(rowNo => {
       summary.getRow(rowNo).height = 24;
@@ -1502,7 +1525,7 @@ async function exportExcel() {
 
 
     const roster = workbook.addWorksheet("個人成績一覧", { views: [{ state: "frozen", ySplit: 1, xSplit: 2 }] });
-    const rosterHeaders = ["順位", "生徒番号", "氏名", ...boxes.map((box, index) => box.label || ("問" + (index + 1))), "合計点", "満点", "得点率", "全体偏差値", "市区町村偏差値", "学校偏差値"];
+    const rosterHeaders = ["順位", "生徒番号", "氏名", ...boxes.map((box, index) => box.label || ("問" + (index + 1))), "合計点", "満点", "得点率", "全体偏差値", "市区町村偏差値", "学校偏差値", "採点状況"];
     roster.columns = rosterHeaders.map((header, index) => ({ header, key: "c" + index, width: index < 3 ? 18 : 13 }));
     const headerRow = roster.getRow(1);
     headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -1512,7 +1535,8 @@ async function exportExcel() {
       roster.addRow([
         row.rank, row.student.student_no || "", row.student.name || "",
         ...row.questionScores, row.total, row.maxScore, row.percentage / 100,
-        row.standardScoreOverall, row.standardScoreMunicipality, row.standardScoreSchool
+        row.standardScoreOverall, row.standardScoreMunicipality, row.standardScoreSchool,
+        row.isFullyMarked ? "採点完了" : "暫定・未完了"
       ]);
     });
     roster.eachRow((row, rowNumber) => {
@@ -1574,7 +1598,7 @@ async function exportExcel() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus("Excelを出力しました。");
+    setStatus((rows.some(row => !row.isFullyMarked) ? "暫定集計Excelを出力しました。未完了者：" + rows.filter(row => !row.isFullyMarked).length + "名。" : "Excelを出力しました。") + " 個人成績・問題別得点一覧・得点分布・設問分析を収録しています。");
   } catch (error) {
     console.error("Excel export:", error);
     setStatus(error.message || "Excelを作成できませんでした。", true);
@@ -1655,7 +1679,7 @@ async function injectNativeSummaryCharts(workbookBuffer, ranges) {
 ========================================================= */
 
 function exportCsv() {
-  if (!resultsAreComplete()) { setStatus("成績処理が未完了の生徒がいるため、CSVは出力できません。", true); return; }
+  if (!resultsAreAvailable()) { setStatus("CSVにする集計結果がありません。", true); return; }
 
 
   if (!rows.length) {

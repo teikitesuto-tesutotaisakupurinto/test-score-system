@@ -100,12 +100,9 @@
         ".report-dist-table th{background:#56b8d6;border:1px solid #333;font-size:7px;padding:.5mm .3mm;text-align:center}",
         ".report-dist-table td{border:1px solid #555;font-size:7px;padding:.35mm .5mm;height:3.7mm;text-align:center;line-height:1.1}",
         ".report-dist-table .range{width:25%}.report-dist-table .count{width:13%}.report-dist-table .bar-cell{width:62%;text-align:left}",
-        ".report-bar-track{height:2.2mm;width:100%;position:relative;background:repeating-linear-gradient(to right,transparent 0,transparent calc(25% - .3px),#aab2b9 calc(25% - .3px),#aab2b9 25%);border-left:1px solid #333}",
+        ".report-bar-track{height:2.2mm;width:100%;position:relative;background:repeating-linear-gradient(to right,transparent 0,transparent calc(10% - .3px),#aab2b9 calc(10% - .3px),#aab2b9 10%);border-left:1px solid #333}",
         ".report-bar{height:1.7mm;background:#1644cf;display:block;min-width:0}",
-        ".report-own-bucket td{background:#fff2f2;font-weight:800}",
-        ".report-own-bucket .report-bar{background:#d51f2a}",
-        ".report-dist-axis{display:flex;justify-content:space-between;font-size:6px;font-weight:500;line-height:1.2;margin-top:.5mm}",
-        ".report-dist-axis span{white-space:nowrap}",
+        ".report-dist-axis{display:flex;justify-content:space-between;font-size:5.2px;font-weight:500;line-height:1.2;white-space:nowrap}",
         ".report-star{color:#d11b22;font-weight:900;margin-left:1mm;font-size:8px}",
         ".report-history-title{text-align:center;font-size:11px;font-weight:800;margin:3mm 0 1.5mm}",
         ".report-history-table{width:100%;border-collapse:collapse;table-layout:fixed}",
@@ -188,9 +185,9 @@
         const count = Number(row.count || 0);
         const ownBucket = panel.max > 0 && panel.own != null ? Math.min(9, Math.max(0, Math.floor(panel.own / panel.max * 10))) : -1;
         const isOwn = ownBucket === n;
-        const star = isOwn ? "<span class='report-star'>★ あなた</span>" : "";
+        const star = isOwn ? "<span class='report-star'>★</span>" : "";
         const barWidth = count > 0 ? Math.max(2, count / peak * 100) : 0;
-        return "<tr" + (isOwn ? " class='report-own-bucket'" : "") + "><td class='range'>" + lo + " ～ " + hi + "</td><td class='count'>" + count + star + "</td><td class='bar-cell'><div class='report-bar-track'><i class='report-bar' style='width:" + barWidth + "%'></i></div></td></tr>";
+        return "<tr><td class='range'>" + lo + " ～ " + hi + "</td><td class='count'>" + count + star + "</td><td class='bar-cell'><div class='report-bar-track'><i class='report-bar' style='width:" + barWidth + "%'></i></div></td></tr>";
       }).join("");
       return "<section class='report-distribution'><div class='report-distribution-title'>【" + safe(panel.title) + "】</div><table class='report-dist-table'><thead><tr><th class='range'>得点</th><th class='count'>人数</th><th class='bar-cell'>0　20　40　60 (%)</th></tr></thead><tbody>" + rows + "</tbody></table></section>";
     }).join("");

@@ -27,6 +27,8 @@ let scores = [];
 
 let rows = [];
 
+let testSubjects = [];
+
 
 function readSummaryBoxPoints(value) {
   if (value && typeof value === "object") {

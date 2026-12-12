@@ -65,14 +65,18 @@
       showError("成績表PDFの作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
       return;
     }
+    let report = null;
     if (button) {
       button.disabled = true;
       button.textContent = "成績表を作成しています...";
     }
-    if (!multiSubjectReport) await loadMultiSubjectReport();
-    const report = buildStudentReportElement();
-    document.body.appendChild(report);
     try {
+      if (!multiSubjectReport) await loadMultiSubjectReport();
+      if (!multiSubjectReport?.overall) {
+        throw new Error("成績データを取得できませんでした。テストの公開状態と生徒アカウントの紐づけを確認してください。");
+      }
+      report = buildStudentReportElement();
+      document.body.appendChild(report);
       const safeName = String(test.name || "成績表").replace(/[\\/:*?"<>|]/g, "_");
       await window.html2pdf().set({
         margin: 0,
@@ -84,16 +88,15 @@
       }).from(report).save();
     } catch (error) {
       console.error("student report pdf:", error);
-      showError("成績表PDFを作成できませんでした。");
+      showError(error?.message || "成績表PDFを作成できませんでした。");
     } finally {
-      report.remove();
+      report?.remove();
       if (button) {
         button.disabled = false;
         button.textContent = "成績表PDFダウンロード";
       }
     }
   }
-
 
   function downloadStudentReportCsv() {
     const report = multiSubjectReport;
@@ -269,7 +272,7 @@
       }
 
 
-      await Promise.all([loadMultiSubjectReport(), loadAnswer(), loadPreviousComparison(), loadStandardScores()]);
+      await Promise.all([loadMultiSubjectReport(), loadAnswer(), loadStandardScores()]);
       renderSummary();
 
 
@@ -296,107 +299,77 @@
   ======================================================= */
 
   async function loadTest() {
+    // 生徒向け公開テストRPCを正とし、testsテーブルの直接参照がRLSで拒否されても
+    // 本人に公開されているテスト名・教科・学年を表示できるようにする。
+    const { data: visibleTests, error: visibleError } =
+      await supabaseClient.rpc("get_student_visible_tests");
+    if (visibleError) throw visibleError;
 
-    const {
-      data,
-      error
-    } =
-      await supabaseClient
-        .from(
-          "tests"
-        )
-        .select(
-          `
-          id,
-          name,
-          subject,
-          grade,
-          class_name,
-          test_date,
-          max_score,
-          results_published,
-          results_published_at,
-          student_report_download_enabled
-          `
-        )
-        .eq(
-          "id",
-          testId
-        )
-        .eq(
-          "results_published",
-          true
-        )
-        .maybeSingle();
-
-
-    if (error) {
-
-      throw error;
-
-    }
-
-
-    if (!data) {
-
-      showError(
-        "このテストの成績はまだ公開されていません。"
-      );
-
-
+    const visible = (visibleTests || []).find(row => String(row.id) === String(testId));
+    if (!visible || visible.results_published !== true) {
+      setText("testName", "成績を表示できません");
+      setText("testMeta", "");
+      showError("このテストは現在の生徒アカウントに公開されていません。ログイン中の生徒情報と答案の登録先を確認してください。");
       return false;
-
     }
 
+    test = {
+      ...visible,
+      student_report_download_enabled: true
+    };
 
-    test =
-      data;
+    // ダウンロード許可は、直接取得できる場合のみ設定値で上書きする。
+    const { data: testRecord, error: testError } = await supabaseClient
+      .from("tests")
+      .select("id,name,subject,grade,class_name,test_date,max_score,results_published,results_published_at,student_report_download_enabled")
+      .eq("id", testId)
+      .eq("results_published", true)
+      .maybeSingle();
+    if (!testError && testRecord) test = { ...test, ...testRecord };
 
     const reportDownloadButton = document.getElementById("downloadPdfButton");
     if (reportDownloadButton) {
-      reportDownloadButton.hidden = data.student_report_download_enabled === false;
+      reportDownloadButton.hidden = test.student_report_download_enabled === false;
     }
 
-    setText(
-      "testName",
-      test.name ||
-      ""
-    );
-
-
-    setText(
-      "testMeta",
-      [
-        test.subject
-          ? `教科：${test.subject}`
-          : "",
-
-        test.grade
-          ? `学年：${test.grade}`
-          : "",
-
-        test.class_name
-          ? `クラス：${test.class_name}`
-          : "",
-
-        test.results_published_at
-          ? `公開：${formatDate(
-              test.results_published_at
-            )}`
-          : ""
-
-      ]
-        .filter(Boolean)
-        .join(
-          " ／ "
-        )
-    );
-
-
+    setText("testName", test.name || "テスト名未設定");
+    setText("testMeta", [
+      test.subject ? "教科：" + test.subject : "",
+      test.grade ? "学年：" + test.grade : "",
+      test.class_name ? "クラス：" + test.class_name : "",
+      test.test_date ? "実施日：" + formatDate(test.test_date) : "",
+      test.results_published_at ? "公開：" + formatDate(test.results_published_at) : ""
+    ].filter(Boolean).join(" ／ "));
     return true;
-
   }
 
+  function showError(message) {
+    const main = document.querySelector(".student-main");
+    if (!main) {
+      console.error(message);
+      return;
+    }
+    let notice = document.getElementById("studentResultError");
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = "studentResultError";
+      notice.setAttribute("role", "alert");
+      notice.style.cssText = "margin:0 0 14px;padding:12px 15px;border:1px solid #e5a5a5;border-radius:8px;background:#fff4f2;color:#9b2525;font-size:13px;line-height:1.7;white-space:pre-wrap";
+      const header = main.querySelector(".page-header");
+      if (header?.nextSibling) main.insertBefore(notice, header.nextSibling);
+      else main.prepend(notice);
+    }
+    notice.textContent = String(message || "処理に失敗しました。");
+  }
+
+  function showNoResult() {
+    const card = document.getElementById("markedAnswerCard");
+    const container = document.getElementById("markedPages");
+    if (card) card.classList.remove("hidden-before-publish");
+    if (container) {
+      container.innerHTML = '<div class="empty-state">このテストの採点済み答案はまだ登録されていません。</div>';
+    }
+  }
 
   /* =======================================================
      ANSWER
@@ -453,11 +426,8 @@
 
 
     if (!data) {
-
       showNoResult();
-
       return;
-
     }
 
 

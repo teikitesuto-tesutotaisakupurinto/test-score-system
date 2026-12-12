@@ -414,8 +414,7 @@
       test.subject ? "教科：" + test.subject : "",
       test.grade ? "学年：" + test.grade : "",
       test.class_name ? "クラス：" + test.class_name : "",
-      test.test_date ? "実施日：" + formatDate(test.test_date) : "",
-      test.results_published_at ? "公開：" + formatDate(test.results_published_at) : ""
+      test.test_date ? "実施日：" + formatDate(test.test_date) : ""
     ].filter(Boolean).join(" ／ "));
     return true;
   }

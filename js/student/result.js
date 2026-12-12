@@ -1054,19 +1054,23 @@
 
     const answerBoxes = boxes.filter(box =>
       ["answer", "minor"].includes(String(box.box_role || "answer").toLowerCase()) &&
-      !["QR", "氏名", "生徒番号", "小計", "合計"].includes(String(box.label || ""))
+      !["QR", "氏名", "生徒番号", "小計", "合計", "総計"].includes(String(box.label || ""))
     );
-    if (!answerBoxes.length) {
+    const scoreBoxes = boxes.filter(box =>
+      ["subtotal", "total"].includes(String(box.box_role || "").toLowerCase())
+    );
+    if (!answerBoxes.length && !scoreBoxes.length) {
       container.innerHTML = '<div class="empty-state">採点対象の解答欄がありません。</div>';
       return;
     }
 
     const pageByNo = new Map(pages.map(page => [Number(page.page_no), page]));
-    const pageNos = [...new Set(answerBoxes.map(box => Number(box.page_no)))].sort((a,b) => a-b);
+    const pageNos = [...new Set([...answerBoxes, ...scoreBoxes].map(box => Number(box.page_no)))].sort((a,b) => a-b);
 
     for (const pageNo of pageNos) {
       const page = pageByNo.get(pageNo);
       const pageBoxes = answerBoxes.filter(box => Number(box.page_no) === pageNo);
+      const pageScoreBoxes = scoreBoxes.filter(box => Number(box.page_no) === pageNo);
       const wrapper = document.createElement("section");
       wrapper.className = "student-answer-full-page";
       wrapper.style.cssText = "margin:0 0 18px;padding:12px;border:1px solid #d9dee3;border-radius:8px;background:#fff;max-width:980px;";
@@ -1156,6 +1160,48 @@
             overlay.style.fontSize = Math.max(8,Math.min(displayWidth,displayHeight)*0.85)+"px";
             frame.appendChild(overlay);
           }
+        }
+        // 小計・総計は解答欄の採点とは別に、答案上の専用枠へ合算点を表示する。
+        for (const box of pageScoreBoxes) {
+          const rect = mapStudentCropRect(box, page);
+          const left = rect.x / pageWidth;
+          const top = rect.y / pageHeight;
+          const width = rect.width / pageWidth;
+          const height = rect.height / pageHeight;
+          if (![left,top,width,height].every(Number.isFinite) ||
+              left < 0 || top < 0 || width <= 0 || height <= 0 ||
+              left + width > 1.005 || top + height > 1.005) {
+            console.warn("小計・総計枠がページ範囲外のため表示をスキップ:", box.label, rect, pageWidth, pageHeight);
+            continue;
+          }
+          const value = calculateConfiguredBoxScore(box);
+          if (value == null || !Number.isFinite(Number(value))) continue;
+          const overlay = document.createElement("div");
+          overlay.className = "student-score-box-overlay";
+          overlay.textContent = formatNumber(value);
+          overlay.setAttribute("aria-label", String(box.label || (box.box_role === "total" ? "総計" : "小計")) + " " + formatNumber(value) + "点");
+          overlay.style.cssText = [
+            "position:absolute",
+            "z-index:6",
+            "pointer-events:none",
+            "display:flex",
+            "align-items:center",
+            "justify-content:center",
+            "box-sizing:border-box",
+            "overflow:hidden",
+            "left:" + (left * 100) + "%",
+            "top:" + (top * 100) + "%",
+            "width:" + (width * 100) + "%",
+            "height:" + (height * 100) + "%",
+            "color:#d00000",
+            "font-family:'Yu Gothic',Meiryo,sans-serif",
+            "font-weight:800",
+            "font-size:clamp(9px," + (Math.min(width * frame.clientWidth, height * frame.clientHeight) * 0.72) + "px,42px)",
+            "line-height:1",
+            "white-space:nowrap",
+            "text-align:center"
+          ].join(";");
+          frame.appendChild(overlay);
         }
       } catch (error) {
         console.error("student full answer render:",pageNo,error);

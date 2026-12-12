@@ -1798,8 +1798,9 @@ function mapTemplateRectToImage(rect, templateWidth, templateHeight, imageWidth,
 
 function waitForMarkingImage(image) {
   return new Promise((resolve, reject) => {
-    if (image.complete && image.naturalWidth > 0) {
-      resolve(image);
+    if (image.complete) {
+      if (image.naturalWidth > 0) resolve(image);
+      else reject(new Error("答案画像の読み込みに失敗しました。ストレージの画像URLまたは保存状態を確認してください。"));
       return;
     }
     image.addEventListener("load", () => resolve(image), { once: true });

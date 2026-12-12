@@ -1420,7 +1420,7 @@ async function buildTeacherStudentReportData(row) {
 
 function buildStudentReportElement(row, data) {
   const report = document.createElement("article");
-  report.className = "formal-student-report";
+  report.className = "teacher-individual-report formal-student-report";
   report.style.cssText = "width:794px;min-height:1123px;padding:30px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box";
   const safe = value => escapeHtml(value == null ? "" : String(value));
   const fmt = value => value == null || value === "" ? "" : formatNumber(value);
@@ -1543,11 +1543,11 @@ async function createStudentReportPdfBlob(row) {
     if (document.fonts?.ready) await document.fonts.ready;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const worker = window.html2pdf().set({
-      margin: [4, 5, 5, 5],
+      margin: 0,
       image: { type: "jpeg", quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".teacher-individual-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "absolute", left: "0", top: "0", zIndex: "2147483647", opacity: "1", pointerEvents: "auto", visibility: "visible", display: "block", transform: "none", width: "794px", maxWidth: "none" }); } },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      pagebreak: { mode: ["css", "legacy"] }
+      pagebreak: { mode: ["css", "legacy"], avoid: [".report-distribution", ".report-history-table tr"] }
     }).from(report);
     const blob = await worker.outputPdf("blob");
     if (!(blob instanceof Blob) || blob.size < 1000) throw new Error("PDFの内容を生成できませんでした。");

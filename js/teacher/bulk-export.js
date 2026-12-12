@@ -338,14 +338,9 @@
       const actualIndex=9-index;
       const mine=Math.min(9,Math.max(0,Math.floor((Number(row.total)||0)/Math.max(1,Number(row.maxScore)||1)*10)));
       const bar=Math.round(item.count/peak*100);
-      return '<tr><td class="range">'+fmt(item.low)+' ～ '+fmt(item.high)+'</td><td class="num">'+item.count+'</td><td class="bar-cell"><span class="bar" style="width:'+bar+'%"></span></td><td class="mine">'+(actualIndex===mine?'★':'')+'</td></tr>';
+      return '<tr'+(actualIndex===mine?' class="own-bucket"':'')+'><td class="range">'+fmt(item.low)+' ～ '+fmt(item.high)+'</td><td class="num">'+item.count+'人</td><td class="bar-cell"><span class="bar" style="width:'+bar+'%"></span></td><td class="mine">'+(actualIndex===mine?'★ あなた':'')+'</td></tr>';
     }).join("");
-    let logoUrl = "";
-    try {
-      const logoResult = await DB.storage.from("test-files").createSignedUrl("qr-branding/qr-logo", 3600);
-      if (!logoResult.error) logoUrl = logoResult.data?.signedUrl || "";
-    } catch (error) { console.warn("report logo:", error); }
-    const logo = logoUrl ? '<img class="school-logo" src="'+esc(logoUrl)+'" alt="塾ロゴ">' : '<div class="school-logo-empty"></div>';
+    const logo = '<div class="school-logo-empty" aria-hidden="true"></div>';
     const questionRows = boxes.map((box,i)=>{
       const score=Number(row.questionScores[i])||0, max=n(box.points);
       return '<tr><td class="left">'+esc(box.label||("設問"+(i+1)))+'</td><td class="num">'+fmt(max)+'</td><td class="num">'+fmt(score)+'</td><td class="num">'+(max>0?(score/max*100).toFixed(1)+"%":"—")+'</td></tr>';
@@ -363,7 +358,7 @@
         <tr class="total-row"><th>総合計</th><th>${fmt(row.maxScore)}</th><th>${fmt(row.total)}</th><td>${fmt(average)}</td><td>${row.standardScoreOverall==null?"—":fmt(row.standardScoreOverall)}</td><td>${rank||row.rank}／${rows.length}</td></tr>
       </tbody></table>
       <div class="section-title">●度数分布表　<span>（あなたの得点の位置を★で表示しています）</span></div>
-      <table class="distribution"><thead><tr><th>得点</th><th>人数</th><th>分布（相対人数）</th><th>本人</th></tr></thead><tbody>${distributionRows}</tbody></table>
+      <table class="distribution"><thead><tr><th>得点帯</th><th>人数</th><th>人数の割合（最大人数を100%）</th><th>本人</th></tr></thead><tbody>${distributionRows}</tbody></table>
       <div class="history-title">◆あなたの過去の成績推移（偏差値）◆</div>
       <table class="history"><thead><tr><th>実施日</th><th>テスト名称</th><th>教科</th><th>得点</th><th>偏差値</th><th>順位／人数</th></tr></thead>
       <tbody><tr><td colspan="6">過去の確定成績はありません</td></tr></tbody></table>
@@ -401,7 +396,10 @@
       .school-report .distribution td{height:15px;padding:1px 4px}
       .school-report .distribution .range{width:22%;text-align:center}
       .school-report .distribution .bar-cell{width:48%;background-image:linear-gradient(to right,#e5e5e5 1px,transparent 1px);background-size:20% 100%}
-      .school-report .bar{display:block;height:7px;background:#073fbd}
+      .school-report .bar{display:block;height:8px;background:#1644cf}
+      .school-report .distribution .own-bucket td{background:#fff0f0;font-weight:800}
+      .school-report .distribution .own-bucket .bar{background:#d51f2a}
+      .school-report .distribution .mine{color:#d51f2a;font-weight:800}
       .school-report .distribution .mine{width:8%;text-align:center;color:#d00000;font-weight:800}
       .school-report .history-title{text-align:center;font-weight:800;font-size:11px;margin:7px 0 3px}
       .school-report .history th{font-size:8.5px}

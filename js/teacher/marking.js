@@ -1295,10 +1295,6 @@ async function renderQuestion() {
   previousButton.disabled = questionIndex <= 0;
   nextButton.textContent = questionIndex >= questions.length - 1 ? "完了" : "次の問題";
   activeAnswerIndex = Math.min(Math.max(0, activeAnswerIndex), Math.max(0, answers.length - 1));
-  if (answers.length && findScore(answers[activeAnswerIndex].id, question.id)?.status === "marked") {
-    const nextUnmarked = answers.findIndex(answer => findScore(answer.id, question.id)?.status !== "marked");
-    if (nextUnmarked >= 0) activeAnswerIndex = nextUnmarked;
-  }
   answerTableWrap.innerHTML = "";
   const answer = answers[activeAnswerIndex];
   if (!answer) { answerTableWrap.textContent = "採点対象の答案がありません。"; updateProgress(); return; }

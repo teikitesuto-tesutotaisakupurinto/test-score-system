@@ -61,67 +61,41 @@
 
 
   async function downloadStudentReportPdf() {
-    const button = document.getElementById("downloadPdfButton");
-    if (!test || !student || test.student_report_download_enabled === false) return;
-    if (typeof window.html2pdf !== "function") {
-      showError("成績表PDFの作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
-      return;
-    }
-    let report = null;
-    if (button) {
-      button.disabled = true;
-      button.textContent = "成績表を作成しています...";
-    }
-    try {
-      if (!multiSubjectReport) await loadMultiSubjectReport();
-      if (!multiSubjectReport?.overall) {
-        throw new Error("成績データを取得できませんでした。テストの公開状態と生徒アカウントの紐づけを確認してください。");
-      }
-      report = buildStudentReportElement();
-      // PDF化対象をDOMへ追加し、html2canvasが文字・表を取得できる状態になるまで待つ。
-      report.style.display = "block";
-      report.style.visibility = "visible";
-      report.style.opacity = "1";
-      report.style.position = "relative";
-      report.style.left = "auto";
-      report.style.top = "auto";
-      report.style.transform = "none";
+    const button=document.getElementById("downloadPdfButton");
+    if(!test||!student||test.student_report_download_enabled===false)return;
+    if(button){button.disabled=true;button.textContent="成績表を準備しています...";}
+    let report=null,printStyle=null;
+    try{
+      if(!multiSubjectReport)await loadMultiSubjectReport();
+      if(!multiSubjectReport?.overall)throw new Error("成績データを取得できませんでした。");
+      report=buildStudentReportElement();
+      report.id="studentReportPrintTarget";
       document.body.appendChild(report);
+      printStyle=document.createElement("style");
+      printStyle.id="studentReportPrintStyle";
+      printStyle.textContent=`
+        @page{size:A4 portrait;margin:0}
+        @media print{
+          html,body{margin:0!important;padding:0!important;background:#fff!important}
+          body>*:not(#studentReportPrintTarget){display:none!important}
+          #studentReportPrintTarget{display:block!important;position:absolute!important;left:0!important;top:0!important;width:210mm!important;min-width:210mm!important;max-width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;padding:9mm 10mm!important;overflow:hidden!important;box-shadow:none!important}
+          #studentReportPrintTarget *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+        }`;
+      document.head.appendChild(printStyle);
       await document.fonts?.ready;
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const reportRect = report.getBoundingClientRect();
-      if (reportRect.width < 100 || reportRect.height < 100 || !report.innerText.trim()) {
-        throw new Error("成績表の描画内容を確認できませんでした。ページを再読み込みして、もう一度お試しください。");
-      }
-      const safeName = String(test.name || "成績表").replace(/[\\/:*?"<>|]/g, "_");
-      await window.html2pdf().set({
-        margin: 0,
-        filename: safeName + "_成績表.pdf",
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          logging: false,
-          width: 794,
-          height: 1123,
-          windowWidth: 794,
-          windowHeight: 1123,
-          scrollX: 0,
-          scrollY: 0
-        },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: ["avoid-all", "css", "legacy"] }
-      }).from(report).save();
-    } catch (error) {
-      console.error("student report pdf:", error);
-      showError(error?.message || "成績表PDFを作成できませんでした。");
-    } finally {
-      report?.remove();
-      if (button) {
-        button.disabled = false;
-        button.textContent = "成績表PDFダウンロード";
-      }
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      if(!report.innerText.trim())throw new Error("成績表の内容がありません。");
+      // ブラウザー標準印刷で文字・罫線・表をベクターとして出力する。
+      // html2canvas/html2pdfによるページ全体の画像化は行わない。
+      window.print();
+    }catch(error){
+      console.error("student report print:",error);
+      showError(error?.message||"成績表PDFを作成できませんでした。");
+    }finally{
+      const cleanup=()=>{report?.remove();printStyle?.remove();window.removeEventListener("afterprint",cleanup);};
+      window.addEventListener("afterprint",cleanup,{once:true});
+      if(!window.matchMedia("print").matches)cleanup();
+      if(button){button.disabled=false;button.textContent="成績表PDF";}
     }
   }
 
@@ -626,6 +600,16 @@
 
 
     pages = data || [];
+    const pagePaths = pages.map(page => page.file_path).filter(Boolean);
+    const signedByPath = new Map();
+    for (let start = 0; start < pagePaths.length; start += 100) {
+      const chunk = pagePaths.slice(start, start + 100);
+      const { data: signedRows, error: signedError } = await supabaseClient.storage
+        .from("test-files").createSignedUrls(chunk, 1800);
+      if (signedError) throw signedError;
+      (signedRows || []).forEach(item => { if (item.path && item.signedUrl) signedByPath.set(item.path, item.signedUrl); });
+    }
+    pages = pages.map(page => ({ ...page, signedUrl: signedByPath.get(page.file_path) || null }));
 
     // answer_sheet_pages.width_px は縮小後の答案画像サイズ。
     // 枠座標の基準はテスト登録時の test_pages の原寸なので、別に取得する。
@@ -1063,154 +1047,80 @@
   ======================================================= */
 
   async function loadAnswerRegions() {
+    // 採点画面は answer_regions の保存有無に依存せず、答案原本＋layout_boxesから
+    // 採点時と同じ解答欄クロップをブラウザー上で再現する。
     answerRegions = [];
-    const { data, error } = await supabaseClient
-      .from("answer_regions")
-      .select("id,answer_sheet_id,layout_box_id,page_no,image_path,x,y,width,height")
-      .eq("answer_sheet_id", answer.id)
-      .order("page_no", { ascending: true });
-    if (error) throw error;
+  }
 
-    const rows = data || [];
-    const paths = [...new Set(rows.map(row => row.image_path).filter(Boolean))];
-    const signedByPath = new Map();
-    for (let start = 0; start < paths.length; start += 100) {
-      const chunk = paths.slice(start, start + 100);
-      const { data: signedRows, error: signedError } = await supabaseClient.storage
-        .from("student-answers")
-        .createSignedUrls(chunk, 1800);
-      if (signedError) throw signedError;
-      (signedRows || []).forEach(item => {
-        if (item.path && item.signedUrl) signedByPath.set(item.path, item.signedUrl);
-      });
-    }
-    answerRegions = rows.map(row => ({ ...row, signedUrl: signedByPath.get(row.image_path) || null }));
+  function mapStudentCropRect(box, page) {
+    const x=Number(box.x), y=Number(box.y), w=Number(box.width), h=Number(box.height);
+    const tw=Number(page.layout_width_px)||Number(page.width_px), th=Number(page.layout_height_px)||Number(page.height_px);
+    const iw=Number(page.width_px), ih=Number(page.height_px);
+    if (![x,y,w,h,tw,th,iw,ih].every(Number.isFinite)||tw<=0||th<=0||iw<=0||ih<=0) throw new Error("答案枠の寸法を取得できません。");
+    const direct=Math.abs(Math.log((iw/ih)/(tw/th))), rotated=Math.abs(Math.log((iw/ih)/(th/tw)));
+    if(rotated+0.015<direct){const sx=iw/th,sy=ih/tw;return{x:(th-y-h)*sx,y:x*sy,width:h*sx,height:w*sy};}
+    const sx=iw/tw,sy=ih/th;return{x:x*sx,y:y*sy,width:w*sx,height:h*sy};
+  }
+
+  function makeStudentCropFrame(page, box, boxMarks) {
+    if (!page.signedUrl) throw new Error("答案ページ画像のURLを取得できません。");
+    const rect=mapStudentCropRect(box,page);
+    const sx=Math.max(0,Math.floor(rect.x)),sy=Math.max(0,Math.floor(rect.y));
+    const sw=Math.max(1,Math.min(Number(page.width_px)-sx,Math.ceil(rect.width)));
+    const sh=Math.max(1,Math.min(Number(page.height_px)-sy,Math.ceil(rect.height)));
+    if(sx>=Number(page.width_px)||sy>=Number(page.height_px)||sw<2||sh<2)throw new Error("解答欄が答案画像の範囲外です。");
+    const frame=document.createElement("div");
+    frame.className="student-crop-frame";
+    frame.style.cssText=`position:relative;overflow:hidden;width:min(100%,900px);aspect-ratio:${sw}/${sh};background:#fff;border:1px solid #d0d7de;`;
+    const image=document.createElement("img");
+    image.src=page.signedUrl;image.alt=box.label||"答案";image.draggable=false;
+    image.style.cssText=`position:absolute;display:block;max-width:none!important;max-height:none!important;width:${Number(page.width_px)/sw*100}%;height:${Number(page.height_px)/sh*100}%;left:${-sx/sw*100}%;top:${-sy/sh*100}%;object-fit:fill!important;`;
+    frame.appendChild(image);
+    (boxMarks||[]).forEach(mark=>{
+      const overlay=document.createElement("div");
+      overlay.style.cssText="position:absolute;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:center;color:"+(mark.color||"#d00000")+";font-family:"+(mark.font_family||"sans-serif")+";font-weight:700;text-align:center;line-height:1;white-space:nowrap;";
+      const x=Number(mark.x)||0,y=Number(mark.y)||0,w=Number(mark.width)||0.16,h=Number(mark.height)||w;
+      overlay.style.left=(x*100)+"%";overlay.style.top=(y*100)+"%";overlay.style.width=(w*100)+"%";overlay.style.height=(h*100)+"%";
+      overlay.style.transform="translate(-50%,-50%)";
+      if(mark.object_type==="pen"){
+        let pts=mark.points;if(typeof pts==="string"){try{pts=JSON.parse(pts)}catch(_){pts=[]}}
+        if(Array.isArray(pts)&&pts.length>1){
+          overlay.style.cssText+=";left:0;top:0;width:100%;height:100%;transform:none";
+          const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 1000 1000");svg.setAttribute("preserveAspectRatio","none");svg.style.cssText="width:100%;height:100%";
+          const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",pts.map((p,i)=>(i?"L":"M")+(Number(p.x)*1000)+" "+(Number(p.y)*1000)).join(" "));path.setAttribute("fill","none");path.setAttribute("stroke",mark.color||"#d00000");path.setAttribute("stroke-width",String(Math.max(5,Number(mark.stroke_width)*2||6)));path.setAttribute("stroke-linecap","round");path.setAttribute("stroke-linejoin","round");svg.appendChild(path);overlay.appendChild(svg);
+        }
+      }else{
+        const symbols={circle:"○",x:"×",triangle:"△"};
+        overlay.textContent=mark.object_type==="text"?(mark.text_value||""):(symbols[mark.object_type]||"");
+        overlay.style.fontSize="min(12vw, "+Math.max(10,Math.min(w*900,h*900)*0.85)+"px)";
+      }
+      frame.appendChild(overlay);
+    });
+    return frame;
   }
 
   async function renderMarkedPages() {
-    const container = document.getElementById("markedPages");
-    if (!container) return;
+    const container=document.getElementById("markedPages");
+    if(!container)return;
     container.replaceChildren();
     document.getElementById("markedAnswerCard")?.classList.remove("hidden-before-publish");
-
-    if (!answerRegions.length) {
-      container.innerHTML = '<div class="empty-state">答案クロップ画像がありません。答案を再登録するか、先生側でクロップ画像を作成してください。</div>';
-      return;
-    }
-
-    const boxById = new Map(boxes.map(box => [box.id, box]));
-    const orderedRegions = answerRegions.slice().sort((a, b) =>
-      Number(a.page_no) - Number(b.page_no) ||
-      Number(boxById.get(a.layout_box_id)?.y || a.y || 0) - Number(boxById.get(b.layout_box_id)?.y || b.y || 0) ||
-      Number(boxById.get(a.layout_box_id)?.x || a.x || 0) - Number(boxById.get(b.layout_box_id)?.x || b.x || 0)
-    );
-
-    for (const region of orderedRegions) {
-      const box = boxById.get(region.layout_box_id);
-      if (!box) continue;
-      const wrapper = document.createElement("section");
-      wrapper.className = "student-answer-crop";
-      wrapper.style.cssText = "margin:0 0 14px;padding:10px;border:1px solid #d9dee3;border-radius:8px;background:#fff;max-width:900px;";
-      const heading = document.createElement("div");
-      heading.textContent = box.label || "解答欄";
-      heading.style.cssText = "font-size:12px;font-weight:700;margin-bottom:7px;color:#333;";
-      wrapper.appendChild(heading);
-
-      if (!region.signedUrl) {
-        const error = document.createElement("div");
-        error.className = "empty-state";
-        error.textContent = "クロップ画像の取得権限を確認できませんでした。";
-        wrapper.appendChild(error);
-        container.appendChild(wrapper);
-        continue;
-      }
-
-      try {
-        const image = await loadImage(region.signedUrl);
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("Canvasを利用できません。");
-        context.drawImage(image, 0, 0);
-        marks.filter(mark => mark.layout_box_id === region.layout_box_id)
-          .forEach(mark => drawMarkOnCrop(context, mark, canvas.width, canvas.height));
-        canvas.className = "student-answer-canvas";
-        canvas.style.cssText = "display:block;width:100%;height:auto;max-width:100%;";
-        wrapper.appendChild(canvas);
-      } catch (cropError) {
-        console.error("student answer crop:", region.layout_box_id, cropError);
-        const error = document.createElement("div");
-        error.className = "empty-state";
-        error.textContent = "この解答欄のクロップ画像を表示できませんでした。";
-        wrapper.appendChild(error);
-      }
+    const answerBoxes=boxes.filter(box=>["answer","minor"].includes(String(box.box_role||"answer").toLowerCase())&&!["QR","氏名","生徒番号","小計","合計"].includes(String(box.label||"")));
+    const pageByNo=new Map(pages.map(page=>[Number(page.page_no),page]));
+    const sorted=answerBoxes.slice().sort((a,b)=>Number(a.page_no)-Number(b.page_no)||Number(a.y)-Number(b.y)||Number(a.x)-Number(b.x));
+    if(!sorted.length){container.innerHTML='<div class="empty-state">採点対象の解答欄がありません。</div>';return;}
+    for(const box of sorted){
+      const wrapper=document.createElement("section");wrapper.className="student-answer-crop";wrapper.style.cssText="margin:0 0 14px;padding:10px;border:1px solid #d9dee3;border-radius:8px;background:#fff;max-width:920px;";
+      const heading=document.createElement("div");heading.textContent=box.label||"解答欄";heading.style.cssText="font-size:12px;font-weight:700;margin-bottom:7px;color:#333;";wrapper.appendChild(heading);
+      try{
+        const page=pageByNo.get(Number(box.page_no));if(!page)throw new Error("対応する答案ページがありません。");
+        const frame=makeStudentCropFrame(page,box,marks.filter(mark=>mark.layout_box_id===box.id));
+        wrapper.appendChild(frame);
+      }catch(error){console.error("student answer crop render:",box.id,error);const msg=document.createElement("div");msg.className="empty-state";msg.textContent=error.message||"答案画像を表示できませんでした。";wrapper.appendChild(msg);}
       container.appendChild(wrapper);
     }
   }
 
-  // 採点画面で解答欄をクロップした画像を基準に、記号をクロップ内へ直接描画する。
-  // 元ページの座標・ページ縮尺への変換は行わない。
-  function drawMarkOnCrop(context, mark, cropWidth, cropHeight) {
-    const rawX = Number(mark.x) || 0;
-    const rawY = Number(mark.y) || 0;
-    const rawWidth = Number(mark.width) || 0.16;
-    const rawHeight = Number(mark.height) || rawWidth;
-    const normalized = rawX >= 0 && rawX <= 1 && rawY >= 0 && rawY <= 1 &&
-      rawWidth > 0 && rawWidth <= 1.5 && rawHeight > 0 && rawHeight <= 1.5;
-
-    context.save();
-    context.fillStyle = mark.color || "#d00000";
-    context.strokeStyle = mark.color || "#d00000";
-    context.lineWidth = Math.max(2, (Number(mark.stroke_width) || 3) * cropWidth / 220);
-    context.lineCap = "round";
-    context.lineJoin = "round";
-
-    if (mark.object_type === "pen") {
-      let points = mark.points;
-      if (typeof points === "string") {
-        try { points = JSON.parse(points); } catch (_) { points = []; }
-      }
-      if (Array.isArray(points) && points.length > 1) {
-        context.beginPath();
-        points.forEach((point, index) => {
-          const x = Math.max(0, Math.min(1, Number(point.x) || 0)) * cropWidth;
-          const y = Math.max(0, Math.min(1, Number(point.y) || 0)) * cropHeight;
-          if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
-        });
-        context.stroke();
-      }
-      context.restore();
-      return;
-    }
-
-    let x, y, fontSize;
-    if (normalized) {
-      x = rawX * cropWidth;
-      y = rawY * cropHeight;
-      fontSize = Math.max(12, Math.min(rawWidth * cropWidth, rawHeight * cropHeight, cropHeight * 0.82));
-    } else if (mark.points != null && !Array.isArray(mark.points)) {
-      x = cropWidth / 2;
-      y = cropHeight / 2;
-      fontSize = Math.max(12, Math.min(cropWidth * 0.94, cropHeight * 0.82));
-    } else {
-      const virtualWidth = 220;
-      const virtualHeight = virtualWidth * cropHeight / Math.max(1, cropWidth);
-      x = rawX / virtualWidth * cropWidth;
-      y = rawY / virtualHeight * cropHeight;
-      fontSize = Math.max(12, Math.min(rawWidth / virtualWidth * cropWidth, rawHeight / virtualHeight * cropHeight));
-    }
-
-    const symbols = { circle: "○", x: "×", triangle: "△" };
-    const value = mark.object_type === "text" ? (mark.text_value || "") : (symbols[mark.object_type] || "");
-    if (value) {
-      context.font = `bold ${fontSize}px ${mark.font_family || "sans-serif"}`;
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(value, x, y, Math.max(1, cropWidth * 0.9));
-    }
-    context.restore();
-  }
+  
 
   /* =======================================================
      MARK

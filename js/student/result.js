@@ -420,6 +420,12 @@
     return true;
   }
 
+  // 生徒成績画面内で使う安全なテキスト設定関数。
+  function setText(id, value) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = String(value ?? "");
+  }
+
   function showError(message) {
     const main = document.querySelector(".student-main");
     if (!main) {

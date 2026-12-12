@@ -2158,14 +2158,21 @@ async function quickScore(
   }
 
 
+  // 採点カードが保持している実際の入力欄を優先する。
+  // 画面上に .score-input がない構成でも L/K の処理を継続できる。
   const input =
-    card.querySelector(
-      ".score-input"
-    );
+    card._scoreInput ||
+    card.querySelector(".score-input");
 
 
   const state =
     card._scoreState;
+
+
+  if (!input) {
+    setStatus("採点欄を取得できませんでした。答案を再読み込みしてください。", true);
+    return;
+  }
 
 
   const value =

@@ -587,6 +587,7 @@ async function loadTest() {
         grade,
         class_name,
         max_score,
+        test_date,
         results_published,
         results_published_at
         `
@@ -1264,7 +1265,8 @@ function teacherReportBuckets(items, maxScore, scoreField) {
 }
 
 async function loadTeacherStudentReportHistory(studentId) {
-  if (teacherReportHistoryCache.has(studentId)) return teacherReportHistoryCache.get(studentId);
+  const cacheKey = String(testId) + ":" + String(studentId);
+  if (teacherReportHistoryCache.has(cacheKey)) return teacherReportHistoryCache.get(cacheKey);
   const pending = (async () => {
     const mineAnswers = await fetchAllSummaryRows(() => DB.from("answer_sheets")
       .select("test_id,created_at")
@@ -1350,9 +1352,9 @@ async function loadTeacherStudentReportHistory(studentId) {
     }
     return output;
   })();
-  teacherReportHistoryCache.set(studentId,pending);
+  teacherReportHistoryCache.set(cacheKey,pending);
   try { return await pending; }
-  catch(error) { teacherReportHistoryCache.delete(studentId); throw error; }
+  catch(error) { teacherReportHistoryCache.delete(cacheKey); throw error; }
 }
 
 async function buildTeacherStudentReportData(row) {
@@ -1369,6 +1371,7 @@ async function buildTeacherStudentReportData(row) {
         (!currentTest.results_published || subject.status === "published"));
     const stat = teacherReportStats(records.map(subject => subject.score), item.score);
     return {
+      subject_id: item.subjectId,
       subject_name: item.subjectName,
       max_score: item.maxScore,
       score: item.score,
@@ -1396,7 +1399,7 @@ async function buildTeacherStudentReportData(row) {
     examinee_count: overallStats.count
   };
   const subjectDistributions = subjectReports.map(subject => {
-    const items = eligible.map(candidate => candidate.subjectResults.find(item => item.subjectName === subject.subject_name))
+    const items = eligible.map(candidate => candidate.subjectResults.find(item => item.subjectId === subject.subject_id))
       .filter(item => item && item.hasAnswer);
     return {
       subject_name: subject.subject_name,

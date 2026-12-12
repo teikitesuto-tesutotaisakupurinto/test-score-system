@@ -50,6 +50,7 @@ let marks = [];
 let scores = [];
 
 let boxes = [];
+let templatePages = new Map();
 
 
 /* =========================================================
@@ -845,6 +846,11 @@ async function loadAnswerData() {
     .order("sort_order", { ascending: true });
   if (boxError) throw boxError;
   boxes = boxData || [];
+  const templateResult = await DB.from("test_pages")
+    .select("page_no,width_px,height_px")
+    .eq("test_id", currentTestId);
+  if (templateResult.error) throw templateResult.error;
+  templatePages = new Map((templateResult.data || []).map(item => [Number(item.page_no), item]));
 }
 
 /* =========================================================
@@ -976,7 +982,18 @@ async function createReturnedCanvas(
   );
 
 
-  const pageBoxes = boxes.filter(box => Number(box.page_no) === Number(page.page_no));
+  const template = templatePages.get(Number(page.page_no));
+  const templateWidth = Number(template?.width_px) || Number(page.width_px) || image.naturalWidth;
+  const templateHeight = Number(template?.height_px) || Number(page.height_px) || image.naturalHeight;
+  const scaleX = image.naturalWidth / templateWidth;
+  const scaleY = image.naturalHeight / templateHeight;
+  const pageBoxes = boxes.filter(box => Number(box.page_no) === Number(page.page_no)).map(box => ({
+    ...box,
+    x: Number(box.x) * scaleX,
+    y: Number(box.y) * scaleY,
+    width: Number(box.width) * scaleX,
+    height: Number(box.height) * scaleY
+  }));
   const answerBoxes = pageBoxes.filter(box =>
     String(box.box_type || "answer") === "answer" &&
     ["answer", "minor"].includes(String(box.box_role || "answer").trim())

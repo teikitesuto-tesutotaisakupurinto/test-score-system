@@ -1228,6 +1228,7 @@ async function createAnswerCard(
   select.type = "checkbox";
   select.className = "answer-select answer-select-overlay";
   select.setAttribute("aria-label", "一括採点対象にする");
+  select.addEventListener("click", event => event.stopPropagation());
 
 
   const imageArea =
@@ -1854,7 +1855,7 @@ async function renderModelAnswer(question) {
     const image = document.createElement("img");
     image.src = data.signedUrl;
     image.alt = "模範解答";
-    await waitForImage(image);
+    await waitForMarkingImage(image);
     const template = templatePages.get(Number(question.pageNo));
     const rect = mapTemplateRectToImage(
       question,
@@ -2810,7 +2811,8 @@ function calculateAnswerPageCapacity(question) {
   const cardHeight = Math.max(150, imageHeight + 100);
   const availableHeight = Math.max(220, window.innerHeight - 350);
   const rows = Math.max(1, Math.floor((availableHeight + 8) / (cardHeight + 8)));
-  return Math.max(1, columns * rows);
+  const modelSlot = modelPages.has(Number(question.pageNo)) ? 1 : 0;
+  return Math.max(1, columns * rows - modelSlot);
 }
 function getAnswerPageCount() { return Math.max(1, Math.ceil(answers.length / Math.max(1, answerPageCapacity))); }
 function firstUnmarkedIndexOnPage(pageIndex) {

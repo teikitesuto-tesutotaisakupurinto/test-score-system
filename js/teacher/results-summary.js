@@ -1251,6 +1251,7 @@ function buildStudentReportElement(row) {
       "</td><td>" + points + "</td><td>" + (points > 0 ? (score / points * 100).toFixed(1) + "%" : "—") + "</td></tr>";
   }).join("");
   const report = document.createElement("article");
+  report.className = "teacher-individual-report";
   report.style.cssText = "width:794px;padding:18px 22px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
   report.innerHTML = "<style>.student-report *{box-sizing:border-box}.student-report h1{text-align:center;font-size:22px;letter-spacing:3px;margin:0 0 12px;padding-bottom:8px;border-bottom:3px double #263746}.student-report h2{font-size:13px;margin:12px 0 5px;padding:6px;background:#eaf0f5;border-left:4px solid #476b86}.student-report table{width:100%;border-collapse:collapse;margin:6px 0}.student-report th,.student-report td{border:1px solid #cbd3da;padding:6px 7px;font-size:10px}.student-report th{background:#f1f4f7;text-align:left}.student-report .total{font-size:18px;font-weight:800;text-align:center;background:#edf5fb}.student-report .footer{text-align:center;font-size:10px;color:#77828c;margin-top:22px}</style>" +
     "<div class='student-report'><h1>成 績 表</h1><table><tr><th>氏名</th><td>" + safe(row.student.name) +
@@ -1284,7 +1285,7 @@ async function createStudentReportPdfBlob(row) {
     const worker = window.html2pdf().set({
       margin: [4, 5, 5, 5],
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".teacher-individual-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "static", left: "0", top: "0", zIndex: "auto", transform: "none" }); } },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       pagebreak: { mode: ["css", "legacy"] }
     }).from(report);

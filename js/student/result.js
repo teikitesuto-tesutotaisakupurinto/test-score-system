@@ -123,7 +123,7 @@
         margin: 0,
         filename: safe(test.name) + "_" + safe(student.name || "生徒") + "_成績表.pdf",
         image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".formal-student-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "static", left: "0", top: "0", zIndex: "auto", transform: "none" }); } },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"], avoid: [".report-distribution", ".report-history-table tr"] }
       }).from(report).save();

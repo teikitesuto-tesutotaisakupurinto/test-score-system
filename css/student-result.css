@@ -10,7 +10,7 @@ body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;backgroun
 .student-result-actions{display:flex;justify-content:flex-end;gap:8px;margin:0 0 14px}
 .student-result-actions .btn{min-height:40px;padding:8px 16px;border-radius:7px}
 .student-result-summary{margin:0 0 14px}
-.result-score-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0}
+.result-score-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
 .result-score-card{min-width:0;padding:15px;border:1px solid #e0e7ef;border-radius:10px;background:#fff;box-shadow:0 2px 7px rgba(16,24,40,.04)}
 .result-score-label{color:#667085;font-size:11px;line-height:1.5}
 .result-score-value{margin-top:6px;color:#173f72;font-size:25px;line-height:1.25;font-weight:750;overflow-wrap:anywhere}
@@ -33,3 +33,9 @@ body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;backgroun
 
 /* Keep the fixed hamburger control clear of the student header content. */
 body.has-app-sidebar .topbar{padding-left:64px!important}
+
+.student-result-actions .download-disabled,.student-result-actions .btn:disabled{background:#e5e7eb!important;border-color:#d1d5db!important;color:#9ca3af!important;cursor:not-allowed!important;opacity:1!important;box-shadow:none!important;}
+.student-result-actions .download-disabled:hover,.student-result-actions .btn:disabled:hover{background:#e5e7eb!important;color:#9ca3af!important;}
+.student-full-page-frame{width:100%;max-width:920px;margin:0 auto;}
+.student-full-page-frame img{width:100%;height:100%;object-fit:fill;}
+@media(max-width:700px){.result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}

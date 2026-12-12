@@ -1544,7 +1544,7 @@ async function exportExcel() {
     summary.mergeCells("A5:E5");
     summary.mergeCells("A9:C9");
     summary.mergeCells("A23:L23");
-    [["A5:E5", 5], ["A9:C9", 9], ["A23:H23", 23]].forEach(([range, rowNo]) => {
+    [["A5:E5", 5], ["A9:C9", 9], ["A23:L23", 23]].forEach(([range, rowNo]) => {
       const cell = summary.getCell("A" + rowNo);
       cell.font = { bold: true, size: 12, color: { argb: "FF174A70" } };
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCEAF4" } };
@@ -1771,7 +1771,7 @@ async function injectNativeSummaryCharts(workbookBuffer, ranges) {
   if (ranges.questionEndRow >= ranges.questionStartRow) {
     zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$B$" + ranges.questionStartRow + ":$B$" + ranges.questionEndRow, "$E$" + ranges.questionStartRow + ":$E$" + ranges.questionEndRow, true, "$E$24"));
   } else {
-    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$25:$A$25", "$D$25:$D$25", true, "D24"));
+    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$B$25:$B$25", "$E$25:$E$25", true, "$E$24"));
   }
 
   const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

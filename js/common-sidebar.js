@@ -4,7 +4,7 @@
 
  // Ensure the shared sidebar stylesheet is present even on legacy pages with cached or missing common.css imports.
  if(!document.querySelector('link[data-app-sidebar-style]')){
-  const style=document.createElement("link");style.rel="stylesheet";style.href="/css/sidebar.css?v=20261210-groups";style.dataset.appSidebarStyle="true";document.head.appendChild(style);
+  const style=document.createElement("link");style.rel="stylesheet";style.href="/css/sidebar.css?v=20261212-logo-404-only";style.dataset.appSidebarStyle="true";document.head.appendChild(style);
  }
  // Google Material Symbols Rounded
  if(!document.querySelector('link[data-material-symbols="sidebar"]')){
@@ -24,7 +24,6 @@
    <nav id="appSidebarLinks" aria-label="メインメニュー"></nav>
   </aside>`;
  document.body.appendChild(root);document.body.classList.add("has-app-sidebar");
- const topbar=document.querySelector(".topbar");if(topbar&&!topbar.querySelector(".app-topbar-brand")){const brand=document.createElement("div");brand.className="app-topbar-brand";brand.innerHTML="<img class=\"app-brand-mark\" src=\"https://seedbox.jp/img/logo.svg\" alt=\"\"><span class=\"app-brand-copy\"><strong>答案アップシステム</strong><small>TEST MANAGEMENT</small></span>";topbar.appendChild(brand);}
  // Remove an accidental leading standalone ">" text node left by legacy page markup.
  for(const node of Array.from(document.body.childNodes)){
   if(node.nodeType===Node.TEXT_NODE&&!node.textContent.trim())continue;

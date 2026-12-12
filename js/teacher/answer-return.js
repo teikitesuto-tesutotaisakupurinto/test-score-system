@@ -1543,11 +1543,16 @@ function createAnswerPdf(canvases) {
   const JsPDF = window.jspdf?.jsPDF;
   if (!JsPDF) throw new Error("PDF出力ライブラリを読み込めませんでした。");
   if (!canvases.length) throw new Error("出力できる答案ページがありません。");
-  const first = canvases[0];
-  const pdf = new JsPDF({ orientation: first.width >= first.height ? "landscape" : "portrait", unit: "px", format: [first.width, first.height], compress: true });
+  // A4用紙に10mmの余白を確保し、答案全体を縦横比を保って収める。
+  const pdf = new JsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  const pageWidth = 210, pageHeight = 297, margin = 10;
   canvases.forEach((canvas, index) => {
-    if (index > 0) pdf.addPage([canvas.width, canvas.height], canvas.width >= canvas.height ? "landscape" : "portrait");
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, canvas.width, canvas.height, undefined, "FAST");
+    if (index > 0) pdf.addPage("a4", "portrait");
+    const sourceWidth = Math.max(1, canvas.width), sourceHeight = Math.max(1, canvas.height);
+    const scale = Math.min((pageWidth - margin * 2) / sourceWidth, (pageHeight - margin * 2) / sourceHeight);
+    const drawWidth = sourceWidth * scale, drawHeight = sourceHeight * scale;
+    const x = (pageWidth - drawWidth) / 2, y = (pageHeight - drawHeight) / 2;
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", x, y, drawWidth, drawHeight, undefined, "FAST");
   });
   return pdf;
 }

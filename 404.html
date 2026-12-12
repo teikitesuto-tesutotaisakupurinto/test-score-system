@@ -5,15 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ページが見つかりません。</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,"Noto Sans JP",sans-serif;color:#183247;background:#f4f7fa}
-body{min-height:100vh}.brand{position:absolute;top:22px;right:28px;display:flex;align-items:center;gap:10px;color:#183247}.mark{width:42px;height:42px}.brand-copy{display:flex;flex-direction:column;gap:3px}.brand-copy strong{font-size:15px;letter-spacing:.02em}.brand-copy small{font-size:9px;letter-spacing:.16em;font-weight:700;color:#567086}
-main{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:100px 24px 40px;text-align:center}.message{font-size:clamp(22px,4vw,30px);font-weight:750;line-height:1.9;letter-spacing:.02em}
-@media(max-width:520px){.brand{top:16px;right:16px}.mark{width:36px;height:36px}.brand-copy strong{font-size:12px}.brand-copy small{font-size:8px}}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,"Noto Sans JP",sans-serif;color:#fff;background:#07549a}
+body{min-height:100vh;background:linear-gradient(135deg,#07549a 0%,#0875c9 55%,#06477f 100%)}
+.brand{position:absolute;top:22px;right:28px;display:flex;align-items:center;gap:10px;color:#fff}
+.mark{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:8px;padding:4px}
+.brand-copy{display:flex;flex-direction:column;gap:3px}.brand-copy strong{font-size:15px;letter-spacing:.02em}.brand-copy small{font-size:9px;letter-spacing:.16em;font-weight:700;color:#d7ecff}
+main{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:100px 24px 40px;text-align:center}
+.message{font-size:clamp(22px,4vw,30px);font-weight:750;line-height:1.9;letter-spacing:.02em;text-shadow:0 2px 12px rgba(0,0,0,.16)}
+@media(max-width:520px){.brand{top:16px;right:16px}.mark{width:40px;height:40px}.brand-copy strong{font-size:12px}.brand-copy small{font-size:8px}}
 </style>
 </head>
 <body>
 <div class="brand">
-<svg class="mark" viewBox="0 0 48 48" role="img" aria-label="答案アップシステム"><rect x="1" y="1" width="46" height="46" rx="10" fill="#eaf3fb"/><path d="M14 10h14l7 7v21H14z" fill="#174f7b"/><path d="M28 10v8h7" fill="#8bd7e8"/><path d="M19 24h11M19 29h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><rect x="10" y="8" width="5" height="5" rx="1" fill="#19a7bd"/><rect x="33" y="8" width="5" height="5" rx="1" fill="#19a7bd"/><rect x="10" y="35" width="5" height="5" rx="1" fill="#19a7bd"/><rect x="33" y="35" width="5" height="5" rx="1" fill="#19a7bd"/></svg>
+<img class="mark" src="https://seedbox.jp/img/logo.svg" alt="答案アップシステムのロゴ">
 <span class="brand-copy"><strong>答案アップシステム</strong><small>TEST MANAGEMENT</small></span>
 </div>
 <main><div class="message">ページが見つかりません。<br>URLを確認してください。</div></main>

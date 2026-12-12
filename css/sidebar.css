@@ -141,7 +141,7 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
 /* Original square brand mark for Answer Upload System */
 body.has-app-sidebar .topbar .system-name{display:none!important}
 .app-topbar-brand{display:flex;align-items:center;gap:9px;flex:0 0 auto;margin-left:16px;color:#fff;line-height:1.12;white-space:nowrap}
-.app-brand-mark{display:block;width:38px;height:38px;flex:0 0 38px}
+.app-brand-mark{display:block;width:38px;height:38px;flex:0 0 38px;object-fit:contain;background:#fff;border-radius:7px;padding:3px}
 .app-brand-copy{display:flex;flex-direction:column;gap:3px}
 .app-brand-copy strong{font-size:14px;font-weight:800;letter-spacing:.02em}
 .app-brand-copy small{font-size:9px;font-weight:700;letter-spacing:.16em;opacity:.82}

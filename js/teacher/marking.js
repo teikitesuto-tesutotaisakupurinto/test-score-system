@@ -1033,17 +1033,42 @@ async function loadReferencePages() {
     .eq("subject_id", subjectId)
     .order("page_no", { ascending: true });
   if (modelError) throw modelError;
-  const modelRows = models || [];
-  const modelPaths = modelRows.map(page => page.file_path).filter(Boolean);
-  const signedByPath = new Map();
-  for (let start = 0; start < modelPaths.length; start += 100) {
-    const chunk = modelPaths.slice(start, start + 100);
-    const { data, error } = await DB.storage.from("test-files").createSignedUrls(chunk, 1800);
-    if (error) throw error;
-    (data || []).forEach(item => signedByPath.set(item.path, item.signedUrl));
+
+  // 新形式が空の場合は、旧形式の模範解答メタデータも確認する。
+  // 旧形式は教科IDを持たないため、同一テスト内のページ番号でのみ参照する。
+  let modelRows = (models || []).map(page => ({ ...page, storage_bucket: "test-files" }));
+  if (!modelRows.length) {
+    const { data: legacyModels, error: legacyError } = await DB
+      .from("model_answer_pages")
+      .select("page_no,image_path,width_px,height_px,original_name")
+      .eq("test_id", testId)
+      .order("page_no", { ascending: true });
+    if (legacyError) {
+      console.warn("旧形式の模範解答データも確認できませんでした。", legacyError);
+    } else {
+      modelRows = (legacyModels || []).map(page => ({ ...page, file_path: page.image_path, subject_id: subjectId, storage_bucket: "model-answers" }));
+    }
+  }
+
+  const pathsByBucket = new Map();
+  modelRows.forEach(page => {
+    if (!page.file_path) return;
+    const bucket = page.storage_bucket || "test-files";
+    if (!pathsByBucket.has(bucket)) pathsByBucket.set(bucket, []);
+    pathsByBucket.get(bucket).push(page.file_path);
+  });
+  const signedByKey = new Map();
+  for (const [bucket, paths] of pathsByBucket) {
+    for (let start = 0; start < paths.length; start += 100) {
+      const chunk = paths.slice(start, start + 100);
+      const { data, error } = await DB.storage.from(bucket).createSignedUrls(chunk, 1800);
+      if (error) { console.warn("模範解答の署名付きURLを取得できませんでした。", { bucket, error }); continue; }
+      (data || []).forEach(item => signedByKey.set(bucket + ":" + item.path, item.signedUrl));
+    }
   }
   await Promise.all(modelRows.map(async page => {
-    page.signedUrl = signedByPath.get(page.file_path) || null;
+    const bucket = page.storage_bucket || "test-files";
+    page.signedUrl = signedByKey.get(bucket + ":" + page.file_path) || null;
     page.subject_id = subjectId;
     try {
       if (!page.signedUrl) throw new Error("模範解答画像のURLを取得できませんでした。");
@@ -1056,9 +1081,9 @@ async function loadReferencePages() {
       page.preloadedImage = image;
     } catch (error) {
       page.loadError = error.message || "模範解答画像を読み込めませんでした。";
-      console.warn("模範解答ページの読み込み失敗:", { subjectId, pageNo: page.page_no, error });
+      console.warn("模範解答ページの読み込み失敗:", { subjectId, pageNo: page.page_no, bucket, error });
     }
-    modelPages.set(`${subjectId}:${Number(page.page_no)}`, page);
+    modelPages.set(subjectId + ":" + Number(page.page_no), page);
   }));
 }
 
@@ -1962,8 +1987,7 @@ function createCroppedImageElement(image, rect, alt = "答案画像") {
 
 
 async function renderModelAnswer(question) {
-  const model = modelPages.get(`${subjectId}:${Number(question.pageNo)}`);
-  if (!model) return null;
+  const model = modelPages.get(subjectId + ":" + Number(question.pageNo));
 
   const card = document.createElement("section");
   card.className = "model-answer-panel";
@@ -1974,6 +1998,7 @@ async function renderModelAnswer(question) {
   imageArea.className = "model-answer-image";
   imageArea.style.cursor = "default";
   try {
+    if (!model) throw new Error("このページ（" + question.pageNo + "ページ）の模範解答データが見つかりません。");
     if (model.loadError || !model.preloadedImage) throw new Error(model.loadError || "模範解答画像を読み込めませんでした。");
     const image = model.preloadedImage;
     const template = templatePages.get(Number(question.pageNo));
@@ -1987,7 +2012,7 @@ async function renderModelAnswer(question) {
     imageArea.appendChild(createCroppedImageElement(image, rect, "模範解答"));
   } catch (error) {
     const note = document.createElement("div");
-    note.className = "answer-error";
+    note.className = "model-answer-missing";
     note.textContent = error.message || "模範解答画像を表示できませんでした。";
     imageArea.appendChild(note);
   }

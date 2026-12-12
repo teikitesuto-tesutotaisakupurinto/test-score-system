@@ -778,8 +778,14 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
     // ページ保存に失敗した答案を採点対象・手動紐付け対象として残さない。
     const { error: pageDeleteError } = await DB.from("answer_sheet_pages").delete().eq("answer_sheet_id", answer.id);
     if (pageDeleteError) console.error("途中作成した答案ページを削除できませんでした。", pageDeleteError);
-    const { error: storageDeleteError } = await DB.storage.from("test-files").remove(uploadedPaths);
-    if (storageDeleteError) console.error("途中アップロードしたファイルを削除できませんでした。", storageDeleteError);
+    const testFilePaths = uploadedPaths.filter(path => !path.includes("/crops/"));
+    const cropPaths = uploadedPaths.filter(path => path.includes("/crops/"));
+    const { error: storageDeleteError } = await DB.storage.from("test-files").remove(testFilePaths);
+    if (storageDeleteError) console.error("途中アップロードした原本・ページ画像を削除できませんでした。", storageDeleteError);
+    if (cropPaths.length) {
+      const { error: cropDeleteError } = await DB.storage.from("student-answers").remove(cropPaths);
+      if (cropDeleteError) console.error("途中アップロードしたクロップ画像を削除できませんでした。", cropDeleteError);
+    }
     const { error: answerDeleteError } = await DB.from("answer_sheets").delete().eq("id", answer.id);
     if (answerDeleteError) console.error("途中作成した答案レコードを削除できませんでした。", answerDeleteError);
     console.error("答案処理は途中で停止し、採点対象への登録を取り消しました。", { answerId: answer.id, cause: error });

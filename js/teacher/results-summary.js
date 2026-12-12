@@ -1271,15 +1271,26 @@ function buildStudentReportElement(row) {
 
 async function createStudentReportPdfBlob(row) {
   const report = buildStudentReportElement(row);
+  report.style.position = "fixed";
+  report.style.left = "-10000px";
+  report.style.top = "0";
+  report.style.zIndex = "0";
+  report.style.opacity = "1";
+  report.style.display = "block";
   document.body.appendChild(report);
   try {
+    if (document.fonts?.ready) await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const worker = window.html2pdf().set({
       margin: [4, 5, 5, 5],
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"] }
     }).from(report);
-    return await worker.outputPdf("blob");
+    const blob = await worker.outputPdf("blob");
+    if (!(blob instanceof Blob) || blob.size < 1000) throw new Error("PDFの内容を生成できませんでした。");
+    return blob;
   } finally {
     report.remove();
   }
@@ -1326,68 +1337,35 @@ async function exportStudentReportsZip(all) {
 async function downloadIndividualStudentReport(index) {
   const row = rows[index];
   if (!row || !currentTest) return;
-  if (!row.isFullyMarked) { setStatus("この生徒の成績処理が未完了のため、成績表PDFは出力できません。", true); return; }
+  if (!row.isFullyMarked) {
+    setStatus("この生徒の成績処理が未完了のため、成績表PDFは出力できません。", true);
+    return;
+  }
   if (typeof window.html2pdf !== "function") {
     setStatus("PDF作成ライブラリを読み込めませんでした。", true);
     return;
   }
-
-  const safe = value => escapeHtml(value ?? "—");
-  const subjectScoreRows = row.subjectResults.map(item => "<tr><td>" + safe(item.subjectName) + "</td><td>" + (item.hasAnswer ? formatNumber(item.score) : "未受験") + "</td><td>" + formatNumber(item.maxScore) + "</td><td>" + (item.hasAnswer ? item.percentage.toFixed(1) + "%" : "—") + "</td><td>" + (item.standardScore == null ? "—" : formatNumber(item.standardScore)) + "</td><td>" + (item.rank == null ? "—" : item.rank + "位") + "</td></tr>").join("");
-  const questionRows = boxes.map((box, i) => {
-    const score = Number(row.questionScores[i]) || 0;
-    const points = readSummaryBoxPoints(box.points);
-    const subjectName = testSubjects.find(item => item.id === (box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__")))?.subject_name || currentTest.subject || "教科";
-    return "<tr><td>" + safe(subjectName) + "</td><td>" + safe(box.label || ("設問 " + (i + 1))) + "</td><td>" + score + "</td><td>" + points + "</td><td>" + (points > 0 ? (score / points * 100).toFixed(1) + "%" : "—") + "</td></tr>";
-  }).join("");
-
-  const report = document.createElement("article");
-  report.style.cssText = "width:794px;padding:16px 20px;background:#fff;color:#1f2933;font-family:'Noto Sans JP',Arial,sans-serif;box-sizing:border-box;";
-  report.innerHTML = `
-    <style>
-      .teacher-individual-report *{box-sizing:border-box}
-      .teacher-individual-report h1{text-align:center;font-size:21px;letter-spacing:3px;margin:0 0 7px;padding-bottom:5px;border-bottom:3px double #263746}
-      .teacher-individual-report table{width:100%;border-collapse:collapse;margin:6px 0}
-      .teacher-individual-report th,.teacher-individual-report td{border:1px solid #cbd3da;padding:5px 6px;font-size:10px}
-      .teacher-individual-report th{background:#f1f4f7;text-align:left}
-      .teacher-individual-report .num{text-align:right}
-      .teacher-individual-report .total{font-size:17px;font-weight:800;text-align:center;background:#edf5fb}
-      .teacher-individual-report h2{font-size:12px;margin:8px 0 4px;padding:5px;background:#eaf0f5;border-left:4px solid #476b86}
-      .teacher-individual-report .footer{text-align:center;font-size:10px;color:#77828c;margin-top:28px}
-    </style>
-    <div class="teacher-individual-report">
-      <h1>成 績 表</h1>
-      <table>
-        <tr><th>氏名</th><td>${safe(row.student.name)}</td><th>生徒番号</th><td>${safe(row.student.student_no)}</td></tr>
-        <tr><th>テスト名</th><td colspan="3">${safe(currentTest.name)}</td></tr>
-        <tr><th>教科</th><td>${safe(currentTest.subject)}</td><th>学年・クラス</th><td>${safe([currentTest.grade,currentTest.class_name].filter(Boolean).join("・"))}</td></tr>
-      </table>
-      <table><tr><th>総合得点</th><td class="total">${formatNumber(row.total)} / ${formatNumber(row.maxScore)} 点</td><th>順位</th><td class="total">${row.rank} 位</td></tr><tr><th>得点率</th><td>${row.percentage.toFixed(1)}%</td><th>平均点</th><td>${formatNumber(row.average)} 点</td></tr></table>
-      <h2>教科別成績</h2><table><thead><tr><th>教科</th><th>得点</th><th>満点</th><th>得点率</th><th>偏差値</th><th>教科順位</th></tr></thead><tbody>${subjectScoreRows}</tbody></table><h2>偏差値・順位</h2>
-      <table><tr><th>全体</th><td>${row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)}</td><th>市区町村</th><td>${row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)}</td><th>学校</th><td>${row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)}</td></tr></table>
-      <h2>設問別成績</h2>
-      <table><thead><tr><th>教科</th><th>設問</th><th>得点</th><th>配点</th><th>得点率</th></tr></thead><tbody>${questionRows}</tbody><tfoot><tr><th colspan="2">総合計</th><th>${formatNumber(row.total)}</th><th>${formatNumber(row.maxScore)}</th><th>${row.percentage.toFixed(1)}%</th></tr></tfoot></table>
-      <div class="footer">定期テスト対策プリント運営事務局</div>
-    </div>`;
-
-  document.body.appendChild(report);
+  const button = resultBody?.querySelector('[data-download-student-report="' + index + '"]');
+  if (button) button.disabled = true;
   try {
-    const filename = String(currentTest.name || "成績表").replace(/[\\/:*?"<>|]/g, "_") + "_" + String(row.student.name || "生徒").replace(/[\\/:*?"<>|]/g, "_") + "_成績表.pdf";
-    await window.html2pdf().set({
-      margin: [4, 5, 5, 5],
-      filename,
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
-    }).from(report).save();
+    const blob = await createStudentReportPdfBlob(row);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = String(currentTest.name || "成績表").replace(/[\\/:*?"<>|]/g, "_") + "_" +
+      String(row.student.name || "生徒").replace(/[\\/:*?"<>|]/g, "_") + "_成績表.pdf";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    setStatus(row.student.name + "さんの成績表PDFをダウンロードしました。");
   } catch (error) {
     console.error("individual student report:", error);
-    setStatus("成績表PDFを作成できませんでした。", true);
+    setStatus(error.message || "成績表PDFを作成できませんでした。", true);
   } finally {
-    report.remove();
+    if (button) button.disabled = false;
   }
 }
-
 
 /* =========================================================
    EXCEL

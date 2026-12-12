@@ -51,6 +51,7 @@
    ["枠設定","/teacher/tests","crop"],
    ["採点","/teacher/marking","edit_note"],
    ["成績一覧","/teacher/results/summary","assessment"],
+   ["Google Classroom","/teacher/classroom/","school"],
    ["成績公開","/teacher/tests/publish","publish"],
    ["答案返却","/teacher/results/return","assignment_return"]
   ],

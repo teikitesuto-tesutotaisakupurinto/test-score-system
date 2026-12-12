@@ -1147,27 +1147,125 @@
   }
 
   async function renderMarkedPages() {
-    const container=document.getElementById("markedPages");
-    if(!container)return;
+    const container = document.getElementById("markedPages");
+    if (!container) return;
     container.replaceChildren();
     document.getElementById("markedAnswerCard")?.classList.remove("hidden-before-publish");
-    const answerBoxes=boxes.filter(box=>["answer","minor"].includes(String(box.box_role||"answer").toLowerCase())&&!["QR","氏名","生徒番号","小計","合計"].includes(String(box.label||"")));
-    const pageByNo=new Map(pages.map(page=>[Number(page.page_no),page]));
-    const sorted=answerBoxes.slice().sort((a,b)=>Number(a.page_no)-Number(b.page_no)||Number(a.y)-Number(b.y)||Number(a.x)-Number(b.x));
-    if(!sorted.length){container.innerHTML='<div class="empty-state">採点対象の解答欄がありません。</div>';return;}
-    for(const box of sorted){
-      const wrapper=document.createElement("section");wrapper.className="student-answer-crop";wrapper.style.cssText="margin:0 0 14px;padding:10px;border:1px solid #d9dee3;border-radius:8px;background:#fff;max-width:920px;";
-      const heading=document.createElement("div");heading.textContent=box.label||"解答欄";heading.style.cssText="font-size:12px;font-weight:700;margin-bottom:7px;color:#333;";wrapper.appendChild(heading);
-      try{
-        const page=pageByNo.get(Number(box.page_no));if(!page)throw new Error("対応する答案ページがありません。");
-        const frame=makeStudentCropFrame(page,box,marks.filter(mark=>mark.layout_box_id===box.id));
+
+    const answerBoxes = boxes.filter(box =>
+      ["answer", "minor"].includes(String(box.box_role || "answer").toLowerCase()) &&
+      !["QR", "氏名", "生徒番号", "小計", "合計"].includes(String(box.label || ""))
+    );
+    if (!answerBoxes.length) {
+      container.innerHTML = '<div class="empty-state">採点対象の解答欄がありません。</div>';
+      return;
+    }
+
+    const pageByNo = new Map(pages.map(page => [Number(page.page_no), page]));
+    const pageNos = [...new Set(answerBoxes.map(box => Number(box.page_no)))].sort((a,b) => a-b);
+
+    for (const pageNo of pageNos) {
+      const page = pageByNo.get(pageNo);
+      const pageBoxes = answerBoxes.filter(box => Number(box.page_no) === pageNo);
+      const wrapper = document.createElement("section");
+      wrapper.className = "student-answer-full-page";
+      wrapper.style.cssText = "margin:0 0 18px;padding:12px;border:1px solid #d9dee3;border-radius:8px;background:#fff;max-width:980px;";
+      const heading = document.createElement("div");
+      heading.textContent = "答案 " + pageNo + "ページ";
+      heading.style.cssText = "font-size:13px;font-weight:700;margin-bottom:8px;color:#333;";
+      wrapper.appendChild(heading);
+
+      try {
+        if (!page?.signedUrl) throw new Error("答案ページ画像のURLを取得できません。");
+        const pageWidth = Number(page.width_px);
+        const pageHeight = Number(page.height_px);
+        if (!(pageWidth > 0 && pageHeight > 0)) throw new Error("答案画像の寸法を取得できません。");
+
+        const frame = document.createElement("div");
+        frame.className = "student-full-page-frame";
+        frame.style.cssText = "position:relative;width:100%;max-width:920px;aspect-ratio:" + pageWidth + "/" + pageHeight + ";overflow:hidden;background:#fff;";
+        const image = document.createElement("img");
+        image.src = page.signedUrl;
+        image.alt = "答案全体 " + pageNo + "ページ";
+        image.draggable = false;
+        image.style.cssText = "position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none!important;max-height:none!important;object-fit:fill;";
+        frame.appendChild(image);
         wrapper.appendChild(frame);
-      }catch(error){console.error("student answer crop render:",box.id,error);const msg=document.createElement("div");msg.className="empty-state";msg.textContent=error.message||"答案画像を表示できませんでした。";wrapper.appendChild(msg);}
+        await new Promise((resolve,reject) => {
+          if (image.complete && image.naturalWidth > 0) return resolve();
+          image.onload = resolve;
+          image.onerror = () => reject(new Error("答案画像を読み込めませんでした。"));
+        });
+
+        for (const box of pageBoxes) {
+          const rect = mapStudentCropRect(box, page);
+          const left = rect.x / pageWidth;
+          const top = rect.y / pageHeight;
+          const width = rect.width / pageWidth;
+          const height = rect.height / pageHeight;
+          if (![left,top,width,height].every(Number.isFinite) ||
+              left < 0 || top < 0 || width <= 0 || height <= 0 ||
+              left + width > 1.005 || top + height > 1.005) {
+            console.warn("答案枠がページ範囲外のため表示をスキップ:", box.label, rect, pageWidth, pageHeight);
+            continue;
+          }
+
+          const boxMarks = marks.filter(mark => mark.layout_box_id === box.id);
+          for (const mark of boxMarks) {
+            const mx = Number(mark.x), my = Number(mark.y);
+            const mw = Number(mark.width), mh = Number(mark.height);
+            const normalized = [mx,my,mw,mh].every(Number.isFinite) &&
+              mx >= 0 && mx <= 1 && my >= 0 && my <= 1 &&
+              mw > 0 && mw <= 1.5 && mh > 0 && mh <= 1.5;
+
+            if (mark.object_type === "pen") {
+              let points = mark.points;
+              if (typeof points === "string") {
+                try { points = JSON.parse(points); } catch (_) { points = []; }
+              }
+              if (!Array.isArray(points) || points.length < 2) continue;
+              const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+              svg.setAttribute("viewBox","0 0 1000 1000");
+              svg.setAttribute("preserveAspectRatio","none");
+              svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:3";
+              const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+              const d = points.map((point,index) => {
+                const px = (left + Math.max(0,Math.min(1,Number(point.x)||0))*width)*1000;
+                const py = (top + Math.max(0,Math.min(1,Number(point.y)||0))*height)*1000;
+                return (index ? "L" : "M") + px + " " + py;
+              }).join(" ");
+              path.setAttribute("d",d);
+              path.setAttribute("fill","none");
+              path.setAttribute("stroke",mark.color||"#d00000");
+              path.setAttribute("stroke-width",String(Math.max(2,Number(mark.stroke_width)||3)*1000/pageWidth));
+              path.setAttribute("stroke-linecap","round");
+              path.setAttribute("stroke-linejoin","round");
+              svg.appendChild(path);
+              frame.appendChild(svg);
+              continue;
+            }
+            if (!normalized) continue;
+
+            const overlay = document.createElement("div");
+            overlay.style.cssText = "position:absolute;z-index:4;pointer-events:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;color:"+(mark.color||"#d00000")+";font-family:"+(mark.font_family||"sans-serif")+";font-weight:700;text-align:center;line-height:1;white-space:nowrap;left:"+((left+mx*width)*100)+"%;top:"+((top+my*height)*100)+"%;width:"+(mw*width*100)+"%;height:"+(mh*height*100)+"%;transform:translate(-50%,-50%);";
+            const symbols = {circle:"○",x:"×",triangle:"△"};
+            overlay.textContent = mark.object_type === "text" ? (mark.text_value||"") : (symbols[mark.object_type]||"");
+            const displayWidth = frame.clientWidth * mw * width;
+            const displayHeight = frame.clientHeight * mh * height;
+            overlay.style.fontSize = Math.max(8,Math.min(displayWidth,displayHeight)*0.85)+"px";
+            frame.appendChild(overlay);
+          }
+        }
+      } catch (error) {
+        console.error("student full answer render:",pageNo,error);
+        const msg = document.createElement("div");
+        msg.className = "empty-state";
+        msg.textContent = error.message || "答案画像を表示できませんでした。";
+        wrapper.appendChild(msg);
+      }
       container.appendChild(wrapper);
     }
   }
-
-  
 
   /* =======================================================
      MARK

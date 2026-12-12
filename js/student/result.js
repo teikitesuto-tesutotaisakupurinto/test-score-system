@@ -124,7 +124,13 @@
       printWindow.close();
       showError(error && error.message ? error.message : "成績表PDFを作成できませんでした。");
     } finally {
-      if (button) { button.disabled = false; button.textContent = "成績表PDF"; }
+      if (button) {
+        const allowed = test?.student_report_download_enabled === true;
+        button.disabled = !allowed;
+        button.setAttribute("aria-disabled", String(!allowed));
+        button.classList.toggle("download-disabled", !allowed);
+        button.textContent = "成績表PDF";
+      }
     }
   }
 

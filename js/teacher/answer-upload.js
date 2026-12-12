@@ -778,6 +778,8 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
     // ページ保存に失敗した答案を採点対象・手動紐付け対象として残さない。
     const { error: pageDeleteError } = await DB.from("answer_sheet_pages").delete().eq("answer_sheet_id", answer.id);
     if (pageDeleteError) console.error("途中作成した答案ページを削除できませんでした。", pageDeleteError);
+    const { error: regionDeleteError } = await DB.from("answer_regions").delete().eq("answer_sheet_id", answer.id);
+    if (regionDeleteError) console.error("途中作成したクロップ情報を削除できませんでした。", regionDeleteError);
     const testFilePaths = uploadedPaths.filter(path => !path.includes("/crops/"));
     const cropPaths = uploadedPaths.filter(path => path.includes("/crops/"));
     const { error: storageDeleteError } = await DB.storage.from("test-files").remove(testFilePaths);

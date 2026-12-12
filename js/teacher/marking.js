@@ -512,6 +512,10 @@ async function loadEverything() {
     loadReferencePages()
   ]);
 
+  // 旧答案も初回だけ事前クロップし、以後の設問切替では原本を読み直さない。
+  await prepareMissingAnswerCrops();
+  await loadRegions();
+
 
 
   if (!answers.length) {
@@ -1008,7 +1012,25 @@ async function loadReferencePages() {
     .eq("subject_id", subjectId)
     .order("page_no", { ascending: true });
   if (modelError) throw modelError;
-  (models || []).forEach(page => modelPages.set(Number(page.page_no), page));
+  const modelRows = models || [];
+  const modelPaths = modelRows.map(page => page.file_path).filter(Boolean);
+  const signedByPath = new Map();
+  for (let start = 0; start < modelPaths.length; start += 100) {
+    const chunk = modelPaths.slice(start, start + 100);
+    const { data, error } = await DB.storage.from("test-files").createSignedUrls(chunk, 1800);
+    if (error) throw error;
+    (data || []).forEach(item => signedByPath.set(item.path, item.signedUrl));
+  }
+  await Promise.all(modelRows.map(async page => {
+    page.signedUrl = signedByPath.get(page.file_path) || null;
+    if (!page.signedUrl) throw new Error("模範解答画像のURLを取得できませんでした。");
+    const image = document.createElement("img");
+    image.src = page.signedUrl;
+    image.alt = "模範解答";
+    await waitForMarkingImage(image);
+    page.preloadedImage = image;
+    modelPages.set(Number(page.page_no), page);
+  }));
 }
 
 
@@ -1016,74 +1038,124 @@ async function loadReferencePages() {
    REGIONS
 ========================================================= */
 
-async function loadRegions() {
-
-  regions =
-    new Map();
-
-
-  const ids =
-    answers.map(
-      answer =>
-        answer.id
-    );
-
-
-  if (!ids.length) {
-
-    return;
-
+async function prepareMissingAnswerCrops() {
+  const answerIds = answers.map(answer => answer.id);
+  if (!answerIds.length || !questions.length) return;
+  const existing = new Set();
+  for (let start = 0; start < answerIds.length; start += 300) {
+    const chunk = answerIds.slice(start, start + 300);
+    const data = await fetchAllMarkingRows(() => DB.from("answer_regions")
+      .select("answer_sheet_id,layout_box_id")
+      .in("answer_sheet_id", chunk));
+    (data || []).forEach(row => existing.add(`${row.answer_sheet_id}:${row.layout_box_id}`));
   }
 
+  const missingByAnswer = new Map();
+  for (const answer of answers) {
+    const missing = questions.filter(question =>
+      !existing.has(`${answer.id}:${question.id}`) &&
+      (pages.get(answer.id) || []).some(page => Number(page.page_no) === Number(question.pageNo))
+    );
+    if (missing.length) missingByAnswer.set(answer.id, missing);
+  }
+  if (!missingByAnswer.size) return;
 
-  const chunkSize =
-    300;
+  setStatus("既存答案のクロップ画像を初回準備しています...");
+  const newRows = [];
+  const uploadedPaths = [];
+  try {
+    for (const [answerId, missingQuestions] of missingByAnswer) {
+      const pageCache = new Map();
+      for (const question of missingQuestions) {
+        const page = (pages.get(answerId) || []).find(item => Number(item.page_no) === Number(question.pageNo));
+        if (!page) continue;
+        try {
+          let source = pageCache.get(Number(page.page_no));
+          if (!source) {
+            const { data, error } = await DB.storage.from("test-files").download(page.file_path);
+            if (error || !data) throw error || new Error("答案ページを取得できません。");
+            const bitmap = await createImageBitmap(data);
+            source = { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close?.() };
+            pageCache.set(Number(page.page_no), source);
+          }
+          const rect = mapTemplateRectToImage(question,
+            Number(templatePages.get(Number(question.pageNo))?.width_px) || Number(page.width_px) || source.width,
+            Number(templatePages.get(Number(question.pageNo))?.height_px) || Number(page.height_px) || source.height,
+            source.width, source.height);
+          const sx = Math.max(0, Math.floor(rect.x)), sy = Math.max(0, Math.floor(rect.y));
+          const sw = Math.max(1, Math.min(source.width - sx, Math.ceil(rect.width)));
+          const sh = Math.max(1, Math.min(source.height - sy, Math.ceil(rect.height)));
+          if (sx >= source.width || sy >= source.height || sw < 2 || sh < 2) throw new Error("枠が答案画像の範囲外です。");
+          const canvas = document.createElement("canvas");
+          canvas.width = sw; canvas.height = sh;
+          const context = canvas.getContext("2d", { alpha: false });
+          if (!context) throw new Error("クロップ画像を作成できません。");
+          context.fillStyle = "#fff"; context.fillRect(0, 0, sw, sh);
+          context.drawImage(source.source, sx, sy, sw, sh, 0, 0, sw, sh);
+          let blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.88));
+          if (!blob || !blob.size) blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+          if (!blob || !blob.size) throw new Error("クロップ画像を書き出せません。");
+          const extension = blob.type === "image/webp" ? "webp" : "png";
+          const path = [testId, answerId, "crops", question.id + "." + extension].join("/");
+          const { error: uploadError } = await DB.storage.from("student-answers").upload(path, blob, {
+            contentType: blob.type || "image/png", cacheControl: "31536000", upsert: true
+          });
+          if (uploadError) throw uploadError;
+          uploadedPaths.push(path);
+          newRows.push({
+            answer_sheet_id: answerId, layout_box_id: question.id,
+            question_id: question.questionId || null, page_no: Number(question.pageNo),
+            image_path: path, x: question.x, y: question.y, width: question.width, height: question.height
+          });
+        } catch (error) {
+          console.warn("既存答案のクロップを準備できませんでした。", { answerId, questionId: question.id, error });
+        }
+      }
+      pageCache.forEach(source => source.close());
+    }
+    if (newRows.length) {
+      const { error } = await DB.from("answer_regions").upsert(newRows, { onConflict: "answer_sheet_id,layout_box_id" });
+      if (error) throw error;
+    }
+    setStatus(`既存答案の事前クロップ準備が完了しました（${newRows.length}枠）。`);
+  } catch (error) {
+    if (uploadedPaths.length) await DB.storage.from("student-answers").remove(uploadedPaths);
+    console.error("既存答案の事前クロップ準備:", error);
+    setStatus("一部の答案画像を初回準備できませんでした。詳細は処理ログを確認してください。", true);
+  }
+}
 
+async function loadRegions() {
+  regions = new Map();
+  const ids = answers.map(answer => answer.id);
+  if (!ids.length) return;
 
-  for (
-    let start = 0;
-    start <
-    ids.length;
-    start +=
-      chunkSize
-  ) {
+  const rows = [];
+  for (let start = 0; start < ids.length; start += 300) {
+    const chunk = ids.slice(start, start + 300);
+    const data = await fetchAllMarkingRows(() => DB.from("answer_regions")
+      .select("id,answer_sheet_id,layout_box_id,page_no,image_path,x,y,width,height")
+      .in("answer_sheet_id", chunk)
+      .order("answer_sheet_id", { ascending: true })
+      .order("layout_box_id", { ascending: true }));
+    rows.push(...(data || []));
+  }
 
-    const chunk =
-      ids.slice(
-        start,
-        start +
-          chunkSize
-      );
-
-
-    let data;
-    try {
-      data = await fetchAllMarkingRows(() => DB.from("answer_regions")
-        .select("id,answer_sheet_id,layout_box_id,page_no,image_path,x,y,width,height")
-        .in("answer_sheet_id", chunk)
-        .order("answer_sheet_id", { ascending: true })
-        .order("layout_box_id", { ascending: true }));
-    } catch (error) {
-      console.warn("answer_regions:", error);
+  const paths = [...new Set(rows.map(row => row.image_path).filter(Boolean))];
+  const signedByPath = new Map();
+  for (let start = 0; start < paths.length; start += 100) {
+    const chunk = paths.slice(start, start + 100);
+    const { data, error } = await DB.storage.from("student-answers").createSignedUrls(chunk, 1800);
+    if (error) {
+      console.warn("答案クロップ画像の一括URL取得に失敗しました。", error);
       continue;
     }
-
-    (
-      data ||
-      []
-    ).forEach(
-      region => {
-
-        regions.set(
-          `${region.answer_sheet_id}:${region.layout_box_id}`,
-          region
-        );
-
-      }
-    );
-
+    (data || []).forEach(item => signedByPath.set(item.path, item.signedUrl));
   }
-
+  rows.forEach(region => {
+    region.signedUrl = signedByPath.get(region.image_path) || null;
+    regions.set(`${region.answer_sheet_id}:${region.layout_box_id}`, region);
+  });
 }
 
 
@@ -1162,22 +1234,18 @@ async function renderQuestion() {
     '<button type="button" class="btn btn-primary" data-answer-page="' + Math.min(getAnswerPageCount() - 1, answerPageIndex + 1) + '" ' + (answerPageIndex >= getAnswerPageCount() - 1 ? 'disabled' : '') + '>次ページ</button>' +
     '<span class="bulk-mark-actions"><button type="button" class="score-button" data-bulk-mark="circle">一括 ○</button><button type="button" class="score-button" data-bulk-mark="x">一括 ×</button><button type="button" class="score-button" data-bulk-mark="triangle">一括 △</button></span>';
   answerTableWrap.appendChild(pageNav);
-  // 模範解答を必ず最左列に置き、その右側に照合済み生徒の答案枠を並べる。
+  // 模範解答は答案一覧の外・最上部に独立表示し、生徒答案の枠数を消費しない。
+  const modelCard = await renderModelAnswer(question);
+  if (modelCard) answerTableWrap.appendChild(modelCard);
+
   const grid = document.createElement("div");
   grid.className = "answer-grid";
-  const modelCard = await renderModelAnswer(question);
-  if (modelCard) grid.appendChild(modelCard);
-
-  // 大きな答案画像を同時に大量展開しない。1人ずつ読み込み、画像欠落とメモリ負荷を防ぐ。
-  for (let offset = 0; offset < pageAnswers.length; offset++) {
-    const card = await createAnswerCard(pageAnswers[offset], question, pageStart + offset);
-    grid.appendChild(card);
-  }
-
-
-  answerTableWrap.appendChild(
-    grid
+  const cardPromises = pageAnswers.map((answer, offset) =>
+    createAnswerCard(answer, question, pageStart + offset)
   );
+  const cards = await Promise.all(cardPromises);
+  cards.forEach(card => grid.appendChild(card));
+  answerTableWrap.appendChild(grid);
 
 
   updateActiveCard();
@@ -1629,94 +1697,51 @@ async function createAnswerCard(
    ANSWER IMAGE
 ========================================================= */
 
-async function renderAnswerImage(
-  target,
-  answer,
-  question
-) {
-
-  // 旧クロップ画像は誤った座標で生成されている可能性があるため、
-  // 採点時は必ず原本ページから現在の枠座標で切り出す。
-  /*
-   * regionが無い場合は
-   * 元答案ページから表示。
-   */
-
-  const answerPages =
-    pages.get(
-      answer.id
-    ) ||
-    [];
-
-
-  const page =
-    answerPages.find(
-      item =>
-        Number(
-          item.page_no
-        ) ===
-        Number(
-          question.pageNo
-        )
-    );
-
-
-  if (!page?.file_path) {
-
-    target.innerHTML = `
-
-      <div class="answer-error">
-        答案画像がありません。
-      </div>
-
-    `;
-
-    return;
-
+async function renderAnswerImage(target, answer, question) {
+  const region = regions.get(`${answer.id}:${question.id}`);
+  if (region?.image_path) {
+    try {
+      const imageUrl = region.signedUrl || (await DB.storage.from("student-answers")
+        .createSignedUrl(region.image_path, 1800)).data?.signedUrl;
+      if (!imageUrl) throw new Error("事前生成した答案画像のURLを取得できません。");
+      const frame = document.createElement("div");
+      frame.className = "marking-crop-frame prepared-answer-crop";
+      frame.style.aspectRatio = `${Math.max(1, Number(question.width) || 1)} / ${Math.max(1, Number(question.height) || 1)}`;
+      const image = document.createElement("img");
+      image.src = imageUrl;
+      image.alt = "生徒答案の解答欄";
+      image.decoding = "async";
+      image.loading = "eager";
+      frame.appendChild(image);
+      target.appendChild(frame);
+      return;
+    } catch (error) {
+      console.warn("事前クロップ画像の表示に失敗。原本フォールバックを試みます。", error);
+    }
   }
 
-
+  // 旧データなど、事前クロップがない答案だけの互換フォールバック。
+  const page = (pages.get(answer.id) || []).find(item => Number(item.page_no) === Number(question.pageNo));
+  if (!page?.file_path) {
+    target.innerHTML = '<div class="answer-error">答案画像がありません。</div>';
+    return;
+  }
   try {
-    // 古いanswer_regions.image_pathは座標ずれの可能性があるため使用しない。
-    // 毎回、原本ページと現在のlayout_boxes座標から切り出す。
-    const { data, error } = await DB
-      .storage
-      .from("test-files")
-      .createSignedUrl(page.file_path, 1800);
+    const { data, error } = await DB.storage.from("test-files").createSignedUrl(page.file_path, 1800);
     if (error || !data?.signedUrl) throw new Error("答案画像URLを取得できませんでした。");
-
     const image = document.createElement("img");
     image.src = data.signedUrl;
     image.alt = "答案";
     await waitForMarkingImage(image);
-
     const template = templatePages.get(Number(question.pageNo));
-    const rect = mapTemplateRectToImage(
-      question,
+    const rect = mapTemplateRectToImage(question,
       Number(template?.width_px) || Number(page.width_px) || image.naturalWidth,
       Number(template?.height_px) || Number(page.height_px) || image.naturalHeight,
-      image.naturalWidth,
-      image.naturalHeight
-    );
+      image.naturalWidth, image.naturalHeight);
     target.appendChild(createCroppedImageElement(image, rect, "答案の解答欄"));
-
   } catch (error) {
-
-    target.innerHTML = `
-
-      <div class="answer-error">
-
-        ${escapeHtml(
-          error.message ||
-          "答案画像を表示できませんでした。"
-        )}
-
-      </div>
-
-    `;
-
+    target.innerHTML = `<div class="answer-error">${escapeHtml(error.message || "答案画像を表示できませんでした。")}</div>`;
   }
-
 }
 
 
@@ -1839,23 +1864,18 @@ function createCroppedImageElement(image, rect, alt = "答案画像") {
 
 async function renderModelAnswer(question) {
   const model = modelPages.get(Number(question.pageNo));
-  if (!model?.file_path) return null;
+  if (!model?.preloadedImage) return null;
 
-  const card = document.createElement("article");
-  card.className = "answer-card model-answer-card";
+  const card = document.createElement("section");
+  card.className = "model-answer-panel";
+  const heading = document.createElement("div");
+  heading.className = "model-answer-heading";
+  heading.textContent = "模範解答";
   const imageArea = document.createElement("div");
-  imageArea.className = "answer-image-area";
+  imageArea.className = "model-answer-image";
   imageArea.style.cursor = "default";
-  imageArea.style.height = "clamp(110px, 18vh, 170px)";
-  card.appendChild(imageArea);
-
   try {
-    const { data, error } = await DB.storage.from("test-files").createSignedUrl(model.file_path, 1800);
-    if (error || !data?.signedUrl) throw new Error("模範解答画像を取得できませんでした。");
-    const image = document.createElement("img");
-    image.src = data.signedUrl;
-    image.alt = "模範解答";
-    await waitForMarkingImage(image);
+    const image = model.preloadedImage;
     const template = templatePages.get(Number(question.pageNo));
     const rect = mapTemplateRectToImage(
       question,
@@ -1866,12 +1886,12 @@ async function renderModelAnswer(question) {
     );
     imageArea.appendChild(createCroppedImageElement(image, rect, "模範解答"));
   } catch (error) {
-    imageArea.innerHTML = "";
     const note = document.createElement("div");
     note.className = "answer-error";
-    note.textContent = error.message || "模範解答を表示できませんでした。";
+    note.textContent = error.message || "模範解答画像を表示できませんでした。";
     imageArea.appendChild(note);
   }
+  card.append(heading, imageArea);
   return card;
 }
 
@@ -2811,8 +2831,7 @@ function calculateAnswerPageCapacity(question) {
   const cardHeight = Math.max(150, imageHeight + 100);
   const availableHeight = Math.max(220, window.innerHeight - 350);
   const rows = Math.max(1, Math.floor((availableHeight + 8) / (cardHeight + 8)));
-  const modelSlot = modelPages.has(Number(question.pageNo)) ? 1 : 0;
-  return Math.max(1, columns * rows - modelSlot);
+  return Math.max(1, columns * rows);
 }
 function getAnswerPageCount() { return Math.max(1, Math.ceil(answers.length / Math.max(1, answerPageCapacity))); }
 function firstUnmarkedIndexOnPage(pageIndex) {

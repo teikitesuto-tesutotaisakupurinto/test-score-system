@@ -632,7 +632,7 @@ async function fetchAllMarkingRows(buildQuery, pageSize = 1000) {
 async function loadAnswers() {
   const data = await fetchAllMarkingRows(() => DB
     .from("answer_sheets")
-    .select("id,test_id,student_id,status,created_at")
+    .select("id,test_id,student_id,status,created_at,original_file_path,page_count")
     .eq("test_id", testId)
     .eq("subject_id", subjectId)
     .not("student_id", "is", null)
@@ -988,6 +988,26 @@ async function loadPages() {
       }
     );
 
+  }
+
+  // answer_sheet_pages がRLS・旧データ・登録処理の不整合で空でも、
+  // アップロード規約に従った原本ページ画像がStorageに残っていれば復旧する。
+  for (const answer of answers) {
+    if (pages.has(answer.id) && pages.get(answer.id).length) continue;
+    const count = Math.max(0, Number(answer.page_count) || 0);
+    if (!count) continue;
+    const fallbackPages = [];
+    for (let pageNo = 1; pageNo <= count; pageNo++) {
+      fallbackPages.push({
+        answer_sheet_id: answer.id,
+        page_no: pageNo,
+        file_path: `${testId}/${answer.id}/page-${String(pageNo).padStart(3, "0")}.png`,
+        width_px: null,
+        height_px: null,
+        fallback_path: true
+      });
+    }
+    pages.set(answer.id, fallbackPages);
   }
 
 }

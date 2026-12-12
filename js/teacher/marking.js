@@ -363,6 +363,12 @@ function setupEvents() {
 
 
   answerTableWrap?.addEventListener("click", async event => {
+    const answerStep=event.target.closest("[data-answer-step]");
+    if(answerStep){
+      const nextIndex=activeAnswerIndex+Number(answerStep.dataset.answerStep);
+      if(nextIndex>=0&&nextIndex<answers.length){activeAnswerIndex=nextIndex;await renderQuestion();}
+      return;
+    }
     const pageButton = event.target.closest("[data-answer-page]");
     if (pageButton) {
       const nextPage = Number(pageButton.dataset.answerPage);
@@ -1282,540 +1288,92 @@ async function loadRegions() {
 ========================================================= */
 
 async function renderQuestion() {
-
-  const question =
-    questions[
-      questionIndex
-    ];
-
-
-  if (!question) {
-
-    return;
-
+  const question = questions[questionIndex];
+  if (!question) return;
+  questionTitleElement.textContent = question.label;
+  questionMetaElement.textContent = [test.name,test.subject,`配点 ${formatNumber(question.points)}点`,`${questionIndex + 1} / ${questions.length}`].filter(Boolean).join(" / ");
+  previousButton.disabled = questionIndex <= 0;
+  nextButton.textContent = questionIndex >= questions.length - 1 ? "完了" : "次の問題";
+  activeAnswerIndex = Math.min(Math.max(0, activeAnswerIndex), Math.max(0, answers.length - 1));
+  if (answers.length && findScore(answers[activeAnswerIndex].id, question.id)?.status === "marked") {
+    const nextUnmarked = answers.findIndex(answer => findScore(answer.id, question.id)?.status !== "marked");
+    if (nextUnmarked >= 0) activeAnswerIndex = nextUnmarked;
   }
-
-
-  questionTitleElement.textContent =
-    question.label;
-
-
-  questionMetaElement.textContent =
-    [
-      test.name,
-      test.subject,
-      `配点 ${formatNumber(
-        question.points
-      )}点`,
-      `${questionIndex + 1} / ${questions.length}`
-    ]
-      .filter(Boolean)
-      .join(
-        " / "
-      );
-
-
-  previousButton.disabled =
-    questionIndex <=
-    0;
-
-
-  nextButton.textContent =
-    questionIndex >=
-      questions.length - 1
-      ? "完了"
-      : "次の問題";
-
-
-  activeAnswerIndex =
-    Math.min(
-      activeAnswerIndex,
-      Math.max(
-        0,
-        answers.length - 1
-      )
-    );
-
-
   answerTableWrap.innerHTML = "";
-
-  answerPageCapacity = calculateAnswerPageCapacity(question);
-  answerPageIndex = Math.min(answerPageIndex, getAnswerPageCount() - 1);
-  const pageStart = answerPageIndex * answerPageCapacity;
-  const pageAnswers = answers.slice(pageStart, pageStart + answerPageCapacity);
-  if (activeAnswerIndex < pageStart || activeAnswerIndex >= pageStart + pageAnswers.length) activeAnswerIndex = firstUnmarkedIndexOnPage(answerPageIndex);
-  const pageNav = document.createElement("div");
-  pageNav.className = "answer-page-nav";
-  pageNav.innerHTML = '<label class="answer-select-all"><input type="checkbox" data-select-page> このページを全選択</label>' +
-    '<span class="answer-page-count">' + (answerPageIndex + 1) + ' / ' + getAnswerPageCount() + 'ページ　答案 ' + (pageStart + 1) + '〜' + (pageStart + pageAnswers.length) + ' / ' + answers.length + '</span>' +
-    '<button type="button" class="btn" data-answer-page="' + Math.max(0, answerPageIndex - 1) + '" ' + (answerPageIndex === 0 ? 'disabled' : '') + '>前ページ</button>' +
-    '<button type="button" class="btn btn-primary" data-answer-page="' + Math.min(getAnswerPageCount() - 1, answerPageIndex + 1) + '" ' + (answerPageIndex >= getAnswerPageCount() - 1 ? 'disabled' : '') + '>次ページ</button>' +
-    '<span class="bulk-mark-actions"><button type="button" class="score-button" data-bulk-mark="circle">一括 ○</button><button type="button" class="score-button" data-bulk-mark="x">一括 ×</button><button type="button" class="score-button" data-bulk-mark="triangle">一括 △</button></span>';
-  answerTableWrap.appendChild(pageNav);
-  // 模範解答は答案一覧の外・最上部に独立表示し、生徒答案の枠数を消費しない。
+  const answer = answers[activeAnswerIndex];
+  if (!answer) { answerTableWrap.textContent = "採点対象の答案がありません。"; updateProgress(); return; }
+  const nav = document.createElement("div");
+  nav.className = "answer-page-nav";
+  nav.innerHTML = '<button type="button" class="btn" data-answer-step="-1" ' + (activeAnswerIndex <= 0 ? "disabled" : "") + '>前の答案</button>' +
+    '<span class="answer-page-count">答案 ' + (activeAnswerIndex + 1) + ' / ' + answers.length + '</span>' +
+    '<button type="button" class="btn btn-primary" data-answer-step="1" ' + (activeAnswerIndex >= answers.length - 1 ? "disabled" : "") + '>次の答案</button>';
+  answerTableWrap.appendChild(nav);
+  const workspace = document.createElement("div");
+  workspace.className = "marking-workspace";
   const modelCard = await renderModelAnswer(question);
-  if (modelCard) answerTableWrap.appendChild(modelCard);
-
-  const grid = document.createElement("div");
-  grid.className = "answer-grid";
-  const cardPromises = pageAnswers.map((answer, offset) =>
-    createAnswerCard(answer, question, pageStart + offset)
-  );
-  const cards = await Promise.all(cardPromises);
-  cards.forEach(card => grid.appendChild(card));
-  answerTableWrap.appendChild(grid);
-
-
+  const answerCard = await createAnswerCard(answer, question, activeAnswerIndex);
+  workspace.append(modelCard, answerCard);
+  answerTableWrap.appendChild(workspace);
   updateActiveCard();
-
   updateProgress();
-
 }
-
 
 /* =========================================================
    ANSWER CARD
 ========================================================= */
 
-async function createAnswerCard(
-  answer,
-  question,
-  index
-) {
-
-  const card =
-    document.createElement(
-      "article"
-    );
-
-
-  card.className =
-    "answer-card";
-
-
-  card.dataset.answerId =
-    answer.id;
-
-
-  card.dataset.index =
-    String(
-      index
-    );
-
-
-  // 生徒名・答案番号・見出しは表示しない。必要な一括選択だけ枠の右上に置く。
+async function createAnswerCard(answer, question, index) {
+  const card = document.createElement("article");
+  card.className = "answer-card active";
+  card.dataset.answerId = answer.id;
+  card.dataset.index = String(index);
   const existing = findScore(answer.id, question.id);
   const state = document.createElement("span");
   state.className = "answer-state";
   state.textContent = existing?.status === "marked" ? "採点済み" : "未採点";
   if (existing?.status === "marked") state.classList.add("marked");
-
-  const select = document.createElement("input");
-  select.type = "checkbox";
-  select.className = "answer-select answer-select-overlay";
-  select.setAttribute("aria-label", "一括採点対象にする");
-  select.addEventListener("click", event => event.stopPropagation());
-
-
-  const imageArea =
-    document.createElement(
-      "div"
-    );
-
-
-  imageArea.className =
-    "answer-image-area";
-  imageArea.style.position = "relative";
-  imageArea.style.padding = "0";
-  imageArea.style.display = "block";
-  imageArea.style.width = "100%";
-  imageArea.style.maxWidth = "100%";
-  imageArea.style.height = "auto";
-  imageArea.style.minHeight = "0";
-  imageArea.style.margin = "0 auto";
-
-
+  const imageArea = document.createElement("div");
+  imageArea.className = "answer-image-area";
   imageArea.dataset.answerId = answer.id;
   imageArea.dataset.questionId = question.id;
-  imageArea.appendChild(select);
-  imageArea.style.height = "auto";
-
   imageArea.addEventListener("click", async event => {
     activeAnswerIndex = index;
     updateActiveCard();
-    if (selectedMarkType && selectedMarkType !== "pen") {
-      await placeMark(event, imageArea, answer, question, selectedMarkType);
-    }
+    if (selectedMarkType && selectedMarkType !== "pen") await placeMark(event,imageArea,answer,question,selectedMarkType);
   });
-
   let penStroke = null;
   const pointerRatio = event => {
     const rect = imageArea.getBoundingClientRect();
-    return {
-      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width))),
-      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / Math.max(1, rect.height)))
-    };
+    return {x:Math.min(1,Math.max(0,(event.clientX-rect.left)/Math.max(1,rect.width))),y:Math.min(1,Math.max(0,(event.clientY-rect.top)/Math.max(1,rect.height)))};
   };
-  imageArea.addEventListener("pointerdown", event => {
-    if (selectedMarkType !== "pen" || event.button !== 0) return;
+  imageArea.addEventListener("pointerdown",event=>{
+    if(selectedMarkType!=="pen"||event.button!==0)return;
     event.preventDefault();
-    const point = pointerRatio(event);
-    penStroke = {
-      id: crypto.randomUUID(),
-      answer_sheet_id: answer.id,
-      layout_box_id: question.id,
-      question_id: question.questionId || null,
-      object_type: "pen",
-      text_value: null,
-      color: $("markColor")?.value || "#d00000",
-      font_size: 32,
-      font_family: $("markFontFamily")?.value || "sans-serif",
-      stroke_width: Number($("markStrokeWidth")?.value) || 3,
-      x: point.x,
-      y: point.y,
-      width: 0.012,
-      height: 0.012,
-      points: [point]
-    };
-    marks.push(penStroke);
-    imageArea.setPointerCapture(event.pointerId);
-    renderMarksForCard(imageArea, answer, question);
+    const point=pointerRatio(event);
+    penStroke={id:crypto.randomUUID(),answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,object_type:"pen",text_value:null,color:$("markColor")?.value||"#d00000",font_size:32,font_family:$("markFontFamily")?.value||"sans-serif",stroke_width:Number($("markStrokeWidth")?.value)||3,x:point.x,y:point.y,width:.012,height:.012,points:[point]};
+    marks.push(penStroke);imageArea.setPointerCapture(event.pointerId);renderMarksForCard(imageArea,answer,question);
   });
-  imageArea.addEventListener("pointermove", event => {
-    if (!penStroke) return;
-    const point = pointerRatio(event);
-    const previous = penStroke.points[penStroke.points.length - 1];
-    if (Math.hypot(point.x - previous.x, point.y - previous.y) < 0.002) return;
-    penStroke.points.push(point);
-    renderMarksForCard(imageArea, answer, question);
+  imageArea.addEventListener("pointermove",event=>{
+    if(!penStroke)return;const point=pointerRatio(event),previous=penStroke.points[penStroke.points.length-1];
+    if(Math.hypot(point.x-previous.x,point.y-previous.y)<.002)return;
+    penStroke.points.push(point);renderMarksForCard(imageArea,answer,question);
   });
-  const finishPenStroke = async () => {
-    if (!penStroke) return;
-    const completed = penStroke;
-    penStroke = null;
-    selectedMarkType = null;
-    document.querySelectorAll("#markToolbar [data-mark]").forEach(button => button.classList.remove("active"));
+  const finishPenStroke=async()=>{
+    if(!penStroke)return;const completed=penStroke;penStroke=null;selectedMarkType=null;
+    document.querySelectorAll("#markToolbar [data-mark]").forEach(button=>button.classList.remove("active"));
     await saveMarkObject(completed);
   };
-  imageArea.addEventListener("pointerup", finishPenStroke);
-  imageArea.addEventListener("pointercancel", finishPenStroke);
-
-
-  await renderAnswerImage(
-    imageArea,
-    answer,
-    question
-  );
-
-
-  renderMarksForCard(
-    imageArea,
-    answer,
-    question
-  );
-
-
-  const score =
-    document.createElement(
-      "div"
-    );
-
-
-  score.className =
-    "answer-score";
-
-
-  const input =
-    document.createElement(
-      "input"
-    );
-
-
-  input.className =
-    "score-input";
-
-
-  input.type =
-    "number";
-
-
-  input.min =
-    "0";
-
-
-  input.max =
-    String(
-      question.points
-    );
-
-
-  input.step =
-    "0.1";
-
-
-  input.value =
-    existing?.score ??
-    "";
-
-
-  input.dataset.answerId =
-    answer.id;
-
-
-  input.dataset.questionId =
-    question.id;
-
-
-  input.addEventListener(
-    "focus",
-    () => {
-
-      activeAnswerIndex =
-        index;
-
-
-      numericBuffer =
-        input.value ||
-        "";
-
-
-      updateActiveCard();
-
-    }
-  );
-
-
-  input.addEventListener(
-    "input",
-    () => {
-
-      activeAnswerIndex =
-        index;
-
-      numericBuffer =
-        input.value ||
-        "";
-
-    }
-  );
-
-
-  input.addEventListener(
-    "keydown",
-    event => {
-
-      if (
-        event.key ===
-        "Enter"
-      ) {
-
-        event.preventDefault();
-
-
-        saveCardScore(
-          answer,
-          question,
-          input,
-          state
-        );
-
-      }
-
-    }
-  );
-
-
-  const saveButton =
-    document.createElement(
-      "button"
-    );
-
-
-  saveButton.className =
-    "score-button primary";
-
-
-  saveButton.type =
-    "button";
-
-
-  saveButton.textContent =
-    "保存";
-
-
-  saveButton.addEventListener(
-    "click",
-    () => {
-
-      activeAnswerIndex =
-        index;
-
-
-      saveCardScore(
-        answer,
-        question,
-        input,
-        state
-      );
-
-    }
-  );
-
-
-  const zeroButton =
-    document.createElement(
-      "button"
-    );
-
-
-  zeroButton.className =
-    "score-button";
-
-
-  zeroButton.type =
-    "button";
-
-
-  zeroButton.textContent =
-    "0";
-
-
-  zeroButton.addEventListener(
-    "click",
-    () => {
-
-      activeAnswerIndex =
-        index;
-
-      input.value =
-        "0";
-
-
-      numericBuffer =
-        "0";
-
-
-      saveCardScore(
-        answer,
-        question,
-        input,
-        state,
-        true
-      );
-
-    }
-  );
-
-
-  const fullButton =
-    document.createElement(
-      "button"
-    );
-
-
-  fullButton.className =
-    "score-button";
-
-
-  fullButton.type =
-    "button";
-
-
-  fullButton.textContent =
-    "満点";
-
-
-  fullButton.addEventListener(
-    "click",
-    () => {
-
-      activeAnswerIndex =
-        index;
-
-      input.value =
-        String(
-          question.points
-        );
-
-
-      numericBuffer =
-        input.value;
-
-
-      saveCardScore(
-        answer,
-        question,
-        input,
-        state,
-        true
-      );
-
-    }
-  );
-
-
-  score.append(
-    input,
-    saveButton,
-    zeroButton,
-    fullButton
-  );
-
-
-  const status =
-    document.createElement(
-      "div"
-    );
-
-
-  status.className =
-    "score-status";
-
-
-  status.textContent =
-    existing?.status ===
-      "marked"
-      ? "採点済み"
-      : "未採点";
-
-
-  if (
-    existing?.status ===
-    "marked"
-  ) {
-
-    status.classList.add(
-      "marked"
-    );
-
-  }
-
-
-  const subtotal = document.createElement("div");
-  subtotal.className = "subtotal-summary";
-  card.append(imageArea, score, subtotal);
-
-  card._subtotalElement = subtotal;
-  card._scoreState = status;
-
-
-  card._scoreInput =
-    input;
-
-
-  card._answer =
-    answer;
-
-
-  card._question =
-    question;
-
-  updateCardTotals(card);
-
+  imageArea.addEventListener("pointerup",finishPenStroke);
+  imageArea.addEventListener("pointercancel",finishPenStroke);
+  await renderAnswerImage(imageArea,answer,question);
+  renderMarksForCard(imageArea,answer,question);
+  const input=document.createElement("input");input.type="hidden";input.value=existing?.score??"";
+  const status=document.createElement("span");status.className="score-status";status.textContent=existing?.status==="marked"?"採点済み":"未採点";
+  if(existing?.status==="marked")status.classList.add("marked");
+  card.appendChild(imageArea);
+  card._scoreInput=input;card._scoreState=status;card._answer=answer;card._question=question;
   return card;
-
 }
-
 
 /* =========================================================
    ANSWER IMAGE
@@ -1863,7 +1421,7 @@ async function renderAnswerImage(target, answer, question) {
       const cropHeight = Math.max(1, Number(region.height) || Number(question.height) || 1);
       const frame = document.createElement("div");
       frame.className = "marking-crop-frame prepared-answer-crop";
-      frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:min(100%, ${160 * cropWidth / cropHeight}px);max-width:100%;aspect-ratio:${cropWidth} / ${cropHeight};background:#fff;`;
+      frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:min(100%, ${440 * cropWidth / cropHeight}px);max-width:100%;aspect-ratio:${cropWidth} / ${cropHeight};background:#fff;`;
       image.style.cssText = "display:block;width:100%;height:100%;object-fit:fill";
       frame.setAttribute("aria-label", "採点対象の解答欄");
       frame.appendChild(image);
@@ -1890,7 +1448,7 @@ async function renderAnswerImage(target, answer, question) {
       image.naturalWidth,
       image.naturalHeight
     );
-    target.appendChild(createCroppedImageElement(image, rect, "答案原本の解答欄"));
+    target.appendChild(createCroppedImageElement(image, rect, "答案原本の解答欄", 440));
   } catch (error) {
     if (!target.querySelector(".answer-sheet-full-preview")) {
       target.innerHTML = `<div class="answer-error">${escapeHtml(error.message || "答案原本を表示できませんでした。")}</div>`;
@@ -1980,7 +1538,7 @@ function waitForMarkingImage(image) {
   });
 }
 
-function createCroppedImageElement(image, rect, alt = "答案画像") {
+function createCroppedImageElement(image, rect, alt = "答案画像", maxFrameHeight = 440) {
   const sx = Math.max(0, Math.floor(rect.x));
   const sy = Math.max(0, Math.floor(rect.y));
   const sw = Math.max(1, Math.min(image.naturalWidth - sx, Math.ceil(rect.width)));
@@ -1993,7 +1551,6 @@ function createCroppedImageElement(image, rect, alt = "答案画像") {
   // cross-origin and taint a canvas even when the image itself displays.
   const frame = document.createElement("div");
   frame.className = "marking-crop-frame";
-  const maxFrameHeight = 160;
   const fittedWidth = maxFrameHeight * sw / sh;
   frame.style.cssText = `position:relative;overflow:hidden;flex:0 0 auto;width:min(100%, ${fittedWidth}px);max-width:100%;aspect-ratio:${sw} / ${sh};background:#fff;`;
 
@@ -2031,7 +1588,7 @@ async function renderModelAnswer(question) {
       image.naturalWidth,
       image.naturalHeight
     );
-    imageArea.appendChild(createCroppedImageElement(image, rect, "模範解答"));
+    imageArea.appendChild(createCroppedImageElement(image, rect, "模範解答", 150));
   } catch (error) {
     const note = document.createElement("div");
     note.className = "model-answer-missing";
@@ -2137,35 +1694,20 @@ function createMarkElement(mark, target) {
    PLACE MARK
 ========================================================= */
 
-async function placeMark(event, target, answer, question, type) {
-  const rect = target.getBoundingClientRect();
-  // 各カードは登録済みの解答枠を切り出した画像。記号は枠の中心へ配置し、枠寸法に合わせて縮小する。
-  const x = 0.5;
-  const y = 0.5;
-  const fitSize = Math.max(10, Math.min(rect.width * 0.94, rect.height * 0.94));
-  const widthRatio = fitSize / Math.max(1, rect.width);
-  const heightRatio = fitSize / Math.max(1, rect.height);
-  const mark = {
-    id: crypto.randomUUID(),
-    answer_sheet_id: answer.id,
-    layout_box_id: question.id,
-    question_id: question.questionId || null,
-    object_type: type,
-    text_value: type === "text" ? ($("markTextValue")?.value?.trim() || "文字") : null,
-    color: $("markColor")?.value || "#d00000",
-    font_size: fitSize,
-    font_family: $("markFontFamily")?.value || "sans-serif",
-    stroke_width: Number($("markStrokeWidth")?.value) || 3,
-    x, y, width: widthRatio, height: heightRatio, points: null
-  };
-  marks = marks.filter(item => !(item.answer_sheet_id === answer.id && item.layout_box_id === question.id && type !== "pen"));
-  marks.push(mark);
-  renderMarksForCard(target, answer, question);
-  selectedMarkType = null;
-  document.querySelectorAll("#markToolbar [data-mark]").forEach(button => button.classList.remove("active"));
-  await saveMarkObject(mark);
+async function placeMark(event,target,answer,question,type) {
+  if(saving)return;
+  const rect=target.getBoundingClientRect();
+  const fitSize=Math.max(10,Math.min(rect.width*.94,rect.height*.94));
+  const mark={id:crypto.randomUUID(),answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,object_type:type,text_value:type==="text"?($("markTextValue")?.value?.trim()||"文字"):null,color:$("markColor")?.value||"#d00000",font_size:fitSize,font_family:$("markFontFamily")?.value||"sans-serif",stroke_width:Number($("markStrokeWidth")?.value)||3,x:.5,y:.5,width:fitSize/Math.max(1,rect.width),height:fitSize/Math.max(1,rect.height),points:null};
+  marks=marks.filter(item=>!(item.answer_sheet_id===answer.id&&item.layout_box_id===question.id&&type!=="pen"));
+  marks.push(mark);renderMarksForCard(target,answer,question);selectedMarkType=null;
+  document.querySelectorAll("#markToolbar [data-mark]").forEach(button=>button.classList.remove("active"));
+  if(["circle","x","triangle"].includes(type)){
+    const card=getActiveCard();const input=card?._scoreInput||document.createElement("input");
+    const score=type==="circle"?Number(question.points):type==="x"?0:Math.round(Number(question.points)*.5*10)/10;
+    input.value=String(score);await saveCardScore(answer,question,input,card?._scoreState,true);
+  }else await saveMarkObject(mark);
 }
-
 
 /* =========================================================
    SAVE MARK

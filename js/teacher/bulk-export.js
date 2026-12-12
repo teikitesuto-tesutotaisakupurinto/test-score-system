@@ -338,7 +338,7 @@
       const actualIndex=9-index;
       const mine=Math.min(9,Math.max(0,Math.floor((Number(row.total)||0)/Math.max(1,Number(row.maxScore)||1)*10)));
       const bar=Math.round(item.count/peak*100);
-      return '<tr'+(actualIndex===mine?' class="own-bucket"':'')+'><td class="range">'+fmt(item.low)+' ～ '+fmt(item.high)+'</td><td class="num">'+item.count+'人</td><td class="bar-cell"><span class="bar" style="width:'+bar+'%"></span></td><td class="mine">'+(actualIndex===mine?'★ あなた':'')+'</td></tr>';
+      return '<tr><td class="range">'+fmt(item.low)+' ～ '+fmt(item.high)+'</td><td class="num">'+item.count+'人</td><td class="bar-cell"><span class="bar" style="width:'+bar+'%"></span></td><td class="mine">'+(actualIndex===mine?'★':'')+'</td></tr>';
     }).join("");
     const logo = '<div class="school-logo-empty" aria-hidden="true"></div>';
     const questionRows = boxes.map((box,i)=>{
@@ -359,7 +359,7 @@
       </tbody></table>
       <div class="section-title">●度数分布表　<span>（あなたの得点の位置を★で表示しています）</span></div>
       <table class="distribution"><thead><tr><th>得点帯</th><th>人数</th><th>人数の割合（最大人数を100%）</th><th>本人</th></tr></thead><tbody>${distributionRows}</tbody></table>
-      <div class="distribution-scale"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+      <div class="distribution-scale"><span>0%</span><span>10%</span><span>20%</span><span>30%</span><span>40%</span><span>50%</span><span>60%</span><span>70%</span><span>80%</span><span>90%</span><span>100%</span></div>
       <div class="history-title">◆あなたの過去の成績推移（偏差値）◆</div>
       <table class="history"><thead><tr><th>実施日</th><th>テスト名称</th><th>教科</th><th>得点</th><th>偏差値</th><th>順位／人数</th></tr></thead>
       <tbody><tr><td colspan="6">過去の確定成績はありません</td></tr></tbody></table>
@@ -396,12 +396,10 @@
       .school-report .distribution th{font-size:8.5px}
       .school-report .distribution td{height:15px;padding:1px 4px}
       .school-report .distribution .range{width:22%;text-align:center}
-      .school-report .distribution .bar-cell{width:48%;background-image:linear-gradient(to right,#e5e5e5 1px,transparent 1px);background-size:20% 100%}
+      .school-report .distribution .bar-cell{width:48%;background-image:linear-gradient(to right,#c7cdd3 1px,transparent 1px);background-size:10% 100%}
       .school-report .bar{display:block;height:8px;background:#1644cf}
-      .school-report .distribution .own-bucket td{background:#fff0f0;font-weight:800}
-      .school-report .distribution .own-bucket .bar{background:#d51f2a}
-      .school-report .distribution .mine{color:#d51f2a;font-weight:800}
-      .school-report .distribution-scale{display:flex;justify-content:flex-end;gap:10%;font-size:7px;color:#667085;margin:-5px 8% 5px 28%}
+      .school-report .distribution .mine{color:#111;font-weight:700}
+      .school-report .distribution-scale{display:flex;justify-content:space-between;font-size:6px;color:#667085;margin:-5px 8% 5px 28%;white-space:nowrap}
       .school-report .distribution .mine{width:8%;text-align:center;color:#d00000;font-weight:800}
       .school-report .history-title{text-align:center;font-weight:800;font-size:11px;margin:7px 0 3px}
       .school-report .history th{font-size:8.5px}

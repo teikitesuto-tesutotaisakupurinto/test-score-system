@@ -1582,6 +1582,45 @@ async function exportExcel() {
     hierarchy.columns = hierarchyHeaders.map((header,index) => ({ width: index < 3 ? 18 : 15 }));
     hierarchy.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: hierarchyHeaders.length } };
 
+    // 教科ごとの平均・最高・最低・標準偏差・受験者数を収録。
+    const subjectSheet = workbook.addWorksheet("教科別集計", { views: [{ state: "frozen", ySplit: 1 }] });
+    subjectSheet.addRow(["教科", "受験者数", "満点", "平均点", "最高点", "最低点", "標準偏差", "平均得点率"]);
+    testSubjects.forEach(subject => {
+      const subjectRows = rows.map(row => row.subjectResults.find(item => item.subjectId === subject.id)).filter(item => item && item.hasAnswer);
+      const values = subjectRows.map(item => Number(item.score) || 0);
+      const subjectMax = subjectRows.length ? Math.max(...subjectRows.map(item => Number(item.maxScore) || 0)) : 0;
+      const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+      const variance = values.length ? values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / values.length : 0;
+      subjectSheet.addRow([subject.subject_name, values.length, subjectMax, Number(mean.toFixed(2)), values.length ? Math.max(...values) : 0, values.length ? Math.min(...values) : 0, Number(Math.sqrt(variance).toFixed(2)), subjectMax > 0 ? mean / subjectMax : 0]);
+    });
+    subjectSheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    subjectSheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    subjectSheet.getColumn(8).numFmt = "0.0%";
+    subjectSheet.columns = [18,12,12,12,12,12,14,15].map(width => ({ width }));
+
+    // 市区町村・学校単位の集計を別シートに保存。
+    const groupSheet = workbook.addWorksheet("学校・地域別集計", { views: [{ state: "frozen", ySplit: 1 }] });
+    groupSheet.addRow(["集計区分", "市区町村・学校", "対象人数", "平均点", "最高点", "最低点", "標準偏差", "平均得点率"]);
+    [["市区町村", "municipality"], ["学校", "school_name"]].forEach(([label, field]) => {
+      const groups = new Map();
+      rows.filter(row => row.isFullyMarked).forEach(row => {
+        const name = String(row.student[field] || "").trim();
+        if (!name) return;
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(row);
+      });
+      [...groups.entries()].sort((a,b) => a[0].localeCompare(b[0], "ja")).forEach(([name, group]) => {
+        const values = group.map(row => row.total);
+        const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+        const variance = values.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / values.length;
+        groupSheet.addRow([label, name, group.length, Number(mean.toFixed(2)), Math.max(...values), Math.min(...values), Number(Math.sqrt(variance).toFixed(2)), maxScore > 0 ? mean / maxScore : 0]);
+      });
+    });
+    groupSheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    groupSheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1769AA" } };
+    groupSheet.getColumn(8).numFmt = "0.0%";
+    groupSheet.columns = [16,24,12,12,12,12,14,15].map(width => ({ width }));
+
     // Excel標準の編集可能な縦棒グラフをOOXMLとして追加する（画像化しない）。
     const buffer = await workbook.xlsx.writeBuffer();
     const chartedBuffer = await injectNativeSummaryCharts(buffer, {
@@ -1649,7 +1688,7 @@ async function injectNativeSummaryCharts(workbookBuffer, ranges) {
 
   zip.file("xl/charts/chart1.xml", makeChart("得点分布（人数）", "$A$11:$A$" + ranges.distributionEndRow, "$B$11:$B$" + ranges.distributionEndRow, false, "$B$10"));
   if (ranges.questionEndRow >= ranges.questionStartRow) {
-    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$" + ranges.questionStartRow + ":$A$" + ranges.questionEndRow, "$D$" + ranges.questionStartRow + ":$D$" + ranges.questionEndRow, true, "$D$24"));
+    zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$B$" + ranges.questionStartRow + ":$B$" + ranges.questionEndRow, "$E$" + ranges.questionStartRow + ":$E$" + ranges.questionEndRow, true, "$E$24"));
   } else {
     zip.file("xl/charts/chart2.xml", makeChart("大問・設問別平均得点率", "$A$25:$A$25", "$D$25:$D$25", true, "D24"));
   }
@@ -1712,7 +1751,8 @@ function exportCsv() {
     "全体偏差値",
     "市区町村偏差値",
     "学校偏差値",
-    "順位"
+    "順位",
+    "採点状況"
 
   ];
 
@@ -1745,8 +1785,8 @@ function exportCsv() {
         row.standardScoreOverall,
         row.standardScoreMunicipality ?? "",
         row.standardScoreSchool ?? "",
-        row.rank
-
+        row.rank,
+        row.isFullyMarked ? "採点完了" : "暫定・未完了"
       ]);
 
     }

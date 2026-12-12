@@ -597,11 +597,12 @@
     // answer_sheet_pages.width_px は縮小後の答案画像サイズ。
     // 枠座標の基準はテスト登録時の test_pages の原寸なので、別に取得する。
     const { data: sourcePages, error: sourcePageError } = await supabaseClient
-      .from("test_pages")
-      .select("page_no,width_px,height_px")
-      .eq("test_id", answer.test_id);
+      .rpc("get_student_test_page_dimensions", { p_test_id: answer.test_id });
 
     if (sourcePageError) throw sourcePageError;
+    if (!Array.isArray(sourcePages) || !sourcePages.length) {
+      throw new Error("答案枠の元画像サイズを取得できません。テストの公開状態と枠設定を確認してください。");
+    }
 
     const sourceByPage = new Map(
       (sourcePages || []).map(sourcePage => [Number(sourcePage.page_no), sourcePage])
@@ -1037,49 +1038,12 @@
 
   function mapStudentCropRect(box, page) {
     const x=Number(box.x), y=Number(box.y), w=Number(box.width), h=Number(box.height);
-    const tw=Number(page.layout_width_px)||Number(page.width_px), th=Number(page.layout_height_px)||Number(page.height_px);
+    const tw=Number(page.layout_width_px), th=Number(page.layout_height_px);
     const iw=Number(page.width_px), ih=Number(page.height_px);
-    if (![x,y,w,h,tw,th,iw,ih].every(Number.isFinite)||tw<=0||th<=0||iw<=0||ih<=0) throw new Error("答案枠の寸法を取得できません。");
+    if (![x,y,w,h,tw,th,iw,ih].every(Number.isFinite)||tw<=0||th<=0||iw<=0||ih<=0) throw new Error("答案枠の元画像サイズまたは答案画像サイズを取得できません。");
     const direct=Math.abs(Math.log((iw/ih)/(tw/th))), rotated=Math.abs(Math.log((iw/ih)/(th/tw)));
     if(rotated+0.015<direct){const sx=iw/th,sy=ih/tw;return{x:(th-y-h)*sx,y:x*sy,width:h*sx,height:w*sy};}
     const sx=iw/tw,sy=ih/th;return{x:x*sx,y:y*sy,width:w*sx,height:h*sy};
-  }
-
-  function makeStudentCropFrame(page, box, boxMarks) {
-    if (!page.signedUrl) throw new Error("答案ページ画像のURLを取得できません。");
-    const rect=mapStudentCropRect(box,page);
-    const sx=Math.max(0,Math.floor(rect.x)),sy=Math.max(0,Math.floor(rect.y));
-    const sw=Math.max(1,Math.min(Number(page.width_px)-sx,Math.ceil(rect.width)));
-    const sh=Math.max(1,Math.min(Number(page.height_px)-sy,Math.ceil(rect.height)));
-    if(sx>=Number(page.width_px)||sy>=Number(page.height_px)||sw<2||sh<2)throw new Error("解答欄が答案画像の範囲外です。");
-    const frame=document.createElement("div");
-    frame.className="student-crop-frame";
-    frame.style.cssText=`position:relative;overflow:hidden;width:min(100%,900px);aspect-ratio:${sw}/${sh};background:#fff;border:1px solid #d0d7de;`;
-    const image=document.createElement("img");
-    image.src=page.signedUrl;image.alt=box.label||"答案";image.draggable=false;
-    image.style.cssText=`position:absolute;display:block;max-width:none!important;max-height:none!important;width:${Number(page.width_px)/sw*100}%;height:${Number(page.height_px)/sh*100}%;left:${-sx/sw*100}%;top:${-sy/sh*100}%;object-fit:fill!important;`;
-    frame.appendChild(image);
-    (boxMarks||[]).forEach(mark=>{
-      const overlay=document.createElement("div");
-      overlay.style.cssText="position:absolute;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:center;color:"+(mark.color||"#d00000")+";font-family:"+(mark.font_family||"sans-serif")+";font-weight:700;text-align:center;line-height:1;white-space:nowrap;";
-      const x=Number(mark.x)||0,y=Number(mark.y)||0,w=Number(mark.width)||0.16,h=Number(mark.height)||w;
-      overlay.style.left=(x*100)+"%";overlay.style.top=(y*100)+"%";overlay.style.width=(w*100)+"%";overlay.style.height=(h*100)+"%";
-      overlay.style.transform="translate(-50%,-50%)";
-      if(mark.object_type==="pen"){
-        let pts=mark.points;if(typeof pts==="string"){try{pts=JSON.parse(pts)}catch(_){pts=[]}}
-        if(Array.isArray(pts)&&pts.length>1){
-          overlay.style.cssText+=";left:0;top:0;width:100%;height:100%;transform:none";
-          const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 1000 1000");svg.setAttribute("preserveAspectRatio","none");svg.style.cssText="width:100%;height:100%";
-          const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",pts.map((p,i)=>(i?"L":"M")+(Number(p.x)*1000)+" "+(Number(p.y)*1000)).join(" "));path.setAttribute("fill","none");path.setAttribute("stroke",mark.color||"#d00000");path.setAttribute("stroke-width",String(Math.max(5,Number(mark.stroke_width)*2||6)));path.setAttribute("stroke-linecap","round");path.setAttribute("stroke-linejoin","round");svg.appendChild(path);overlay.appendChild(svg);
-        }
-      }else{
-        const symbols={circle:"○",x:"×",triangle:"△"};
-        overlay.textContent=mark.object_type==="text"?(mark.text_value||""):(symbols[mark.object_type]||"");
-        overlay.style.fontSize="min(12vw, "+Math.max(10,Math.min(w*900,h*900)*0.85)+"px)";
-      }
-      frame.appendChild(overlay);
-    });
-    return frame;
   }
 
   async function renderMarkedPages() {

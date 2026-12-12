@@ -1271,15 +1271,26 @@ function buildStudentReportElement(row) {
 
 async function createStudentReportPdfBlob(row) {
   const report = buildStudentReportElement(row);
+  report.style.position = "fixed";
+  report.style.left = "-10000px";
+  report.style.top = "0";
+  report.style.zIndex = "0";
+  report.style.opacity = "1";
+  report.style.display = "block";
   document.body.appendChild(report);
   try {
+    if (document.fonts?.ready) await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const worker = window.html2pdf().set({
       margin: [4, 5, 5, 5],
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"] }
     }).from(report);
-    return await worker.outputPdf("blob");
+    const blob = await worker.outputPdf("blob");
+    if (!(blob instanceof Blob) || blob.size < 1000) throw new Error("PDFの内容を生成できませんでした。");
+    return blob;
   } finally {
     report.remove();
   }

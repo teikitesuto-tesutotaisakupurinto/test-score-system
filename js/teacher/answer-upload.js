@@ -764,6 +764,7 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
     // 採点画面を開く前に、全ページの全解答枠を切り抜いて専用保存する。
     // 以後の採点画面では原本PDFの取得・クロップを繰り返さない。
     try {
+      addLog("採点用の解答枠画像をバックグラウンド準備中...");
       const cropResult = await prepareAnswerCrops(answer.id, testId, subjectId, parsed, uploadedPaths);
       console.info("答案クロップ事前生成:", { answerId: answer.id, ...cropResult });
     } catch (cropError) {

@@ -435,66 +435,129 @@ async function uploadFiles() {
   if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
   const files = [...(fileInput?.files || [])];
   if (!files.length) { showMessage("答案ファイルを選択してください。", true); return; }
-  uploading = true; preparing = true; updateState(); showProcessing(); clearMessage();
-  let success = 0, failed = 0;
+
+  uploading = true;
+  preparing = true;
+  updateState();
+  showProcessing();
+  clearMessage();
+
+  let success = 0;
+  let failed = 0;
+  const uploadTestId = selectedTestId;
+  const uploadSubjectId = selectedSubjectId;
+
   try {
     await ensureJsQR();
-    setProgress(0, files.length, "答案全体・全ページのQR照合を開始しています。");
-    const uploadTestId = selectedTestId;
-    const uploadSubjectId = selectedSubjectId;
-    await prepareFilesForUpload(uploadTestId, uploadSubjectId);
-    preparing = false; updateState();
-    const validItems = stagedFiles.filter(item => item.student && item.parsed?.length && item.originalPath);
-    const invalidItems = stagedFiles.filter(item => !item.student || !item.parsed?.length || !item.originalPath);
-    invalidItems.forEach(item => addLog(`本人確認・保存失敗: ${item.file.name} — ${item.errorText || "原因不明"}`, true));
-    if (!validItems.length) {
-      const details = invalidItems.map(item => `${item.file.name}: ${item.errorText || "QR本人確認できません"}`).join(" / ");
-      showMessage(`登録できる答案はありません。失敗理由：${details}`, true);
-      if (processingTitle) processingTitle.textContent = "登録できる答案がありません";
-      return;
-    }
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < validItems.length) {
-        const index = cursor++, item = validItems[index];
-        try {
-          await processStudentAnswer(item.file, item.testId, item.parsed, item.qrValues, item.student, item.originalPath, item.subjectId);
-          success++; addLog(`完了: ${item.file.name} / ${item.student.name} / ${formatTestName(item.test)}`);
-        } catch (error) {
-          failed++; console.error(item.file.name, error); addLog(`答案保存失敗: ${item.file.name} — ${error.message}`, true);
+    setProgress(0, files.length, "答案ファイルを順番に処理します。");
+
+    // 大容量PDFを同時に展開するとChromebookのメモリを圧迫するため、
+    // 1ファイルずつ「解析→QR確認→原本保存→答案登録」まで完了させる。
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      let parsed = [];
+      let originalPath = null;
+      let registrationStarted = false;
+
+      setProgress(index, files.length, `ファイル解析・QR照合中: ${index + 1}/${files.length}件（${file.name}）`);
+      try {
+        parsed = await parseInputFile(file);
+        if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
+
+        setProgress(index, files.length, `QR本人確認中: ${index + 1}/${files.length}件（${file.name}）`);
+        const identity = await identifyStudentFromWholeAnswer(parsed);
+        const student = identity.student || null;
+        if (!student) throw new Error(identity.reason || "QRコードから本人を特定できませんでした。");
+
+        setProgress(index, files.length, `原本保存中: ${index + 1}/${files.length}件（${file.name}）`);
+        originalPath = await uploadOriginalSource(file, uploadTestId);
+        if (!originalPath) throw new Error("原本ファイルの保存先を取得できませんでした。");
+
+        setProgress(index, files.length, `答案ページ登録中: ${index + 1}/${files.length}件（${file.name}）`);
+        registrationStarted = true;
+        await processStudentAnswer(file, uploadTestId, parsed, identity.qrValues || [], student, originalPath, uploadSubjectId);
+        originalPath = null; // 登録処理が保存先の管理を引き継いだ
+        success++;
+        addLog(`完了: ${file.name} / ${student.name} / ${formatTestName(tests.find(t => t.id === uploadTestId))}`);
+      } catch (error) {
+        failed++;
+        console.error("答案ファイル処理失敗:", file.name, error);
+        addLog(`失敗: ${file.name} — ${error?.message || String(error)}`, true);
+
+        // processStudentAnswer開始前に失敗した場合だけ、一時原本を片付ける。
+        if (originalPath && !registrationStarted) {
+          try {
+            const { error: cleanupError } = await DB.storage.from("test-files").remove([originalPath]);
+            if (cleanupError) console.error("一時原本の削除に失敗しました。", cleanupError);
+          } catch (cleanupError) {
+            console.error("一時原本の削除処理自体に失敗しました。", cleanupError);
+          }
         }
-        setProgress(success + failed, validItems.length, `答案登録: ${success + failed}/${validItems.length}件`);
-        await nextFrame();
+      } finally {
+        // 次のPDFへ進む前に、前ファイルのページ画像を解放する。
+        parsed = null;
       }
-    };
-    await Promise.all(Array.from({ length: Math.min(4, validItems.length) }, worker));
-    setProgress(validItems.length, validItems.length, "処理完了");
+
+      setProgress(index + 1, files.length, `答案登録: ${index + 1}/${files.length}件（成功 ${success}・失敗 ${failed}）`);
+      await nextFrame();
+    }
+
     if (processingTitle) processingTitle.textContent = "処理完了";
-    const failedCount = failed + invalidItems.length;
-    const summary = `${success}件登録、${failedCount}件失敗`;
-    showMessage(summary + (invalidItems.length ? "。失敗答案の詳細は処理ログを確認してください。" : ""), failedCount > 0);
+    const summary = `${success}件登録、${failed}件失敗`;
+    showMessage(summary + (failed ? "。失敗答案はログを確認し、そのファイルだけ再登録してください。" : ""), failed > 0);
+    setProgress(files.length, files.length, "処理完了");
   } catch (error) {
+    console.error("答案一括登録エラー:", error);
     showMessage(error.message || "答案の解析に失敗しました。", true);
     if (processingTitle) processingTitle.textContent = "処理を中止しました";
   } finally {
-    uploading = false; preparing = false; updateState();
+    uploading = false;
+    preparing = false;
+    updateState();
   }
 }
-
 
 
 /* =========================================================
    PROCESS ONE ANSWER
 ========================================================= */
 
+function isRetryableStorageError(error) {
+  const status = Number(error?.statusCode || error?.status || error?.context?.status || 0);
+  if ([408, 425, 429].includes(status) || status >= 500) return true;
+  const message = String(error?.message || error || "").toLowerCase();
+  return error instanceof TypeError ||
+    /failed to fetch|network|timeout|timed out|connection|temporar|load failed/.test(message);
+}
+
+async function uploadStorageWithRetry(path, blob, options, label) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const { error } = await DB.storage.from("test-files").upload(path, blob, { ...options, upsert: true });
+      if (!error) return;
+      lastError = error;
+      if (!isRetryableStorageError(error) || attempt === 3) throw error;
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableStorageError(error) || attempt === 3) {
+        throw new Error(`${label || "ファイル"}の保存に失敗しました: ${error?.message || error}`);
+      }
+    }
+    const delay = 800 * (2 ** attempt) + Math.floor(Math.random() * 300);
+    setProgress(0, 1, `${label || "ファイル"}の通信を再試行中（${attempt + 1}/3）...`);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  throw lastError || new Error("ファイル保存に失敗しました。");
+}
+
 async function uploadOriginalSource(file, testId) {
   const safeName = String(file.name || "answer").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100) || "answer";
   const token = window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const originalPath = [testId, "originals", `${token}-${safeName}`].join("/");
-  const { error } = await DB.storage.from("test-files").upload(originalPath, file, {
-    contentType: file.type || "application/octet-stream", cacheControl: "3600", upsert: false
-  });
-  if (error) throw error;
+  await uploadStorageWithRetry(originalPath, file, {
+    contentType: file.type || "application/octet-stream", cacheControl: "3600"
+  }, "原本PDF");
   return originalPath;
 }
 
@@ -516,29 +579,29 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
 
   const uploadedPaths = [originalPath];
   try {
-    const pageRows = await Promise.all(parsed.map(async (page, index) => {
+    const pageRows = [];
+    // ページ画像も同時送信せず1ページずつ保存し、メモリと通信負荷を抑える。
+    for (let index = 0; index < parsed.length; index++) {
+      const page = parsed[index];
       const pageNo = index + 1;
       const mimeType = page.mimeType || page.blob?.type || "image/png";
       const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : mimeType === "image/gif" ? "gif" : mimeType === "image/bmp" ? "bmp" : "png";
-      // 1枚画像の答案は、原本として保存済みの同一画像を答案ページにも参照させる。
-      // 同じ画像をStorageへ二重アップロードしない。
       const reuseOriginal = parsed.length === 1 && page.type === "image" && page.blob === file;
       const path = reuseOriginal
         ? originalPath
         : [testId, answer.id, `page-${String(pageNo).padStart(3, "0")}.${extension}`].join("/");
       if (!reuseOriginal) {
-        const { error } = await DB.storage.from("test-files").upload(path, page.blob, {
-          contentType: mimeType, cacheControl: "3600", upsert: false
-        });
-        if (error) throw error;
+        await uploadStorageWithRetry(path, page.blob, {
+          contentType: mimeType, cacheControl: "3600"
+        }, `答案ページ ${pageNo}/${parsed.length}`);
         if (!uploadedPaths.includes(path)) uploadedPaths.push(path);
       }
-      return {
+      pageRows.push({
         answer_sheet_id: answer.id, page_no: pageNo, file_path: path,
         file_type: mimeType, original_name: page.sourcePath || page.name || file.name,
         width_px: Number(page.width) || null, height_px: Number(page.height) || null
-      };
-    }));
+      });
+    }
     const { error: pageRowsError } = await DB.from("answer_sheet_pages").insert(pageRows);
     if (pageRowsError) throw pageRowsError;
     // 全ページ保存が完了してからmatchedへ変更。生徒画面には完成した答案だけを公開する。

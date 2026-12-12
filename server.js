@@ -42,7 +42,7 @@ function readCachedAsset(file) {
 }
 function serveCachedAsset(res,pathname) {
  const file=resolveFile(pathname);
- if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+ if(!file)return notFound(res);
  const ext=path.extname(file).toLowerCase();
  return send(res,200,readCachedAsset(file),{
   "Content-Type":MIME[ext]||"application/octet-stream",
@@ -74,11 +74,11 @@ const server=http.createServer(async(req,res)=>{try{
   const p=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(verified.data.id),body.access_token);if(!p.response.ok||!Array.isArray(p.data)||!p.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json"});
   const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
  }
- if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+ if(pathname==="/server.js"||pathname==="/package.json"||pathname.startsWith("/supabase/")||pathname.startsWith("/.git/"))return notFound(res);
   if(Object.hasOwn(LEGACY_ADMIN_TEST_REDIRECTS,pathname)){res.writeHead(302,{Location:LEGACY_ADMIN_TEST_REDIRECTS[pathname]+parsed.search, "Cache-Control":"no-store"});return res.end();}
  if(PUBLIC_ASSETS.has(pathname))return serveCachedAsset(res,pathname);
  if(PUBLIC_PATHS.has(pathname)){
-  const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
+  const file=resolveFile(pathname);if(!file)return notFound(res);
   return send(res,200,fs.readFileSync(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream"});
  }
  if(/\.(?:css|js|mjs|woff2?)$/i.test(pathname)){
@@ -87,8 +87,8 @@ const server=http.createServer(async(req,res)=>{try{
   return serveCachedAsset(res,pathname);
  }
  if(/\.(?:svg|png|jpe?g|webp|ico|pdf)$/i.test(pathname)){
+  const file=resolveFile(pathname);if(!file)return notFound(res);
   const assetSession=await validateSession(req,res);if(!assetSession||!roleAllowed(pathname,assetSession.role))return forbidden(res,"この機能ファイルを取得する権限がありません。ログイン状態と利用権限を確認してください。");
-  const file=resolveFile(pathname);if(!file)return send(res,404,"Not Found",{"Content-Type":"text/plain; charset=utf-8"});
   return send(res,200,readCachedAsset(file),{"Content-Type":MIME[path.extname(file).toLowerCase()]||"application/octet-stream","Cache-Control":"private, max-age=300"});
  }
  if(ADMIN_DENY_PREFIXES.some(prefix=>pathname===prefix||pathname.startsWith(prefix+"/")))return forbidden(res,"この管理コンソールには採点・答案処理機能を設置していません。");

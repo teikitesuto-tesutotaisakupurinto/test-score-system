@@ -1215,6 +1215,15 @@
           )
       );
 
+    // 枠・採点記号の座標は元PDFのピクセル寸法を基準に保存されている。
+    // 表示用画像が縮小されていても、同じ座標系へ変換して重ね合わせる。
+    const sourceWidth = Number(page.width_px) || image.naturalWidth;
+    const sourceHeight = Number(page.height_px) || image.naturalHeight;
+    const scaleX = image.naturalWidth / sourceWidth;
+    const scaleY = image.naturalHeight / sourceHeight;
+
+    context.save();
+    context.scale(scaleX, scaleY);
 
     pageBoxes.forEach(box => {
       const role = String(box.box_role || "").trim();
@@ -1224,12 +1233,13 @@
       }
     });
 
-    // 保存済みの採点記号を、その記号が属する解答欄のページに描画する。
+    // 保存済みの採点記号を、元PDFと同じ座標系で正しい位置へ描画する。
     const pageBoxById = new Map(pageBoxes.map(box => [box.id, box]));
     marks
       .filter(mark => mark.layout_box_id && pageBoxById.has(mark.layout_box_id))
       .forEach(mark => drawMark(context, mark, pageBoxById.get(mark.layout_box_id)));
 
+    context.restore();
     return canvas;
 
   }

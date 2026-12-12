@@ -83,6 +83,11 @@ const testInformation =
     "testInformation"
   );
 
+const analysisCard = document.getElementById("analysisCard");
+const distributionAnalysis = document.getElementById("distributionAnalysis");
+const questionAnalysis = document.getElementById("questionAnalysis");
+const groupAnalysis = document.getElementById("groupAnalysis");
+
 
 /* =========================================================
    INIT
@@ -497,6 +502,8 @@ async function loadResults() {
     renderInformation();
 
     renderSummary();
+
+    renderAnalysis();
 
     renderTable();
 
@@ -1134,6 +1141,65 @@ function renderSummary() {
 /* =========================================================
    TABLE
 ========================================================= */
+
+function renderAnalysis() {
+  if (!analysisCard || !distributionAnalysis || !questionAnalysis || !groupAnalysis || !rows.length) return;
+  const maxScore = rows[0].maxScore || 0;
+  const mean = rows.reduce((sum, row) => sum + row.total, 0) / rows.length;
+  const binWidth = maxScore > 0 ? maxScore / 10 : 1;
+  const bins = Array.from({length:10}, (_,i)=>({low:i*binWidth,high:(i+1)*binWidth,count:0}));
+  rows.forEach(row => {
+    const index = Math.min(9, Math.max(0, Math.floor(row.total / binWidth)));
+    bins[index].count++;
+  });
+  distributionAnalysis.innerHTML = "<table class='analysis-table'><thead><tr><th>得点範囲</th><th>人数</th><th>構成比</th><th>平均点</th></tr></thead><tbody>" +
+    bins.slice().reverse().map(bin => {
+      const isMean = mean >= bin.low && (mean < bin.high || bin.high === bins[9].high);
+      return "<tr" + (isMean ? " class='mean-bin'" : "") + "><td>" + formatNumber(bin.low) + "～" + formatNumber(bin.high) + "点</td><td>" + bin.count + "人</td><td>" + (bin.count / rows.length * 100).toFixed(1) + "%</td><td>" + (isMean ? "← 平均 " + formatNumber(mean) + "点" : "—") + "</td></tr>";
+    }).join("") + "</tbody></table>";
+
+  const ranked = rows.filter(row => row.isFullyMarked).slice().sort((a,b)=>b.total-a.total);
+  const groupSize = Math.max(1, Math.ceil(ranked.length * 0.27));
+  const upper = ranked.slice(0, groupSize), lower = ranked.slice(-groupSize);
+  const stats = boxes.map((box,index) => {
+    const max = readSummaryBoxPoints(box.points);
+    const values = rows.map(row => Number(row.questionScores[index]) || 0);
+    let correct=0, wrong=0, blank=0, partial=0;
+    rows.forEach(row => {
+      const sid = box.subject_id || (testSubjects.length === 1 ? testSubjects[0].id : "__legacy__");
+      const answer = row.answersBySubject.get(sid);
+      const record = answer && scores.find(s => s.answer_sheet_id === answer.id && s.layout_box_id === box.id && ["marked","published"].includes(String(s.status||"").toLowerCase()));
+      if (!record) blank++;
+      else if (max > 0 && Number(record.score) >= max) correct++;
+      else if (Number(record.score) <= 0) wrong++;
+      else partial++;
+    });
+    const rate = max > 0 ? values.reduce((s,v)=>s+v,0) / Math.max(1,values.length) / max * 100 : 0;
+    const groupRate = group => max > 0 && group.length ? group.reduce((s,row)=>s+(Number(row.questionScores[index])||0)/max,0)/group.length : 0;
+    const discrimination = ranked.length >= 4 ? (groupRate(upper)-groupRate(lower))*100 : null;
+    return {box,index,max,rate,correct,wrong,blank,partial,discrimination};
+  });
+  questionAnalysis.innerHTML = "<table class='analysis-table'><thead><tr><th>大問</th><th>設問</th><th>配点</th><th>平均得点率</th><th>正答</th><th>誤答</th><th>無答</th><th>部分点</th><th>識別指数</th></tr></thead><tbody>" +
+    stats.map(item => "<tr><td>" + (Number(item.box.major_no)>0 ? "大問"+item.box.major_no : "未分類") + "</td><td>" + escapeHtml(item.box.label || "問"+(item.index+1)) + "</td><td>" + item.max + "</td><td>" + item.rate.toFixed(1) + "%</td><td>" + item.correct + "</td><td>" + item.wrong + "</td><td>" + item.blank + "</td><td>" + item.partial + "</td><td>" + (item.discrimination == null ? "—" : item.discrimination.toFixed(1)) + "</td></tr>").join("") +
+    "</tbody></table>";
+
+  const groups = [["市区町村","municipality"],["学校","school_name"]];
+  groupAnalysis.innerHTML = groups.map(([label,field]) => {
+    const map = new Map();
+    rows.filter(row=>row.isFullyMarked).forEach(row=>{
+      const name=String(row.student[field]||"").trim();
+      if(!name)return;
+      if(!map.has(name))map.set(name,[]);
+      map.get(name).push(row.total);
+    });
+    const body=[...map.entries()].sort((a,b)=>a[0].localeCompare(b[0],"ja")).map(([name,values])=>{
+      const avg=values.reduce((s,v)=>s+v,0)/values.length;
+      return "<tr><td>"+escapeHtml(name)+"</td><td>"+values.length+"</td><td>"+formatNumber(avg)+"</td><td>"+Math.max(...values)+"</td><td>"+Math.min(...values)+"</td></tr>";
+    }).join("");
+    return "<h4>"+label+"別集計</h4><table class='analysis-table'><thead><tr><th>"+label+"</th><th>人数</th><th>平均点</th><th>最高点</th><th>最低点</th></tr></thead><tbody>"+(body||"<tr><td colspan='5'>集計対象データなし</td></tr>")+"</tbody></table>";
+  }).join("");
+  analysisCard.style.display = "block";
+}
 
 function renderTable() {
   if (!summaryTableCard) return;
@@ -1914,6 +1980,11 @@ function clearResults() {
       testInformation.style.display =
         "none"
     );
+
+  analysisCard && (analysisCard.style.display = "none");
+  if (distributionAnalysis) distributionAnalysis.innerHTML = "";
+  if (questionAnalysis) questionAnalysis.innerHTML = "";
+  if (groupAnalysis) groupAnalysis.innerHTML = "";
 
 }
 

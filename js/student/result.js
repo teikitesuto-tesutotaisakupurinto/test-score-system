@@ -76,13 +76,37 @@
         throw new Error("成績データを取得できませんでした。テストの公開状態と生徒アカウントの紐づけを確認してください。");
       }
       report = buildStudentReportElement();
+      // PDF化対象をDOMへ追加し、html2canvasが文字・表を取得できる状態になるまで待つ。
+      report.style.display = "block";
+      report.style.visibility = "visible";
+      report.style.opacity = "1";
+      report.style.position = "relative";
+      report.style.left = "auto";
+      report.style.top = "auto";
+      report.style.transform = "none";
       document.body.appendChild(report);
+      await document.fonts?.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const reportRect = report.getBoundingClientRect();
+      if (reportRect.width < 100 || reportRect.height < 100 || !report.innerText.trim()) {
+        throw new Error("成績表の描画内容を確認できませんでした。ページを再読み込みして、もう一度お試しください。");
+      }
       const safeName = String(test.name || "成績表").replace(/[\\/:*?"<>|]/g, "_");
       await window.html2pdf().set({
         margin: 0,
         filename: safeName + "_成績表.pdf",
         image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+          width: 794,
+          windowWidth: 794,
+          windowHeight: Math.max(1123, Math.ceil(report.scrollHeight)),
+          scrollX: 0,
+          scrollY: 0
+        },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"] }
       }).from(report).save();

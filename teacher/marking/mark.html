@@ -808,15 +808,9 @@ body{display:flex;flex-direction:column}
 .marking-workspace{height:calc(100% - 28px);min-height:0;display:grid!important;grid-template-columns:minmax(210px,29%) minmax(0,71%)!important;gap:8px!important;align-items:stretch!important;overflow:hidden}
 .model-answer-panel{min-width:0!important;min-height:0!important;height:100%!important;margin:0!important;padding:5px!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
 .model-answer-heading{flex:0 0 auto;font-size:12px!important}
-.model-answer-image{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow:hidden!important;align-items:center!important;justify-content:center!important}
-.model-answer-panel .marking-crop-frame{width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;aspect-ratio:auto!important}
-.model-answer-panel .marking-crop-frame>img{width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important}
+.model-answer-image{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow:hidden!important;align-items:center!important;justify-content:center!important}.model-answer-image .marking-crop-frame{max-width:100%!important;max-height:150px!important}
 .answer-card{height:100%!important;min-height:0!important;overflow:hidden!important}
-.answer-card .answer-image-area{height:100%!important;min-height:0!important;max-height:none!important;padding:2px!important;overflow:hidden!important}
-.answer-card .prepared-answer-crop{width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;aspect-ratio:auto!important}
-.answer-card .prepared-answer-crop>img{width:100%!important;height:100%!important;object-fit:contain!important}
-.answer-card .marking-crop-frame:not(.prepared-answer-crop){width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;aspect-ratio:auto!important}
-.answer-card .marking-crop-frame:not(.prepared-answer-crop)>img{width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important}
+.answer-card .answer-image-area{height:100%!important;min-height:0!important;max-height:none!important;padding:2px!important;overflow:hidden!important}.answer-card .marking-crop-frame{max-width:100%!important;max-height:440px!important}
 #complete{flex:0 0 auto}
 @media(max-width:760px){
  html,body{height:auto;min-height:100%;overflow:auto}

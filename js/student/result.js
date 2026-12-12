@@ -447,6 +447,14 @@
       .replace(/'/g, "&#39;");
   }
 
+  // 成績画面内で使用する数値表示関数。
+  function formatNumber(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const number = Number(value);
+    if (!Number.isFinite(number)) return "—";
+    return new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 2 }).format(number);
+  }
+
   function showError(message) {
     const main = document.querySelector(".student-main");
     if (!main) {

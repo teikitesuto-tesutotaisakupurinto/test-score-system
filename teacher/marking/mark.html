@@ -738,7 +738,19 @@ body {
 @media(max-width:900px){.marking-main{padding:7px}.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;gap:5px!important}}
 @media(max-width:600px){.answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.answer-image-area img{max-height:90px}}
 </style>
-<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}
+/* 採点枠は切り抜き部分だけを中央に自動フィット */
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;align-items:start!important}
+.answer-card{min-width:0!important}
+.answer-card .answer-image-area,.model-answer-card .answer-image-area{position:relative;display:flex!important;align-items:center!important;justify-content:center!important;width:100%;min-height:0!important;height:clamp(110px,18vh,170px);padding:0!important;overflow:hidden!important;background:#fff!important}
+.answer-card .marking-crop-frame,.model-answer-card .marking-crop-frame{position:relative;flex:0 0 auto;max-width:100%;max-height:160px;overflow:hidden;background:#fff}
+.answer-card .marking-crop-frame>img,.model-answer-card .marking-crop-frame>img{position:absolute;display:block;max-width:none!important;max-height:none!important;object-fit:fill!important}
+.answer-select-overlay{position:absolute!important;top:5px!important;right:5px!important;z-index:50;width:17px!important;height:17px!important;margin:0!important;background:#fff!important;cursor:pointer}
+.model-answer-card{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;border:1px solid #7b8fa3!important;border-radius:4px!important;background:#fff!important}
+.model-answer-card .answer-image-area{width:100%!important;max-width:none!important}
+.answer-card:not(.model-answer-card)>.answer-image-area{border:0}
+.answer-card:not(.model-answer-card)>.answer-score{margin-top:4px}
+</style>
 </head>
 
 
@@ -1052,7 +1064,7 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/marking.js?v=20261212-all-subject-flow-v1"
+src="/js/teacher/marking.js?v=20261212-crop-frame-grid-v2"
 ></script>
 
 

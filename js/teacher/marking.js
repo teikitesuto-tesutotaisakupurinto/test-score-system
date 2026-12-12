@@ -1042,12 +1042,35 @@ async function prepareMissingAnswerCrops() {
   const answerIds = answers.map(answer => answer.id);
   if (!answerIds.length || !questions.length) return;
   const existing = new Set();
+  const staleRows = [];
+  const questionById = new Map(questions.map(question => [question.id, question]));
   for (let start = 0; start < answerIds.length; start += 300) {
     const chunk = answerIds.slice(start, start + 300);
     const data = await fetchAllMarkingRows(() => DB.from("answer_regions")
-      .select("answer_sheet_id,layout_box_id,image_path")
+      .select("id,answer_sheet_id,layout_box_id,image_path,x,y,width,height")
       .in("answer_sheet_id", chunk));
-    (data || []).forEach(row => { if (row.image_path) existing.add(`${row.answer_sheet_id}:${row.layout_box_id}`); });
+    (data || []).forEach(row => {
+      const question = questionById.get(row.layout_box_id);
+      const sameGeometry = question &&
+        Math.abs(Number(row.x) - Number(question.x)) < 0.01 &&
+        Math.abs(Number(row.y) - Number(question.y)) < 0.01 &&
+        Math.abs(Number(row.width) - Number(question.width)) < 0.01 &&
+        Math.abs(Number(row.height) - Number(question.height)) < 0.01;
+      if (row.image_path && sameGeometry) existing.add(`${row.answer_sheet_id}:${row.layout_box_id}`);
+      else staleRows.push(row);
+    });
+  }
+  if (staleRows.length) {
+    const staleIds = staleRows.map(row => row.id).filter(Boolean);
+    const stalePaths = staleRows.map(row => row.image_path).filter(Boolean);
+    if (staleIds.length) {
+      const { error } = await DB.from("answer_regions").delete().in("id", staleIds);
+      if (error) throw error;
+    }
+    if (stalePaths.length) {
+      const { error } = await DB.storage.from("student-answers").remove(stalePaths);
+      if (error) console.warn("古い答案クロップ画像を整理できませんでした。", error);
+    }
   }
 
   const missingByAnswer = new Map();

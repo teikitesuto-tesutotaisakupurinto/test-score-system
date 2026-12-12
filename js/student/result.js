@@ -100,7 +100,7 @@
         ".report-dist-table th{background:#56b8d6;border:1px solid #333;font-size:7px;padding:.5mm .3mm;text-align:center}",
         ".report-dist-table td{border:1px solid #555;font-size:7px;padding:.35mm .5mm;height:3.7mm;text-align:center;line-height:1.1}",
         ".report-dist-table .range{width:25%}.report-dist-table .count{width:13%}.report-dist-table .bar-cell{width:62%;text-align:left}",
-        ".report-bar-track{height:2.2mm;width:100%;position:relative;background:repeating-linear-gradient(to right,transparent 0,transparent calc(20% - .3px),#aab2b9 calc(20% - .3px),#aab2b9 20%);border-left:1px solid #333}",
+        ".report-bar-track{height:2.2mm;width:100%;position:relative;background:repeating-linear-gradient(to right,transparent 0,transparent calc(25% - .3px),#aab2b9 calc(25% - .3px),#aab2b9 25%);border-left:1px solid #333}",
         ".report-bar{height:1.7mm;background:#1644cf;display:block;min-width:0}",
         ".report-own-bucket td{background:#fff2f2;font-weight:800}",
         ".report-own-bucket .report-bar{background:#d51f2a}",

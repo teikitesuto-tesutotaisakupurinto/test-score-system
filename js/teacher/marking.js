@@ -1361,6 +1361,31 @@ async function createAnswerCard(answer, question, index) {
   };
   imageArea.addEventListener("pointerup",finishPenStroke);
   imageArea.addEventListener("pointercancel",finishPenStroke);
+  let shapeStart = null;
+  const shapeTypes = ["rectangle","ellipse","line","arrow"];
+  imageArea.addEventListener("pointerdown", event => {
+    if (!shapeTypes.includes(selectedMarkType) || event.button !== 0 || saving) return;
+    event.preventDefault();
+    const rect=imageArea.getBoundingClientRect();
+    shapeStart={pointerId:event.pointerId,x:Math.min(1,Math.max(0,(event.clientX-rect.left)/Math.max(1,rect.width))),y:Math.min(1,Math.max(0,(event.clientY-rect.top)/Math.max(1,rect.height))),mark:{id:crypto.randomUUID(),answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,object_type:selectedMarkType,text_value:null,color:$("markColor")?.value||"#d00000",font_size:Number($("markFontSize")?.value)||24,font_family:$("markFontFamily")?.value||"sans-serif",stroke_width:Number($("markStrokeWidth")?.value)||3,x:0,y:0,width:.01,height:.01,points:null}};
+    imageArea.setPointerCapture(event.pointerId);
+  });
+  imageArea.addEventListener("pointermove",event=>{
+    if(!shapeStart||shapeStart.pointerId!==event.pointerId)return;
+    const rect=imageArea.getBoundingClientRect(),px=Math.min(1,Math.max(0,(event.clientX-rect.left)/Math.max(1,rect.width))),py=Math.min(1,Math.max(0,(event.clientY-rect.top)/Math.max(1,rect.height)));
+    const left=Math.min(shapeStart.x,px),top=Math.min(shapeStart.y,py);
+    shapeStart.mark.x=left+Math.abs(px-shapeStart.x)/2;shapeStart.mark.y=top+Math.abs(py-shapeStart.y)/2;
+    shapeStart.mark.width=Math.max(.008,Math.abs(px-shapeStart.x));shapeStart.mark.height=Math.max(.008,Math.abs(py-shapeStart.y));
+    marks=marks.filter(item=>item.id!==shapeStart.mark.id);marks.push(shapeStart.mark);renderMarksForCard(imageArea,answer,question);
+  });
+  const finishShape=async event=>{
+    if(!shapeStart||(event&&shapeStart.pointerId!==event.pointerId))return;
+    const completed=shapeStart.mark;shapeStart=null;
+    if(completed.width<.012&&completed.height<.012){completed.width=.12;completed.height=.08;}
+    selectedMarkType=null;document.querySelectorAll("#markToolbar [data-mark]").forEach(button=>button.classList.remove("active"));
+    renderMarksForCard(imageArea,answer,question);await saveMarkObject(completed);
+  };
+  imageArea.addEventListener("pointerup",finishShape);imageArea.addEventListener("pointercancel",finishShape);
   await renderAnswerImage(imageArea,answer,question);
   renderMarksForCard(imageArea,answer,question);
   const input=document.createElement("input");input.type="hidden";input.value=existing?.score??"";
@@ -1647,7 +1672,15 @@ function createMarkElement(mark, target) {
     element.style.fontSize = (Number(mark.font_size) || 32) + "px";
   }
 
-  if (mark.object_type === "pen" && Array.isArray(mark.points) && mark.points.length > 1 &&
+  if (["rectangle","ellipse","line","arrow"].includes(mark.object_type) && normalized) {
+    element.style.left=(x*100)+"%";element.style.top=(y*100)+"%";element.style.width=(width*100)+"%";element.style.height=(height*100)+"%";element.style.transform="translate(-50%,-50%)";element.style.overflow="visible";element.style.pointerEvents="none";
+    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 100 100");svg.setAttribute("preserveAspectRatio","none");svg.style.cssText="display:block;width:100%;height:100%;overflow:visible";
+    let node;
+    if(mark.object_type==="rectangle"){node=document.createElementNS(ns,"rect");node.setAttribute("x","2");node.setAttribute("y","2");node.setAttribute("width","96");node.setAttribute("height","96");}
+    else if(mark.object_type==="ellipse"){node=document.createElementNS(ns,"ellipse");node.setAttribute("cx","50");node.setAttribute("cy","50");node.setAttribute("rx","47");node.setAttribute("ry","47");}
+    else {node=document.createElementNS(ns,"line");node.setAttribute("x1","2");node.setAttribute("y1","2");node.setAttribute("x2","98");node.setAttribute("y2","98");if(mark.object_type==="arrow"){node.setAttribute("marker-end","url(#mark-arrow-"+mark.id+")");const defs=document.createElementNS(ns,"defs"),marker=document.createElementNS(ns,"marker"),tip=document.createElementNS(ns,"path");marker.setAttribute("id","mark-arrow-"+mark.id);marker.setAttribute("markerWidth","6");marker.setAttribute("markerHeight","6");marker.setAttribute("refX","5");marker.setAttribute("refY","3");marker.setAttribute("orient","auto");tip.setAttribute("d","M0,0 L6,3 L0,6 Z");tip.setAttribute("fill",mark.color||"#d00000");marker.appendChild(tip);defs.appendChild(marker);svg.appendChild(defs);}}
+    node.setAttribute("fill","none");node.setAttribute("stroke",mark.color||"#d00000");node.setAttribute("stroke-width",String(Math.max(1,Number(mark.stroke_width)||3)));svg.appendChild(node);element.appendChild(svg);
+  } else if (mark.object_type === "pen" && Array.isArray(mark.points) && mark.points.length > 1 &&
       mark.points.every(point => Number(point.x) >= 0 && Number(point.x) <= 1 && Number(point.y) >= 0 && Number(point.y) <= 1)) {
     element.style.left = "0";
     element.style.top = "0";
@@ -1694,7 +1727,7 @@ async function placeMark(event,target,answer,question,type) {
   if(saving)return;
   const rect=target.getBoundingClientRect();
   const fitSize=Math.max(10,Math.min(rect.width*.94,rect.height*.94));
-  const mark={id:crypto.randomUUID(),answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,object_type:type,text_value:type==="text"?($("markTextValue")?.value?.trim()||"文字"):null,color:$("markColor")?.value||"#d00000",font_size:fitSize,font_family:$("markFontFamily")?.value||"sans-serif",stroke_width:Number($("markStrokeWidth")?.value)||3,x:.5,y:.5,width:fitSize/Math.max(1,rect.width),height:fitSize/Math.max(1,rect.height),points:null};
+  const mark={id:crypto.randomUUID(),answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,object_type:type,text_value:type==="text"?($("markTextValue")?.value?.trim()||"文字"):null,color:$("markColor")?.value||"#d00000",font_size:Number($("markFontSize")?.value)||fitSize,font_family:$("markFontFamily")?.value||"sans-serif",stroke_width:Number($("markStrokeWidth")?.value)||3,x:.5,y:.5,width:fitSize/Math.max(1,rect.width),height:fitSize/Math.max(1,rect.height),points:null};
   marks=marks.filter(item=>!(item.answer_sheet_id===answer.id&&item.layout_box_id===question.id&&type!=="pen"));
   marks.push(mark);renderMarksForCard(target,answer,question);selectedMarkType=null;
   document.querySelectorAll("#markToolbar [data-mark]").forEach(button=>button.classList.remove("active"));

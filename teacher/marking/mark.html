@@ -1000,9 +1000,15 @@ data-mark="pen"
 >
 ペン
 </button>
+<button type="button" class="mark-tool" data-mark="rectangle">四角</button>
+<button type="button" class="mark-tool" data-mark="ellipse">円</button>
+<button type="button" class="mark-tool" data-mark="line">直線</button>
+<button type="button" class="mark-tool" data-mark="arrow">矢印</button>
 
 <label class="toolbar-label" for="markColor">色</label>
 <input id="markColor" type="color" value="#d00000" aria-label="採点記号の色">
+<label class="toolbar-label" for="markFontSize">文字サイズ</label>
+<select id="markFontSize"><option value="16">16</option><option value="20">20</option><option value="24" selected>24</option><option value="32">32</option><option value="40">40</option><option value="48">48</option><option value="64">64</option></select>
 <label class="toolbar-label" for="markFontFamily">フォント</label>
 <select id="markFontFamily"><option value="sans-serif">ゴシック</option><option value="serif">明朝</option><option value="cursive">手書き風</option></select>
 <label class="toolbar-label" for="markStrokeWidth">線幅</label>
@@ -1135,7 +1141,7 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/marking.js?v=20261212-viewport-fit-v1"
+src="/js/teacher/marking.js?v=20261212-shapes-v1"
 ></script>
 
 

@@ -61,7 +61,7 @@
       return;
     }
     if (!currentTest.results_published || !rows.every(row => row.isFullyMarked)) {
-      if (typeof window.setStatus === "function") window.setStatus("採点完了・成績公開後に出力できます。", true);
+      if (typeof setStatus === "function") setStatus("採点完了・成績公開後に出力できます。", true);
       return;
     }
     try {
@@ -81,7 +81,7 @@
       }
     } catch (error) {
       console.error("classroom csv export:", error);
-      if (typeof window.setStatus === "function") window.setStatus("成績CSVを出力できませんでした：" + (error.message || "不明なエラー"), true);
+      if (typeof setStatus === "function") setStatus("成績CSVを出力できませんでした：" + (error.message || "不明なエラー"), true);
     } finally {
       if (button) button.disabled = false;
     }

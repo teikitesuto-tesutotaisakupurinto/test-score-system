@@ -33,6 +33,7 @@ let selectedSubjectId = null;
 
 let uploading = false;
 let authUserId = null;
+let answerCropConfigCache = new Map();
 
 
 /* =========================================================
@@ -561,6 +562,161 @@ async function uploadOriginalSource(file, testId) {
   return originalPath;
 }
 
+async function getAnswerCropConfig(testId, subjectId) {
+  const key = testId + ":" + subjectId;
+  if (answerCropConfigCache.has(key)) return answerCropConfigCache.get(key);
+  const pending = (async () => {
+    const [boxResult, pageResult] = await Promise.all([
+      DB.from("layout_boxes")
+        .select("id,page_no,box_type,box_role,label,x,y,width,height,question_id")
+        .eq("test_id", testId).eq("subject_id", subjectId).eq("box_type", "answer"),
+      DB.from("test_pages")
+        .select("page_no,width_px,height_px")
+        .eq("test_id", testId).eq("subject_id", subjectId)
+    ]);
+    if (boxResult.error) throw boxResult.error;
+    if (pageResult.error) throw pageResult.error;
+    const excluded = new Set(["QR", "氏名", "生徒番号", "合計", "小計"]);
+    const boxesByPage = new Map();
+    (boxResult.data || []).filter(box =>
+      ["answer", "minor"].includes(String(box.box_role || "answer").trim()) &&
+      !excluded.has(String(box.label || "").trim())
+    ).forEach(box => {
+      const pageNo = Number(box.page_no) || 1;
+      if (!boxesByPage.has(pageNo)) boxesByPage.set(pageNo, []);
+      boxesByPage.get(pageNo).push(box);
+    });
+    const templates = new Map((pageResult.data || []).map(page => [Number(page.page_no), page]));
+    return { boxesByPage, templates };
+  })();
+  answerCropConfigCache.set(key, pending);
+  try { return await pending; }
+  catch (error) { answerCropConfigCache.delete(key); throw error; }
+}
+
+async function openCropSource(blob) {
+  if (typeof createImageBitmap === "function") {
+    const bitmap = await createImageBitmap(blob);
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close?.() };
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("答案ページ画像を開けませんでした。"));
+      image.src = url;
+    });
+    return { source: image, width: image.naturalWidth, height: image.naturalHeight, close: () => URL.revokeObjectURL(url) };
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+}
+
+function mapCropRect(box, template, imageWidth, imageHeight) {
+  const x = Number(box.x), y = Number(box.y), width = Number(box.width), height = Number(box.height);
+  const templateWidth = Number(template?.width_px) || imageWidth;
+  const templateHeight = Number(template?.height_px) || imageHeight;
+  if (![x,y,width,height,templateWidth,templateHeight,imageWidth,imageHeight].every(Number.isFinite) ||
+      templateWidth <= 0 || templateHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) {
+    throw new Error("答案枠の座標または画像サイズが不正です。");
+  }
+  const directError = Math.abs(Math.log((imageWidth / imageHeight) / (templateWidth / templateHeight)));
+  const rotatedError = Math.abs(Math.log((imageWidth / imageHeight) / (templateHeight / templateWidth)));
+  if (rotatedError + 0.015 < directError) {
+    const sx = imageWidth / templateHeight, sy = imageHeight / templateWidth;
+    return { x:(templateHeight-y-height)*sx, y:x*sy, width:height*sx, height:width*sy };
+  }
+  const sx = imageWidth / templateWidth, sy = imageHeight / templateHeight;
+  return { x:x*sx, y:y*sy, width:width*sx, height:height*sy };
+}
+
+async function makeAnswerCropBlob(source, rect) {
+  const sx = Math.max(0, Math.floor(rect.x));
+  const sy = Math.max(0, Math.floor(rect.y));
+  const sw = Math.max(1, Math.min(source.width - sx, Math.ceil(rect.width)));
+  const sh = Math.max(1, Math.min(source.height - sy, Math.ceil(rect.height)));
+  if (sx >= source.width || sy >= source.height || sw < 2 || sh < 2) {
+    throw new Error("答案枠が画像範囲外です。枠設定を確認してください。");
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = sw;
+  canvas.height = sh;
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) throw new Error("クロップ画像を作成できません。");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, sw, sh);
+  context.drawImage(source.source, sx, sy, sw, sh, 0, 0, sw, sh);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.88));
+  if (blob && blob.size) return blob;
+  const fallback = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!fallback || !fallback.size) throw new Error("クロップ画像を書き出せません。");
+  return fallback;
+}
+
+async function prepareAnswerCrops(answerId, testId, subjectId, parsed, uploadedPaths) {
+  const config = await getAnswerCropConfig(testId, subjectId);
+  const regionRows = [];
+  let completed = 0;
+  const jobs = [];
+  for (let index = 0; index < parsed.length; index++) {
+    const pageNo = index + 1;
+    const boxes = config.boxesByPage.get(pageNo) || [];
+    if (boxes.length) jobs.push({ pageNo, page: parsed[index], boxes });
+  }
+  for (const job of jobs) {
+    const blob = job.page?.blob;
+    if (!blob) continue;
+    const source = await openCropSource(blob);
+    try {
+      const tasks = job.boxes.slice();
+      const workers = Array.from({ length: Math.min(3, tasks.length) }, async () => {
+        while (tasks.length) {
+          const box = tasks.shift();
+          try {
+            const rect = mapCropRect(box, config.templates.get(job.pageNo), source.width, source.height);
+            const cropBlob = await makeAnswerCropBlob(source, rect);
+            const extension = cropBlob.type === "image/webp" ? "webp" : "png";
+            const path = [testId, answerId, "crops", box.id + "." + extension].join("/");
+            await uploadStorageWithRetry(path, cropBlob, {
+              contentType: cropBlob.type || "image/png", cacheControl: "31536000"
+            }, "答案クロップ画像");
+            uploadedPaths.push(path);
+            regionRows.push({
+              answer_sheet_id: answerId,
+              layout_box_id: box.id,
+              question_id: box.question_id || null,
+              page_no: job.pageNo,
+              image_path: path,
+              x: Number(box.x) || 0,
+              y: Number(box.y) || 0,
+              width: Number(box.width) || 0,
+              height: Number(box.height) || 0
+            });
+            completed++;
+          } catch (error) {
+            console.warn("答案クロップを準備できませんでした。採点時の原本フォールバックを使用します。", {
+              answerId, pageNo: job.pageNo, layoutBoxId: box.id, error
+            });
+          }
+        }
+      });
+      await Promise.all(workers);
+    } finally {
+      source.close();
+    }
+  }
+  if (regionRows.length) {
+    const { error } = await DB.from("answer_regions").insert(regionRows);
+    if (error) {
+      await DB.storage.from("student-answers").remove(uploadedPaths.filter(path => path.includes("/crops/")));
+      throw error;
+    }
+  }
+  return { completed, expected: jobs.reduce((sum, job) => sum + job.boxes.length, 0) };
+}
+
 async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null, subjectId = null) {
   if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
   if (!subjectId) throw new Error("教科が選択されていません。");
@@ -604,7 +760,18 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
     }
     const { error: pageRowsError } = await DB.from("answer_sheet_pages").insert(pageRows);
     if (pageRowsError) throw pageRowsError;
-    // 全ページ保存が完了してからmatchedへ変更。生徒画面には完成した答案だけを公開する。
+
+    // 採点画面を開く前に、全ページの全解答枠を切り抜いて専用保存する。
+    // 以後の採点画面では原本PDFの取得・クロップを繰り返さない。
+    try {
+      const cropResult = await prepareAnswerCrops(answer.id, testId, subjectId, parsed, uploadedPaths);
+      console.info("答案クロップ事前生成:", { answerId: answer.id, ...cropResult });
+    } catch (cropError) {
+      // クロップ準備だけの失敗で答案自体を消さない。採点画面は原本からの互換表示へフォールバックする。
+      console.error("答案クロップ事前生成に失敗しました。原本表示へフォールバックします。", cropError);
+    }
+
+    // ページと事前生成画像の登録が完了してからmatchedへ変更する。
     const { error: matchError } = await DB.from("answer_sheets").update({ status: "matched" }).eq("id", answer.id).eq("status", "unmatched");
     if (matchError) throw matchError;
   } catch (error) {

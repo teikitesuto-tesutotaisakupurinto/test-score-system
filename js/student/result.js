@@ -64,20 +64,23 @@
 
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
-    if (!test || !student || test.student_report_download_enabled === false) return;
+    if (!test || !student || test.student_report_download_enabled !== true) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      showError("PDF出力画面を開けませんでした。ブラウザーのポップアップを許可してください。");
+      return;
+    }
     if (button) { button.disabled = true; button.textContent = "成績表を準備しています..."; }
-    let frame = null;
     try {
       if (!multiSubjectReport) await loadMultiSubjectReport();
       await loadReportSupplementalData();
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
-
       const report = buildStudentReportElement();
       const css = [
         "@page{size:A4 portrait;margin:0}",
-        "html,body{margin:0!important;padding:0!important;width:210mm;height:297mm;background:#fff;color:#111}",
+        "html,body{margin:0!important;padding:0!important;width:210mm;min-height:297mm;background:#fff;color:#111}",
         "body{font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
-        ".formal-student-report{width:210mm;height:297mm;padding:8mm 8mm 7mm;overflow:hidden;box-sizing:border-box;background:#fff;color:#111}",
+        ".formal-student-report{width:210mm;min-height:297mm;padding:8mm 8mm 7mm;overflow:visible;box-sizing:border-box;background:#fff;color:#111}",
         ".formal-student-report *{box-sizing:border-box}",
         ".report-issued{text-align:right;font-size:9px;height:6mm}",
         ".report-identity{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 3mm}",
@@ -105,30 +108,20 @@
         ".report-history-table th{background:#56b8d6;border:1px solid #333;font-size:7.5px;padding:1.2mm .3mm;text-align:center}",
         ".report-history-table td{border:1px solid #333;font-size:7.5px;padding:1mm .3mm;text-align:center;height:6mm;overflow-wrap:anywhere}",
         ".report-history-table .history-name{text-align:left;padding-left:1mm}",
-        ".report-history-empty td{height:7mm}",
-        ".report-footnote{font-size:7px;margin-top:2mm;color:#333}"
+        ".report-history-empty td{height:7mm}"
       ].join("");
-      frame = document.createElement("iframe");
-      frame.setAttribute("aria-hidden", "true");
-      frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none";
-      document.body.appendChild(frame);
-      const doc = frame.contentDocument;
-      doc.open();
-      doc.write("<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>成績表</title><style>" + css + "</style></head><body>" + report.outerHTML + "</body></html>");
-      doc.close();
-      if (doc.fonts && doc.fonts.ready) await doc.fonts.ready;
-      await new Promise(resolve => setTimeout(resolve, 150));
-      frame.contentWindow.focus();
-      frame.contentWindow.print();
-      const cleanup = () => { frame?.remove(); frame = null; window.removeEventListener("focus", onPrintReturn); };
-      const onPrintReturn = () => setTimeout(cleanup, 300);
-      window.addEventListener("focus", onPrintReturn, { once: true });
-      frame.contentWindow.addEventListener("afterprint", cleanup, { once: true });
-      setTimeout(cleanup, 60000);
+      printWindow.document.open();
+      printWindow.document.write("<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>成績表</title><style>" + css + "</style></head><body>" + report.outerHTML + "</body></html>");
+      printWindow.document.close();
+      if (printWindow.document.fonts && printWindow.document.fonts.ready) await printWindow.document.fonts.ready;
+      await new Promise(resolve => setTimeout(resolve, 350));
+      printWindow.focus();
+      printWindow.print();
+      printWindow.addEventListener("afterprint", function(){ printWindow.close(); }, { once: true });
     } catch (error) {
       console.error("student report print:", error);
-      showError(error?.message || "成績表PDFを作成できませんでした。");
-      frame?.remove();
+      printWindow.close();
+      showError(error && error.message ? error.message : "成績表PDFを作成できませんでした。");
     } finally {
       if (button) { button.disabled = false; button.textContent = "成績表PDF"; }
     }
@@ -232,73 +225,6 @@
     return report;
   }
 
-  async function downloadStudentReportCsv() {
-    const button = document.getElementById("downloadCsvButton");
-    if (!test || !student) {
-      showError("生徒情報またはテスト情報を取得できていません。ページを再読み込みしてください。");
-      return;
-    }
-    if (button) {
-      button.disabled = true;
-      button.textContent = "CSVを作成しています...";
-    }
-    let objectUrl = null;
-    try {
-      if (!multiSubjectReport) await loadMultiSubjectReport();
-      const report = multiSubjectReport;
-      if (!report?.overall) throw new Error("成績データを取得できませんでした。");
-      const info = report.test || test || {};
-      // 本人の情報と集計値のみを出力し、他の生徒の氏名・生徒番号・個人別得点は含めない。
-      const rows = [
-        ["テスト名", info.name || ""],
-        ["実施日", info.test_date || ""],
-        ["学年", student.grade || info.grade || ""],
-        ["クラス", student.class_name || info.class_name || ""],
-        ["氏名", student.name || ""],
-        [],
-        ["教科", "得点", "満点", "受験者平均点", "偏差値", "本人順位", "受験者数"],
-        ...(report.subjects || []).map(row => [
-          row.subject_name, row.score, row.max_score, row.average_score,
-          row.standard_score, row.student_rank, row.examinee_count
-        ]),
-        [
-          "総合", report.overall.score, report.overall.max_score,
-          report.overall.average_score, report.overall.standard_score,
-          report.overall.student_rank, report.overall.examinee_count
-        ],
-        [],
-        ["注記", "このCSVには本人以外の氏名・生徒番号・個人別得点は含まれていません。"]
-      ];
-      const csvText = "\uFEFF" + rows.map(row =>
-        row.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")
-      ).join("\r\n");
-      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8" });
-      objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      const safeName = String(info.name || "成績表").replace(/[\\/:*?"<>|]/g, "_");
-      link.href = objectUrl;
-      link.download = safeName + "_本人用成績表.csv";
-      link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      // ChromeOS/Chromebookでダウンロード開始前にURLが失効しないよう遅延解放する。
-      window.setTimeout(() => {
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-      }, 2000);
-      objectUrl = null;
-    } catch (error) {
-      console.error("student report csv:", error);
-      showError(error?.message || "成績表CSVを作成できませんでした。");
-    } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      if (button) {
-        button.disabled = false;
-        button.textContent = "成績表CSV";
-      }
-    }
-  }
-
   async function initialize() {
 
     try {
@@ -340,7 +266,6 @@
         );
 
       document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
-      document.getElementById("downloadCsvButton")?.addEventListener("click", downloadStudentReportCsv);
 
 
       if (!testId) {
@@ -408,7 +333,7 @@
 
     test = {
       ...visible,
-      student_report_download_enabled: true
+      student_report_download_enabled: false
     };
 
     // ダウンロード許可は、直接取得できる場合のみ設定値で上書きする。
@@ -418,11 +343,22 @@
       .eq("id", testId)
       .eq("results_published", true)
       .maybeSingle();
-    if (!testError && testRecord) test = { ...test, ...testRecord };
+    if (testError) {
+      console.warn("成績表ダウンロード許可を確認できません。安全のため無効にします。", testError);
+      test.student_report_download_enabled = false;
+    } else if (testRecord) {
+      test = { ...test, ...testRecord };
+    } else {
+      test.student_report_download_enabled = false;
+    }
 
     const reportDownloadButton = document.getElementById("downloadPdfButton");
     if (reportDownloadButton) {
-      reportDownloadButton.hidden = test.student_report_download_enabled === false;
+      const allowed = test.student_report_download_enabled === true;
+      reportDownloadButton.disabled = !allowed;
+      reportDownloadButton.setAttribute("aria-disabled", String(!allowed));
+      reportDownloadButton.title = allowed ? "成績表PDFを印刷・PDF保存" : "このテストでは成績表のダウンロードが許可されていません";
+      reportDownloadButton.classList.toggle("download-disabled", !allowed);
     }
 
     setText("testName", test.name || "テスト名未設定");

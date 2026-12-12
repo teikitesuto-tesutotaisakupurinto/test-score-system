@@ -1272,12 +1272,16 @@ function buildStudentReportElement(row) {
 
 async function createStudentReportPdfBlob(row) {
   const report = buildStudentReportElement(row);
+  // 元要素を画面外へ置くとhtml2canvasが空のキャンバスを返す環境がある。
+  // 元ページ上では透明に置き、html2canvasの複製側だけを表示状態にして撮影する。
   report.style.position = "fixed";
-  report.style.left = "-10000px";
+  report.style.left = "0";
   report.style.top = "0";
-  report.style.zIndex = "0";
-  report.style.opacity = "1";
+  report.style.zIndex = "2147483647";
+  report.style.opacity = "0";
+  report.style.pointerEvents = "none";
   report.style.display = "block";
+  report.style.visibility = "visible";
   document.body.appendChild(report);
   try {
     if (document.fonts?.ready) await document.fonts.ready;
@@ -1285,7 +1289,7 @@ async function createStudentReportPdfBlob(row) {
     const worker = window.html2pdf().set({
       margin: [4, 5, 5, 5],
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".teacher-individual-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "static", left: "0", top: "0", zIndex: "auto", transform: "none" }); } },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, scrollX: 0, scrollY: 0, onclone: clonedDocument => { const clonedReport = clonedDocument.querySelector(".teacher-individual-report"); if (clonedReport) Object.assign(clonedReport.style, { position: "absolute", left: "0", top: "0", zIndex: "2147483647", opacity: "1", pointerEvents: "auto", visibility: "visible", display: "block", transform: "none", width: "794px", maxWidth: "none" }); } },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       pagebreak: { mode: ["css", "legacy"] }
     }).from(report);

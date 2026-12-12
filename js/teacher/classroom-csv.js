@@ -37,11 +37,11 @@
         });
       } else {
         output.push([
-          window.currentTest.name,
-          window.currentTest.test_date || "",
+          currentTest.name,
+          currentTest.test_date || "",
           currentTest.subject || subjects[0]?.subject_name || "",
-          student.grade || window.currentTest.grade || "",
-          student.class_name || window.currentTest.class_name || "",
+          student.grade || currentTest.grade || "",
+          student.class_name || currentTest.class_name || "",
           student.student_no || "",
           student.name || "",
           format(studentRow.total),
@@ -57,7 +57,7 @@
   function download() {
     const button = document.getElementById("downloadClassroomCsvButton");
     if (!currentTest || !Array.isArray(rows) || !rows.length) {
-      if (typeof window.setStatus === "function") window.setStatus("出力する成績がありません。", true);
+      if (typeof setStatus === "function") setStatus("出力する成績がありません。", true);
       return;
     }
     if (!currentTest.results_published || !rows.every(row => row.isFullyMarked)) {

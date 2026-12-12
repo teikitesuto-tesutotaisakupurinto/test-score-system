@@ -1937,9 +1937,9 @@ async function handleKeyboard(
 
   if (
     event.key ===
-      "l" ||
+      "k" ||
     event.key ===
-      "L"
+      "K"
   ) {
 
     event.preventDefault();
@@ -1963,9 +1963,9 @@ async function handleKeyboard(
 
   if (
     event.key ===
-      "k" ||
+      "l" ||
     event.key ===
-      "K"
+      "L"
   ) {
 
     event.preventDefault();

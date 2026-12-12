@@ -510,6 +510,7 @@
         .select(
           `
           id,
+          test_id,
           student_id,
           subject_id,
           status,

@@ -783,6 +783,45 @@ body {
 #status{min-height:0!important;margin-bottom:6px!important;padding:4px 8px!important}
 @media(max-width:760px){.marking-workspace{grid-template-columns:minmax(0,1fr);gap:8px}.model-answer-panel{max-height:210px;overflow:auto}.answer-card .answer-image-area{height:min(58vh,520px)!important;min-height:260px!important}}
 </style>
+<style>
+/* Desktop grading workspace: fit the whole workflow in the viewport */
+html,body{height:100%;min-height:0;overflow:hidden}
+body{display:flex;flex-direction:column}
+.topbar{flex:0 0 auto}
+.marking-main{height:calc(100dvh - 48px);min-height:0;max-width:none!important;padding:5px 8px!important;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.toolbar{position:static!important;flex:0 0 auto;min-height:34px;padding:3px 6px!important;margin:0!important}
+#status{flex:0 0 auto;min-height:0!important;margin:0!important;padding:3px 7px!important;line-height:1.25;max-height:30px;overflow:hidden}
+#progress{flex:0 0 auto;margin:0!important;padding:3px 7px!important}
+#progress .progress-text{margin:0 0 2px!important}
+#progress .progress-track{height:4px!important}
+#markToolbar{flex:0 0 auto;flex-wrap:nowrap!important;gap:4px!important;margin:0!important;padding:3px 5px!important;overflow:hidden}
+#markToolbar .mark-tool{min-width:30px!important;height:27px!important;padding:0 5px!important}
+#markToolbar label{font-size:10px!important}
+#markToolbar select,#markToolbar input{height:25px!important;font-size:11px!important}
+#markToolbar #markTextValue{width:76px!important}
+.question-header{flex:0 0 auto;margin:0!important;padding:4px 8px!important;min-height:43px}
+.question-title{font-size:16px!important}
+.question-meta{font-size:11px!important}
+#answerTableWrap{flex:1 1 auto;min-height:0;height:0;width:100%;overflow:hidden!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important}
+.answer-page-nav{height:28px;min-height:28px;margin:0!important;padding:1px 0!important}
+.answer-page-nav .btn{height:25px!important;padding:2px 8px!important;font-size:11px!important}
+.marking-workspace{height:calc(100% - 28px);min-height:0;display:grid!important;grid-template-columns:minmax(210px,29%) minmax(0,71%)!important;gap:8px!important;align-items:stretch!important;overflow:hidden}
+.model-answer-panel{min-width:0!important;min-height:0!important;height:100%!important;margin:0!important;padding:5px!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
+.model-answer-heading{flex:0 0 auto;font-size:12px!important}
+.model-answer-image{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow:hidden!important;align-items:center!important;justify-content:center!important}.model-answer-image .marking-crop-frame{max-width:100%!important;max-height:150px!important}
+.answer-card{height:100%!important;min-height:0!important;overflow:hidden!important}
+.answer-card .answer-image-area{height:100%!important;min-height:0!important;max-height:none!important;padding:2px!important;overflow:hidden!important}.answer-card .marking-crop-frame{max-width:100%!important;max-height:440px!important}
+#complete{flex:0 0 auto}
+@media(max-width:760px){
+ html,body{height:auto;min-height:100%;overflow:auto}
+ .marking-main{height:auto;min-height:calc(100dvh - 48px);overflow:visible}
+ #markToolbar{flex-wrap:wrap!important;overflow:visible}
+ #answerTableWrap{height:auto;min-height:360px;overflow:visible!important}
+ .marking-workspace{height:auto;grid-template-columns:minmax(0,1fr)!important;overflow:visible}
+ .model-answer-panel{height:160px!important}
+ .answer-card{height:calc(100dvh - 390px)!important;min-height:250px!important}
+}
+</style>
 </head>
 
 
@@ -1096,7 +1135,7 @@ src="/js/auth.js?v=20261126"
 
 
 <script
-src="/js/teacher/marking.js?v=20261212-side-by-side-single-answer-v1"
+src="/js/teacher/marking.js?v=20261212-viewport-fit-v1"
 ></script>
 
 

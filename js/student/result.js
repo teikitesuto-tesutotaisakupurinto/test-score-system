@@ -426,6 +426,17 @@
     if (element) element.textContent = String(value ?? "");
   }
 
+  // 生徒成績画面の日付表示。YYYY-MM-DD形式は日付のずれを避けて整形する。
+  function formatDate(value) {
+    if (value == null || value === "") return "";
+    const raw = String(value).trim();
+    const dateOnly = raw.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/);
+    if (dateOnly) return dateOnly[1] + "年" + Number(dateOnly[2]) + "月" + Number(dateOnly[3]) + "日";
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return raw;
+    return new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "numeric", day: "numeric" }).format(date);
+  }
+
   function showError(message) {
     const main = document.querySelector(".student-main");
     if (!main) {

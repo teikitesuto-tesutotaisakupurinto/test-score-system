@@ -78,13 +78,40 @@
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
       if (!window.jspdf?.jsPDF) throw new Error("PDF作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
 
-      const fontUrl = "https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf";
-      const fontResponse = await fetch(fontUrl, { mode: "cors", cache: "force-cache" });
-      if (!fontResponse.ok) throw new Error("日本語フォントを読み込めませんでした。通信を確認して再度お試しください。");
-      const fontBytes = new Uint8Array(await fontResponse.arrayBuffer());
-      const signature = Array.from(fontBytes.slice(0, 4)).map(value => value.toString(16).padStart(2, "0")).join("");
-      if (!["00010000", "4f54544f", "74727565"].includes(signature)) {
-        throw new Error("日本語フォントファイルの形式が正しくありません。");
+      const fontUrls = [
+        "https://cdn.jsdelivr.net/gh/open-webui/open-webui@main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
+        "https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
+        "https://huggingface.co/spaces/xiaohan-kaka/open-webui/resolve/dbb1a6e42e5c120d0d70655f230708c223c0c995/backend/static/fonts/NotoSansJP-Regular.ttf"
+      ];
+      let fontBytes = null;
+      const fontErrors = [];
+      for (const fontUrl of fontUrls) {
+        try {
+          const response = await fetch(fontUrl, {
+            mode: "cors",
+            cache: "force-cache",
+            credentials: "omit"
+          });
+          if (!response.ok) {
+            fontErrors.push(response.status + " " + fontUrl);
+            continue;
+          }
+          const candidate = new Uint8Array(await response.arrayBuffer());
+          const signature = Array.from(candidate.slice(0, 4))
+            .map(value => value.toString(16).padStart(2, "0")).join("");
+          if (candidate.length < 1000000 || !["00010000", "4f54544f", "74727565"].includes(signature)) {
+            fontErrors.push("invalid font file " + fontUrl);
+            continue;
+          }
+          fontBytes = candidate;
+          break;
+        } catch (fontError) {
+          fontErrors.push((fontError?.message || "network error") + " " + fontUrl);
+        }
+      }
+      if (!fontBytes) {
+        console.error("Noto Sans JP download failed:", fontErrors);
+        throw new Error("日本語フォントを取得できませんでした。通信制限またはCDN接続を確認してください。");
       }
       let binary = "";
       const chunkSize = 0x8000;

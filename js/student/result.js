@@ -310,9 +310,7 @@
     ];
     const identityHtml = identity.map(item => "<th>" + safe(item[0]) + "</th>").join("");
     const identityValues = identity.map(item => "<td>" + safe(item[1]) + "</td>").join("");
-    report.innerHTML =
-      "<div class='report-issued'>" + new Date().toLocaleDateString("ja-JP", { year:"numeric", month:"long", day:"numeric", weekday:"long" }) + "</div>" +
-      "<table class='report-identity'><thead><tr>" + identityHtml + "</tr></thead><tbody><tr>" + identityValues + "</tr></tbody></table>" +
+    report.innerHTML =      "<table class='report-identity'><thead><tr>" + identityHtml + "</tr></thead><tbody><tr>" + identityValues + "</tr></tbody></table>" +
       "<div class='report-test-name'>テスト名　" + safe(test.name) + "</div>" +
       "<div class='report-test-date'>実施日　" + date(test.test_date) + "</div>" +
       "<div class='report-section-title'>●今回の成績</div>" +

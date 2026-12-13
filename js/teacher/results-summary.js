@@ -1409,6 +1409,26 @@ async function buildTeacherStudentReportData(row) {
   return { subjects: subjectReports, overall, distributions: {subjects:subjectDistributions,overall:overallDistribution}, history };
 }
 
+async function loadQrStickerLogoDataUrl() {
+  try {
+    const { data, error } = await DB.storage.from("test-files").download("qr-branding/qr-logo");
+    if (error) throw error;
+    if (!data) throw new Error("QRシール用ロゴが保存されていません。");
+    const bitmap = await createImageBitmap(data);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("ロゴ画像を変換できませんでした。");
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close?.();
+    return canvas.toDataURL("image/png");
+  } catch (error) {
+    console.error("QR sticker logo could not be loaded:", error);
+    throw new Error("QRシールと同じ塾ロゴを読み込めませんでした。ロゴの保存状態・アクセス権を確認してください。");
+  }
+}
+
 function buildStudentReportElement(row, data, logoDataUrl = null) {
   const report = document.createElement("article");
   report.className = "teacher-individual-report formal-student-report";

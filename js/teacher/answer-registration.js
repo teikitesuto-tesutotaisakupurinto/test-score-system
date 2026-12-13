@@ -144,11 +144,11 @@ function buildRows() {
 
 function resolveStatus(records) {
   if (!records.length) return "unregistered";
-  const statuses = records.map(record => record.status);
-  if (statuses.includes("published")) return "published";
-  if (statuses.includes("marked")) return "marked";
-  if (statuses.includes("marking")) return "marking";
-  if (statuses.includes("matched")) return "registered";
+  const latestStatus = records[0]?.status;
+  if (latestStatus === "published") return "published";
+  if (latestStatus === "marked") return "marked";
+  if (latestStatus === "marking") return "marking";
+  if (latestStatus === "matched") return "registered";
   return "unmatched";
 }
 

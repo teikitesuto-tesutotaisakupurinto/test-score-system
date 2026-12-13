@@ -52,6 +52,7 @@
    ["QRエラー管理","/teacher/answers/qr-errors","qr_code_scanner"],
    ["採点変更履歴","/teacher/answers/score-history","history"],
    ["問題別正答率","/teacher/analysis/question-accuracy","query_stats"],
+   ["クラス成績分布","/teacher/analysis/class-distribution","bar_chart"],
    ["枠設定","/teacher/tests","crop"],
    ["採点","/teacher/marking","edit_note"],
    ["成績一覧","/teacher/results/summary","assessment"],

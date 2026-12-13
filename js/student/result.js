@@ -65,16 +65,20 @@
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
     if (!test || !student || test.student_report_download_enabled !== true) return;
-    if (typeof window.html2pdf !== "function") {
-      showError("PDF作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
+
+    // Open the print surface synchronously from the button click to avoid popup blocking.
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      showError("成績表を開けませんでした。ポップアップを許可して、もう一度お試しください。");
       return;
     }
-    if (button) { button.disabled = true; button.textContent = "成績表を作成しています..."; }
+    if (button) { button.disabled = true; button.textContent = "成績表を準備しています..."; }
     let report = null;
     try {
       if (!multiSubjectReport) await loadMultiSubjectReport();
       await loadReportSupplementalData();
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
+
       report = buildStudentReportElement();
       const css = [
         ".formal-student-report{width:794px;min-height:1123px;padding:30px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box}",
@@ -111,55 +115,34 @@
       const style = document.createElement("style");
       style.textContent = css;
       report.prepend(style);
-      // PDF化する元DOMを実際に表示状態にする。透明なDOMの複製撮影は白紙化する環境がある。
-      Object.assign(report.style, {
-        position: "relative", left: "0", top: "0", zIndex: "2147483647",
-        opacity: "1", pointerEvents: "none", visibility: "visible",
-        display: "block", background: "#ffffff"
-      });
-      document.body.appendChild(report);
-      if (document.fonts?.ready) await document.fonts.ready;
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
       const safe = value => String(value || "成績表").replace(/[\\/:*?"<>|]/g, "_");
-      const worker = window.html2pdf().set({
-        margin: 0,
-        filename: safe(test.name) + "_" + safe(student.name || "生徒") + "_成績表.pdf",
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: {
-          scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
-          scrollX: 0, scrollY: 0,
-          onclone: clonedDocument => {
-            clonedDocument.documentElement.classList.remove("app-auth-pending");
-            clonedDocument.body.style.visibility = "visible";
-            clonedDocument.body.style.background = "#ffffff";
-            const clonedReport = clonedDocument.querySelector(".formal-student-report");
-            if (clonedReport) Object.assign(clonedReport.style, {
-              position: "relative", left: "0", top: "0", zIndex: "2147483647",
-              opacity: "1", pointerEvents: "auto", visibility: "visible",
-              display: "block", transform: "none", width: "794px", maxWidth: "none",
-              background: "#ffffff", color: "#111111"
-            });
-          }
-        },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: ["css", "legacy"], avoid: [".report-distribution", ".report-history-table tr"] }
-      }).from(report);
-      await worker.toCanvas();
-      const canvas = await worker.get("canvas");
-      if (!canvas || !canvas.width || !canvas.height) throw new Error("成績表の画像を生成できませんでした。");
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      if (!context) throw new Error("成績表の画像を読み取れませんでした。");
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      let inkSamples = 0;
-      for (let i = 0; i < pixels.length; i += 32) {
-        if (pixels[i] < 245 || pixels[i + 1] < 245 || pixels[i + 2] < 245) inkSamples++;
-        if (inkSamples > 20) break;
-      }
-      if (inkSamples <= 20) throw new Error("成績表が白紙として検出されたため、PDF出力を中止しました。");
-      await worker.toPdf().save();
+      const title = safe(test.name) + "_" + safe(student.name || "生徒") + "_成績表";
+      const documentHtml = "<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>" +
+        escapeHtml(title) + "</title><style>" +
+        "@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff;color:#111}" +
+        "body{font-family:'Noto Sans JP','Yu Gothic',Meiryo,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+        ".formal-student-report{margin:0 auto;page-break-after:always}" +
+        "@media print{.formal-student-report{width:210mm!important;min-height:297mm!important;margin:0!important;padding:8mm!important;box-shadow:none!important}}" +
+        "@media screen{body{background:#e8eef6;padding:24px}.formal-student-report{margin:0 auto;box-shadow:0 2px 12px #0002}}" +
+        "</style></head><body>" + report.outerHTML + "</body></html>";
+
+      printWindow.document.open();
+      printWindow.document.write(documentHtml);
+      printWindow.document.close();
+      await new Promise(resolve => {
+        const ready = () => setTimeout(resolve, 350);
+        if (printWindow.document.readyState === "complete") ready();
+        else printWindow.addEventListener("load", ready, { once: true });
+      });
+      if (printWindow.document.fonts?.ready) await printWindow.document.fonts.ready;
+      printWindow.focus();
+      printWindow.print();
+      showError("印刷画面を開きました。送信先で「PDFに保存」を選択してください。文字・表はPDF内で選択できます。");
     } catch (error) {
-      console.error("student report pdf:", error);
-      showError(error && error.message ? error.message : "成績表PDFを作成できませんでした。");
+      console.error("student report print:", error);
+      printWindow.close();
+      showError(error && error.message ? error.message : "成績表を作成できませんでした。");
     } finally {
       report?.remove();
       if (button) {

@@ -42,3 +42,62 @@ body:has(#answerPages){background:#f1f1f1}
 body:has(#answerPages) .student-main .page-header{background:transparent;border:0;box-shadow:none;color:#1d3151;padding:8px 0 20px;margin-bottom:12px}
 body:has(#answerPages) .student-main .page-header h1{color:#1d3151;font-size:26px}
 body:has(#answerPages) .student-answer-pages{border:0;border-radius:7px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+
+
+/* Unified student portal treatment across home, tests, result and answer pages. */
+body:has(.student-home),
+body:has(.student-test-grid),
+body:has(#resultSummary),
+body:has(#answerPages),
+body:has(#markedPages){
+  background:linear-gradient(118deg,#0739b9 0%,#087fe8 56%,#00a9ed 100%) fixed!important;
+  color:#17345f;
+}
+body:has(.student-test-grid) .student-main,
+body:has(#resultSummary) .student-main,
+body:has(#answerPages) .student-main,
+body:has(#markedPages) .student-main{padding-top:34px}
+body:has(.student-test-grid) .student-main .page-header,
+body:has(#resultSummary) .student-main .page-header,
+body:has(#answerPages) .student-main .page-header,
+body:has(#markedPages) .student-main .page-header{
+  padding:22px 26px;margin:0 0 18px;border:0;border-radius:7px;
+  background:#fff;color:#173b79;box-shadow:0 4px 10px rgba(0,0,0,.16)
+}
+body:has(.student-test-grid) .student-main .page-header h1,
+body:has(#resultSummary) .student-main .page-header h1,
+body:has(#answerPages) .student-main .page-header h1,
+body:has(#markedPages) .student-main .page-header h1{color:#173b79}
+body:has(.student-test-grid) .student-test-section,
+body:has(#resultSummary) .student-result-card,
+body:has(#resultSummary) .result-score-card,
+body:has(#answerPages) .student-answer-pages,
+body:has(#markedPages) .student-result-card{
+  border:0;border-radius:7px;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.16)
+}
+body:has(.student-test-grid) .student-test-card{
+  border:1px solid #e0e8f5;border-radius:7px;box-shadow:0 2px 6px rgba(0,0,0,.1)
+}
+body:has(.student-test-grid) .student-test-title{background:#e5edff;border-radius:6px;color:#27364b}
+body:has(#resultSummary) .result-score-card{border:1px solid #e0e8f5}
+body:has(#resultSummary) .student-result-card-title{color:#173b79}
+body:has(#resultSummary) .student-result-actions .btn-primary,
+body:has(#answerPages) .page-header .btn,
+body:has(#markedPages) .student-result-actions .btn-primary{
+  background:#0646dc;border-color:#0646dc;color:#fff;border-radius:7px
+}
+body:has(#resultSummary) .student-subject-tabs,
+body:has(#markedPages) .student-subject-tabs{border-bottom-color:#cbd8ed}
+body:has(#resultSummary) .student-answer-pages,
+body:has(#markedPages) .student-answer-pages{padding:14px;background:#fff;border:0}
+body:has(#resultSummary) .student-answer-page,
+body:has(#markedPages) .student-answer-page{border:1px solid #e4eaf3;border-radius:5px;box-shadow:none}
+@media(max-width:700px){
+  body:has(.student-test-grid) .student-main .page-header,
+  body:has(#resultSummary) .student-main .page-header,
+  body:has(#answerPages) .student-main .page-header,
+  body:has(#markedPages) .student-main .page-header{padding:16px}
+}
+@media print{
+  body:has(.student-home),body:has(.student-test-grid),body:has(#resultSummary),body:has(#answerPages),body:has(#markedPages){background:#fff!important}
+}

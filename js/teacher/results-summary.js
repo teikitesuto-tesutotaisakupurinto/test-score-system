@@ -1538,7 +1538,7 @@ function buildStudentReportElement(row, data, logoDataUrl = null) {
 async function createStudentReportPdfBlob(row) {
   const data = await buildTeacherStudentReportData(row);
   if (!data || !data.overall) throw new Error("成績データを取得できませんでした。");
-  if (!window.jspdf?.jsPDF) throw new Error("PDF作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
+  if (!window.jspdf?.jsPDF) throw new Error("PDF作成ライブラリを読み込めませんでした。");
       const fontUrls = [
         "https://cdn.jsdelivr.net/gh/open-webui/open-webui@main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
         "https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
@@ -1590,18 +1590,9 @@ async function createStudentReportPdfBlob(row) {
       if (!registeredFont || registeredFont.fontName !== "NotoSansJP") {
         throw new Error("日本語フォントをPDFに登録できませんでした。");
       }
-      doc.setProperties({ title: (test.name || "成績表") + " 成績表", subject: "成績表", creator: "テスト成績システム" });
-
-
-      const logoDataUrl = await loadQrStickerLogoDataUrl();
-      doc.addFileToVFS("NotoSansJP-Regular.ttf", fontBase64);
-      doc.addFont("NotoSansJP-Regular.ttf", "NotoSansJP", "normal", "Identity-H");
-      doc.setFont("NotoSansJP", "normal");
-      const registeredFont = doc.getFont();
-      if (!registeredFont || registeredFont.fontName !== "NotoSansJP") {
-        throw new Error("日本語フォントをPDFに登録できませんでした。");
-      }
       doc.setProperties({ title: (currentTest.name || "成績表") + " 成績表", subject: "成績表", creator: "テスト成績システム" });
+
+
       const pageW = 210, pageH = 297, left = 5, right = 5, usable = pageW - left - right;
       let y = 18;
       const ink = [30, 41, 59], blue = [86, 184, 214], grid = [65, 75, 85];
@@ -1684,7 +1675,7 @@ async function createStudentReportPdfBlob(row) {
       y += 3;
 
       section("●度数分布表　（あなたの得点の位置を★で表示）");
-      const subjectDistributions = Array.isArray(data.distributions?.subjects) ? reportDistributions.subjects : [];
+      const subjectDistributions = Array.isArray(data.distributions?.subjects) ? data.distributions.subjects : [];
       const panels = subjectDistributions.map(item=>({title:item.subject_name,max:Number(item.max_score||0),own:item.own_score==null?null:Number(item.own_score),buckets:Array.isArray(item.distribution)?item.distribution:[]}));
       const overallDist = data.distributions?.overall;
       if (overallDist) panels.push({title:"総合",max:Number(overallDist.max_score||max),own:overallDist.own_score==null?null:Number(overallDist.own_score),buckets:Array.isArray(overallDist.distribution)?overallDist.distribution:[]});
@@ -1784,7 +1775,7 @@ async function downloadIndividualStudentReport(index) {
     setStatus("この生徒の成績処理が未完了のため、成績表PDFは出力できません。", true);
     return;
   }
-  if (typeof window.html2pdf !== "function") {
+  if (!window.jspdf?.jsPDF) {
     setStatus("PDF作成ライブラリを読み込めませんでした。", true);
     return;
   }

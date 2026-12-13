@@ -72,7 +72,7 @@
     try {
       const { data, error } = await supabaseClient.storage.from("test-files").download("qr-branding/qr-logo");
       if (error) throw error;
-      if (!data) return null;
+      if (!data) throw new Error("QRシール用ロゴが保存されていません。");
       const bitmap = await createImageBitmap(data);
       const canvas = document.createElement("canvas");
       canvas.width = bitmap.width;
@@ -83,8 +83,8 @@
       bitmap.close?.();
       return canvas.toDataURL("image/png");
     } catch (error) {
-      console.warn("QR sticker logo could not be loaded:", error);
-      return null;
+      console.error("QR sticker logo could not be loaded:", error);
+      throw new Error("QRシールと同じ塾ロゴを読み込めませんでした。ロゴの保存状態・アクセス権を確認してください。");
     }
   }
 

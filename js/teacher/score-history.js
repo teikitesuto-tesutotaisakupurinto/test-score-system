@@ -1,5 +1,5 @@
 "use strict";
-let scoreHistoryDb=null,scoreHistoryRows=[],scoreHistoryActors=new Map();
+let scoreHistoryDb=null,scoreHistoryRows=[];
 document.addEventListener("DOMContentLoaded",initializeScoreHistory);
 async function initializeScoreHistory(){
  try{
@@ -21,15 +21,7 @@ async function loadScoreHistory(){
   const {data,error}=await scoreHistoryDb.from("score_change_history").select("id,score_id,answer_sheet_id,test_id,student_id,layout_box_id,question_id,action_type,old_score,new_score,old_status,new_status,changed_by,changed_at,test_name,student_no,student_name,question_label,max_points").order("changed_at",{ascending:false}).range(offset,offset+size-1);
   if(error)throw error;const page=data||[];all.push(...page);if(page.length<size)break;
  }
- scoreHistoryRows=all;await loadScoreHistoryActors();renderScoreHistoryTests();renderScoreHistorySummary();renderScoreHistory();setHistoryMessage(all.length+"件の採点変更記録を表示しています。");
-}
-async function loadScoreHistoryActors(){
- const ids=[...new Set(scoreHistoryRows.map(r=>r.changed_by).filter(Boolean))];scoreHistoryActors=new Map();
- for(let i=0;i<ids.length;i+=100){
-  const {data,error}=await scoreHistoryDb.from("profiles").select("id,email").in("id",ids.slice(i,i+100));
-  if(error){console.warn("変更者情報を取得できませんでした。",error);return;}
-  (data||[]).forEach(r=>scoreHistoryActors.set(r.id,r.email||r.id.slice(0,8)));
- }
+ scoreHistoryRows=all;renderScoreHistoryTests();renderScoreHistorySummary();renderScoreHistory();setHistoryMessage(all.length+"件の採点変更記録を表示しています。");
 }
 function renderScoreHistoryTests(){
  const el=document.getElementById("testFilter"),selected=el.value,tests=new Map();
@@ -47,7 +39,7 @@ function renderScoreHistory(){
  const body=document.getElementById("historyRows"),testId=document.getElementById("testFilter").value,term=normalizeHistorySearch(document.getElementById("searchInput").value);
  const rows=scoreHistoryRows.filter(r=>{
   if(testId&&r.test_id!==testId)return false;
-  const actor=scoreHistoryActors.get(r.changed_by)||"";
+  const actor=r.changed_by||"";
   return !term||normalizeHistorySearch([r.test_name,r.student_no,r.student_name,r.question_label,r.action_type,actor,r.old_score,r.new_score].join(" ")).includes(term);
  });
  body.replaceChildren();
@@ -58,7 +50,7 @@ function renderScoreHistory(){
   addHistoryCell(tr,[r.student_no,r.student_name].filter(Boolean).join(" / ")||"—");addHistoryCell(tr,r.question_label||"—");
   const action=document.createElement("td"),badge=document.createElement("span");badge.className="history-action"+(r.action_type==="insert"?" insert":r.action_type==="delete"?" delete":"");badge.textContent=r.action_type==="insert"?"採点登録":r.action_type==="delete"?"採点削除":"採点変更";action.appendChild(badge);tr.appendChild(action);
   addHistoryCell(tr,formatHistoryScore(r.old_score,r.old_status,r.max_points));addHistoryCell(tr,formatHistoryScore(r.new_score,r.new_status,r.max_points));
-  addHistoryCell(tr,scoreHistoryActors.get(r.changed_by)||(r.changed_by?r.changed_by.slice(0,8):"—"));body.appendChild(tr);
+  addHistoryCell(tr,(r.changed_by?r.changed_by.slice(0,8):"—"));body.appendChild(tr);
  });
 }
 function addHistoryCell(tr,value){const td=document.createElement("td");td.textContent=value;tr.appendChild(td);}

@@ -18,6 +18,7 @@
   let student = null;
 
   let tests = [];
+  let scoreReports = new Map();
 
 
   /* =======================================================
@@ -146,6 +147,20 @@
     tests =
       data || [];
 
+    // 成績公開済みのテストだけ、本人向けの教科別成績を取得する。
+    scoreReports = new Map();
+    const publishedTests = tests.filter(test => test.results_published);
+    const reports = await Promise.all(publishedTests.map(async test => {
+      try {
+        const result = await supabaseClient.rpc("get_student_multi_subject_report", { p_test_id: test.id });
+        if (result.error) throw result.error;
+        return [String(test.id), result.data || null];
+      } catch (reportError) {
+        console.warn("student score summary:", test.id, reportError);
+        return [String(test.id), null];
+      }
+    }));
+    scoreReports = new Map(reports.filter(([, report]) => report));
 
     renderTests();
 
@@ -219,6 +234,22 @@
         : "";
 
 
+    const report = scoreReports.get(String(test.id));
+    const subjectScores = Array.isArray(report?.subjects) ? report.subjects : [];
+    const overall = report?.overall || null;
+    const scoreHtml = test.results_published && (subjectScores.length || overall)
+      ? `<div class="student-test-scores">
+          <div class="student-test-scores-heading">教科別得点</div>
+          <div class="student-test-score-grid">
+            ${subjectScores.map(subject => `<div class="student-test-score-item">
+              <span class="student-test-score-subject">${escapeHtml(subject.subject_name || "")}</span>
+              <strong>${escapeHtml(formatScore(subject.score))}<small> / ${escapeHtml(formatScore(subject.max_score))}点</small></strong>
+            </div>`).join("")}
+          </div>
+          ${overall ? `<div class="student-test-overall-score"><span>総合</span><strong>${escapeHtml(formatScore(overall.score))}<small> / ${escapeHtml(formatScore(overall.max_score))}点</small></strong></div>` : ""}
+        </div>`
+      : "";
+
     return `
 
       <article
@@ -256,6 +287,8 @@
         </div>
 
 
+        ${scoreHtml}
+
         <div class="student-test-status-line">
           ${test.results_published
             ? '<span class="student-test-status published">成績公開済み</span><span class="student-test-published-at">' + escapeHtml(publishedAt) + '</span>'
@@ -274,6 +307,13 @@
 
     `;
 
+  }
+
+
+  function formatScore(value) {
+    if (value == null || value === "") return "—";
+    const number = Number(value);
+    return Number.isFinite(number) ? number.toLocaleString("ja-JP", { maximumFractionDigits: 1 }) : "—";
   }
 
 

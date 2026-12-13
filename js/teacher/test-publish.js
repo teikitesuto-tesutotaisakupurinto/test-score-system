@@ -62,6 +62,11 @@ const unpublishButton =
 
 const studentReportDownloadEnabled =
   document.getElementById("studentReportDownloadEnabled");
+const scheduledPublishAt = document.getElementById("scheduledPublishAt");
+const schedulePublishButton = document.getElementById("schedulePublishButton");
+const cancelScheduleButton = document.getElementById("cancelScheduleButton");
+const scheduleStatusElement = document.getElementById("scheduleStatus");
+let currentPublicationSchedule = null;
 
 
 /* =========================================================
@@ -174,6 +179,9 @@ function setupEvents() {
     "click",
     unpublishTest
   );
+
+  schedulePublishButton?.addEventListener("click", schedulePublication);
+  cancelScheduleButton?.addEventListener("click", cancelPublicationSchedule);
 
 
   document
@@ -347,6 +355,7 @@ async function updateStatus() {
 
     const readiness =
       await checkReadiness();
+    await loadPublicationSchedule();
 
 
     if (
@@ -513,6 +522,119 @@ async function checkReadiness() {
   if (missing.length) return { ready: false, message: "採点未完了：" + (expected.length - missing.length) + " / " + expected.length + "設問です。未採点が" + missing.length + "件あります。" };
 
   return { ready: true, message: "公開準備完了：" + latest.length + "件の教科別答案・" + expected.length + "設問の採点と配点を確認しました。", answerCount: latest.length, questionCount: expected.length };
+}
+
+/* =========================================================
+   SCHEDULED PUBLICATION
+========================================================= */
+
+async function loadPublicationSchedule() {
+  currentPublicationSchedule = null;
+  if (!selectedTestId) {
+    if (scheduleStatusElement) scheduleStatusElement.textContent = "テストを選択してください。";
+    if (schedulePublishButton) schedulePublishButton.disabled = true;
+    if (cancelScheduleButton) cancelScheduleButton.disabled = true;
+    return;
+  }
+  const { data, error } = await DB.from("test_publication_schedules")
+    .select("id,test_id,scheduled_at,report_download_enabled,status,last_error,published_at,attempt_count")
+    .eq("test_id", selectedTestId)
+    .in("status", ["scheduled","processing","published"])
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  currentPublicationSchedule = data?.[0] || null;
+  renderPublicationSchedule();
+}
+
+function renderPublicationSchedule() {
+  if (!scheduleStatusElement) return;
+  const row = currentPublicationSchedule;
+  if (!row) {
+    scheduleStatusElement.textContent = "公開予約はありません。";
+    if (schedulePublishButton) schedulePublishButton.disabled = !selectedTestId;
+    if (cancelScheduleButton) cancelScheduleButton.disabled = true;
+    return;
+  }
+  if (row.status === "scheduled") {
+    scheduleStatusElement.textContent = "予約中：" + formatDate(row.scheduled_at) +
+      (row.last_error ? " ／ 前回の実行結果：" + row.last_error : "");
+    if (scheduledPublishAt) {
+      const date = new Date(row.scheduled_at);
+      const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+      scheduledPublishAt.value = local.toISOString().slice(0,16);
+    }
+    if (schedulePublishButton) schedulePublishButton.disabled = false;
+    if (cancelScheduleButton) cancelScheduleButton.disabled = false;
+  } else if (row.status === "processing") {
+    scheduleStatusElement.textContent = "公開処理を実行しています。";
+    if (schedulePublishButton) schedulePublishButton.disabled = true;
+    if (cancelScheduleButton) cancelScheduleButton.disabled = true;
+  } else {
+    scheduleStatusElement.textContent = "予約公開が完了しました：" + formatDate(row.published_at);
+    if (schedulePublishButton) schedulePublishButton.disabled = true;
+    if (cancelScheduleButton) cancelScheduleButton.disabled = true;
+  }
+}
+
+async function schedulePublication() {
+  if (!selectedTestId || !scheduledPublishAt?.value) {
+    setScheduleStatus("テストと公開日時を指定してください。", true);
+    return;
+  }
+  const scheduledAt = new Date(scheduledPublishAt.value);
+  if (Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now() + 60000) {
+    setScheduleStatus("公開日時は現在時刻より1分以上先に設定してください。", true);
+    return;
+  }
+  const readiness = await checkReadiness();
+  if (!readiness.ready) {
+    setScheduleStatus("予約できません：" + readiness.message, true);
+    return;
+  }
+  const confirmed = window.confirm("指定した日時に、このテストの成績を自動公開します。よろしいですか？");
+  if (!confirmed) return;
+  schedulePublishButton.disabled = true;
+  try {
+    const { data, error } = await DB.rpc("schedule_test_publication", {
+      p_test_id: selectedTestId,
+      p_scheduled_at: scheduledAt.toISOString(),
+      p_report_download_enabled: studentReportDownloadEnabled?.checked !== false
+    });
+    if (error) throw error;
+    await loadPublicationSchedule();
+    setScheduleStatus("公開予約を保存しました。", false);
+  } catch (error) {
+    console.error("schedule publication:", error);
+    setScheduleStatus(error.message || "公開予約を保存できませんでした。", true);
+  } finally {
+    schedulePublishButton.disabled = false;
+  }
+}
+
+async function cancelPublicationSchedule() {
+  if (!currentPublicationSchedule?.id) return;
+  if (!window.confirm("この公開予約を取り消しますか？")) return;
+  cancelScheduleButton.disabled = true;
+  try {
+    const { error } = await DB.rpc("cancel_test_publication_schedule", {
+      p_schedule_id: currentPublicationSchedule.id
+    });
+    if (error) throw error;
+    currentPublicationSchedule = null;
+    renderPublicationSchedule();
+    setScheduleStatus("公開予約を取り消しました。", false);
+  } catch (error) {
+    console.error("cancel publication schedule:", error);
+    setScheduleStatus(error.message || "公開予約を取り消せませんでした。", true);
+    cancelScheduleButton.disabled = false;
+  }
+}
+
+function setScheduleStatus(message, isError = false) {
+  if (!scheduleStatusElement) return;
+  scheduleStatusElement.textContent = message;
+  scheduleStatusElement.classList.toggle("error", isError);
 }
 
 /* =========================================================

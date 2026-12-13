@@ -226,12 +226,7 @@
     test
   ) {
 
-    const publishedAt =
-      test.results_published_at
-        ? formatDate(
-            test.results_published_at
-          )
-        : "";
+
 
 
     const report = scoreReports.get(String(test.id));
@@ -289,15 +284,9 @@
 
         ${scoreHtml}
 
-        <div class="student-test-status-line">
-          ${test.results_published
-            ? '<span class="student-test-status published">成績公開済み</span><span class="student-test-published-at">' + escapeHtml(publishedAt) + '</span>'
-            : '<span class="student-test-status pending">答案受付済み・採点結果待ち</span>'}
-        </div>
-
         <div class="student-test-actions">
           ${test.results_published
-            ? '<a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">成績・採点済み答案を見る</a>'
+            ? '<a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">成績・答案を見る</a>'
             : test.has_uploaded_answer
               ? '<a href="/student/tests/answer.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">アップロード答案を確認</a>'
               : ''}

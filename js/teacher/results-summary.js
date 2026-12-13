@@ -257,7 +257,7 @@ async function downloadTeacherSummaryPdf() {
     setStatus("PDFにする集計結果がありません。", true);
     return;
   }
-  if (typeof window.html2pdf !== "function") {
+  if (!window.jspdf?.jsPDF) {
     setStatus("PDF作成ライブラリを読み込めませんでした。", true);
     return;
   }
@@ -1536,60 +1536,207 @@ function buildStudentReportElement(row, data, logoDataUrl = null) {
 }
 
 async function createStudentReportPdfBlob(row) {
-  const reportData = await buildTeacherStudentReportData(row);
-  const logoDataUrl = await loadQrStickerLogoDataUrl();
-  const report = buildStudentReportElement(row, reportData, logoDataUrl);
-  // 元要素を画面外へ置くとhtml2canvasが空のキャンバスを返す環境がある。
-  // 元ページ上では透明に置き、html2canvasの複製側だけを表示状態にして撮影する。
-  Object.assign(report.style, {
-    position: "relative", left: "0", top: "0", zIndex: "2147483647",
-    opacity: "1", pointerEvents: "none", display: "block",
-    visibility: "visible", background: "#ffffff"
-  });
-  document.body.appendChild(report);
-  try {
-    if (document.fonts?.ready) await document.fonts.ready;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const worker = window.html2pdf().set({
-      margin: 0,
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: {
-        scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
-        scrollX: 0, scrollY: 0,
-        onclone: clonedDocument => {
-          clonedDocument.documentElement.classList.remove("app-auth-pending");
-          clonedDocument.body.style.visibility = "visible";
-          clonedDocument.body.style.background = "#ffffff";
-          const clonedReport = clonedDocument.querySelector(".teacher-individual-report");
-          if (clonedReport) Object.assign(clonedReport.style, {
-            position: "relative", left: "0", top: "0", zIndex: "2147483647",
-            opacity: "1", pointerEvents: "auto", visibility: "visible",
-            display: "block", transform: "none", width: "794px", maxWidth: "none",
-            background: "#ffffff", color: "#111111"
+  const data = await buildTeacherStudentReportData(row);
+  if (!data || !data.overall) throw new Error("成績データを取得できませんでした。");
+  if (!window.jspdf?.jsPDF) throw new Error("PDF作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
+      const fontUrls = [
+        "https://cdn.jsdelivr.net/gh/open-webui/open-webui@main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
+        "https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
+        "https://huggingface.co/spaces/xiaohan-kaka/open-webui/resolve/dbb1a6e42e5c120d0d70655f230708c223c0c995/backend/static/fonts/NotoSansJP-Regular.ttf"
+      ];
+      let fontBytes = null;
+      const fontErrors = [];
+      for (const fontUrl of fontUrls) {
+        try {
+          const response = await fetch(fontUrl, {
+            mode: "cors",
+            cache: "force-cache",
+            credentials: "omit"
           });
+          if (!response.ok) {
+            fontErrors.push(response.status + " " + fontUrl);
+            continue;
+          }
+          const candidate = new Uint8Array(await response.arrayBuffer());
+          const signature = Array.from(candidate.slice(0, 4))
+            .map(value => value.toString(16).padStart(2, "0")).join("");
+          if (candidate.length < 1000000 || !["00010000", "4f54544f", "74727565"].includes(signature)) {
+            fontErrors.push("invalid font file " + fontUrl);
+            continue;
+          }
+          fontBytes = candidate;
+          break;
+        } catch (fontError) {
+          fontErrors.push((fontError?.message || "network error") + " " + fontUrl);
         }
-      },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      pagebreak: { mode: ["css", "legacy"], avoid: [".report-distribution", ".report-history-table tr"] }
-    }).from(report);
-    await worker.toCanvas();
-    const canvas = await worker.get("canvas");
-    if (!canvas || !canvas.width || !canvas.height) throw new Error("成績表の画像を生成できませんでした。");
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) throw new Error("成績表の画像を読み取れませんでした。");
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    let inkSamples = 0;
-    for (let i = 0; i < pixels.length; i += 32) {
-      if (pixels[i] < 245 || pixels[i + 1] < 245 || pixels[i + 2] < 245) inkSamples++;
-      if (inkSamples > 20) break;
-    }
-    if (inkSamples <= 20) throw new Error("成績表が白紙として検出されたため、PDF出力を中止しました。");
-    const blob = await worker.toPdf().outputPdf("blob");
-    if (!(blob instanceof Blob) || blob.size < 1000) throw new Error("PDFの内容を生成できませんでした。");
-    return blob;
-  } finally {
-    report.remove();
-  }
+      }
+      if (!fontBytes) {
+        console.error("Noto Sans JP download failed:", fontErrors);
+        throw new Error("日本語フォントを取得できませんでした。通信制限またはCDN接続を確認してください。");
+      }
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let offset = 0; offset < fontBytes.length; offset += chunkSize) {
+        binary += String.fromCharCode(...fontBytes.subarray(offset, Math.min(offset + chunkSize, fontBytes.length)));
+      }
+      const fontBase64 = btoa(binary);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+      const logoDataUrl = await loadQrStickerLogoDataUrl();
+      doc.addFileToVFS("NotoSansJP-Regular.ttf", fontBase64);
+      doc.addFont("NotoSansJP-Regular.ttf", "NotoSansJP", "normal", "Identity-H");
+      doc.setFont("NotoSansJP", "normal");
+      const registeredFont = doc.getFont();
+      if (!registeredFont || registeredFont.fontName !== "NotoSansJP") {
+        throw new Error("日本語フォントをPDFに登録できませんでした。");
+      }
+      doc.setProperties({ title: (test.name || "成績表") + " 成績表", subject: "成績表", creator: "テスト成績システム" });
+
+
+      const logoDataUrl = await loadQrStickerLogoDataUrl();
+      doc.addFileToVFS("NotoSansJP-Regular.ttf", fontBase64);
+      doc.addFont("NotoSansJP-Regular.ttf", "NotoSansJP", "normal", "Identity-H");
+      doc.setFont("NotoSansJP", "normal");
+      const registeredFont = doc.getFont();
+      if (!registeredFont || registeredFont.fontName !== "NotoSansJP") {
+        throw new Error("日本語フォントをPDFに登録できませんでした。");
+      }
+      doc.setProperties({ title: (currentTest.name || "成績表") + " 成績表", subject: "成績表", creator: "テスト成績システム" });
+      const pageW = 210, pageH = 297, left = 5, right = 5, usable = pageW - left - right;
+      let y = 18;
+      const ink = [30, 41, 59], blue = [86, 184, 214], grid = [65, 75, 85];
+      const overall = data.overall || {};
+      const subjectList = Array.isArray(data.subjects) ? data.subjects : [];
+      const total = Number(overall.score || 0);
+      const max = Number(overall.max_score || currentTest.max_score || 0);
+      const fmt = value => value == null || value === "" ? "" : formatNumber(value);
+      const dateText = value => {
+        if (!value) return "";
+        const raw = String(value), match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (match) return match[1] + "/" + String(Number(match[2])).padStart(2,"0") + "/" + String(Number(match[3])).padStart(2,"0");
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("ja-JP");
+      };
+      const ensure = height => { if (y + height > pageH - 6) { doc.addPage(); y = 8; } };
+      const text = (value, x, yy, size = 8, options = {}) => {
+        doc.setFontSize(size); doc.setTextColor(...ink);
+        const lines = doc.splitTextToSize(String(value ?? ""), options.maxWidth || 180);
+        doc.text(lines, x, yy, options.align ? { align: options.align } : {});
+        return lines.length * size * 0.42;
+      };
+      const cell = (x, yy, w, h, value, header = false, size = 7.2, align = "center") => {
+        if (header) { doc.setFillColor(...blue); doc.rect(x, yy, w, h, "FD"); }
+        else doc.rect(x, yy, w, h, "S");
+        doc.setDrawColor(...grid); doc.setLineWidth(0.18);
+        doc.setFontSize(size); doc.setTextColor(...ink);
+        const lines = doc.splitTextToSize(String(value ?? ""), Math.max(2, w - 1.6));
+        const lineH = size * 0.42;
+        const startY = yy + h / 2 - ((lines.length - 1) * lineH) / 2 + size * 0.13;
+        doc.text(lines.slice(0, Math.max(1, Math.floor(h / lineH))), align === "left" ? x + 1 : x + w / 2, startY, { align });
+      };
+      const section = label => {
+        ensure(8); doc.setFontSize(9); doc.setTextColor(...ink);
+        doc.text(label, left + 1, y + 4.8);
+        doc.setDrawColor(40, 91, 150); doc.setLineWidth(0.45); doc.line(left, y + 6.5, pageW - right, y + 6.5);
+        y += 9;
+      };
+
+      // QRシールと同じ塾ロゴを元画像の縦横比を維持して右上に配置。
+      if (logoDataUrl) {
+        const logoInfo = doc.getImageProperties(logoDataUrl);
+        const maxLogoW = 38, maxLogoH = 14;
+        const scale = Math.min(maxLogoW / logoInfo.width, maxLogoH / logoInfo.height);
+        const logoW = logoInfo.width * scale, logoH = logoInfo.height * scale;
+        doc.addImage(logoDataUrl, "PNG", pageW - right - logoW, 5, logoW, logoH, undefined, "FAST");
+      }
+
+      // Student information row (no download/issue date is printed).
+      const identity = [
+        ["教場", ""], ["学年", row.student.grade || test.grade || ""],
+        ["クラス", row.student.class_name || test.class_name || ""],
+        ["氏名", row.student.name || ""], ["性別", ""], ["在学校", row.student.school_name || ""]
+      ];
+      const idW = usable / identity.length, idY = y;
+      identity.forEach((item, i) => {
+        cell(left + i * idW, idY, idW, 6, item[0], true, 6.6);
+        cell(left + i * idW, idY + 6, idW, 10, item[1], false, 7.1);
+      });
+      y += 20;
+      text("テスト名　" + (currentTest.name || ""), left + 3, y + 2, 9);
+      y += 7;
+      text("実施日　" + dateText(currentTest.test_date), left + 3, y + 2, 7.5);
+      y += 6;
+
+      section("●今回の成績");
+      const mainHeaders = ["科目", "配点", "得点", "受験者平均点", "偏差値", "順位 / 受験者数"];
+      const widths = [usable*.19,usable*.12,usable*.12,usable*.19,usable*.13,usable*.25];
+      let x = left, rowH = 7;
+      mainHeaders.forEach((h,i)=>{cell(x,y,widths[i],rowH,h,true,6.5);x+=widths[i];});
+      y += rowH;
+      const mainRows = subjectList.map(row=>[row.subject_name,"("+fmt(row.max_score)+")",fmt(row.score),fmt(row.average_score),fmt(row.standard_score),row.student_rank==null?"":fmt(row.student_rank)+" / "+fmt(row.examinee_count)]);
+      const overallRank = overall.student_rank == null ? "" : fmt(overall.student_rank) + " / " + fmt(overall.examinee_count);
+      mainRows.push(["総合計","("+fmt(max)+")",fmt(total),fmt(overall.average_score),fmt(overall.standard_score),overallRank]);
+      mainRows.forEach((row,ri)=>{
+        ensure(rowH); x=left;
+        row.forEach((value,i)=>{cell(x,y,widths[i],rowH,value,ri===mainRows.length-1,6.6);x+=widths[i];});
+        y+=rowH;
+      });
+      y += 3;
+
+      section("●度数分布表　（あなたの得点の位置を★で表示）");
+      const subjectDistributions = Array.isArray(data.distributions?.subjects) ? reportDistributions.subjects : [];
+      const panels = subjectDistributions.map(item=>({title:item.subject_name,max:Number(item.max_score||0),own:item.own_score==null?null:Number(item.own_score),buckets:Array.isArray(item.distribution)?item.distribution:[]}));
+      const overallDist = data.distributions?.overall;
+      if (overallDist) panels.push({title:"総合",max:Number(overallDist.max_score||max),own:overallDist.own_score==null?null:Number(overallDist.own_score),buckets:Array.isArray(overallDist.distribution)?overallDist.distribution:[]});
+      const panelW = (usable - 8) / 2;
+      for (let i=0;i<panels.length;i+=2) {
+        const pair = panels.slice(i,i+2);
+        const maxRows = Math.max(...pair.map(p=>p.buckets.length),1);
+        const blockH = 8 + maxRows * 4.2;
+        ensure(blockH);
+        pair.forEach((panel,pi)=>{
+          const px=left+pi*(panelW+8);
+          text("【"+panel.title+"】",px,y+3,7.2);
+          const buckets=panel.buckets.slice().sort((a,b)=>Number(b.bucket_no)-Number(a.bucket_no));
+          const peak=Math.max(1,...buckets.map(r=>Number(r.count||0)));
+          buckets.forEach((bucket,bi)=>{
+            const yy=y+5+bi*4.2, n=Number(bucket.bucket_no), lo=Math.floor(n*panel.max/10), hi=Math.ceil((n+1)*panel.max/10);
+            const count=Number(bucket.count||0), ownBucket=panel.max>0&&panel.own!=null?Math.min(9,Math.max(0,Math.floor(panel.own/panel.max*10))):-1;
+            text(lo+"～"+hi,px,yy+2.6,5.7,{maxWidth:12});
+            text(String(count)+(ownBucket===n?" ★":""),px+13,yy+2.6,5.7,{maxWidth:10});
+            doc.setDrawColor(185,195,205);doc.setFillColor(22,68,207);doc.rect(px+26,yy+0.8,panelW-28,2.1,"S");
+            if(count>0)doc.rect(px+26,yy+0.8,(panelW-28)*count/peak,2.1,"F");
+          });
+        });
+        y += blockH + 3;
+      }
+
+      section("◆過去の成績推移（偏差値）◆");
+      const subjectOrder=["国語","数学","社会","理科","英語"];
+      const seen=new Set(subjectOrder);
+      subjectList.forEach(row=>{if(row.subject_name&&!seen.has(row.subject_name)){subjectOrder.push(row.subject_name);seen.add(row.subject_name);}});
+      const historyHeaders=["実施日","テスト名称",...subjectOrder,"総合","位 / 人中"];
+      const historyRows=(Array.isArray(data.history)?data.history:[]).slice(0,4).map(row=>{
+        const data=row.subjects||{};
+        return [dateText(row.test_date),(row.name||"")+(row.class_name?" / "+row.class_name:""),...subjectOrder.map(name=>data[name]?.standard_score==null?"":fmt(data[name].standard_score)),row.overall?.standard_score==null?"":fmt(row.overall.standard_score),row.overall?.student_rank==null?"":fmt(row.overall.student_rank)+" / "+fmt(row.overall.examinee_count)];
+      });
+      while(historyRows.length<4)historyRows.push(new Array(historyHeaders.length).fill(""));
+      const histWidths=[usable*.13,usable*.25,...subjectOrder.map(()=>usable*.075),usable*.075,usable*.12];
+      const sumW=histWidths.reduce((a,b)=>a+b,0);
+      histWidths[1]+=usable-sumW;
+      const histHeaderH=8,histRowH=9;
+      ensure(histHeaderH+historyRows.length*histRowH);
+      x=left;
+      historyHeaders.forEach((h,i)=>{cell(x,y,histWidths[i],histHeaderH,h,true,5.5);x+=histWidths[i];});
+      y+=histHeaderH;
+      historyRows.forEach(row=>{
+        x=left;row.forEach((v,i)=>{cell(x,y,histWidths[i],histRowH,v,false,5.5);x+=histWidths[i];});y+=histRowH;
+      });
+
+
+      const blob = doc.output("blob");
+      if (!(blob instanceof Blob) || blob.size < 1000) throw new Error("PDFの内容を生成できませんでした。");
+      return blob;
 }
 
 async function exportStudentReportsZip(all) {
@@ -1601,7 +1748,7 @@ async function exportStudentReportsZip(all) {
   const targets = requestedTargets.filter(row => row.isFullyMarked);
   if (!requestedTargets.length) { setStatus("成績表を出力する生徒を選択してください。", true); return; }
   if (!targets.length) { setStatus("選択した生徒に採点完了者がいません。未完了の成績表は出力しません。", true); return; }
-  if (!window.JSZip || typeof window.html2pdf !== "function") { setStatus("PDF・ZIP出力ライブラリを読み込めません。", true); return; }
+  if (!window.JSZip || !window.jspdf?.jsPDF) { setStatus("PDF・ZIP出力ライブラリを読み込めません。", true); return; }
   if (button) button.disabled = true;
   const original = button?.textContent;
   const zip = new window.JSZip();

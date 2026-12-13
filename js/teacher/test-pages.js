@@ -8,7 +8,7 @@
    ・test-files Storage
    ・test_pages
    ・layout_boxes
-   ・大問 / 小問 / 解答欄 / QR / 小計 / 合計
+   ・大問 / 小問 / 解答欄 / 小計 / 合計
    ・氏名 / 生徒番号 / 説明 / その他
    ・手動ドラッグ
    ・移動
@@ -144,11 +144,6 @@
     answer: {
       label: "解答欄",
       boxType: "answer"
-    },
-
-    qr: {
-      label: "QRシール",
-      boxType: "qr"
     },
 
     subtotal: {
@@ -1956,8 +1951,6 @@ instruction: {
       case "minor":
       case "answer":
         return box.major_no != null ? `大問${box.major_no}（${box.minor_no || 1}）` : `小問${box.minor_no || 1}`;
-      case "qr":
-        return "QR";
       case "subtotal":
         return box.major_no != null ? `大問${box.major_no} 小計` : "小計";
       case "total":
@@ -2297,9 +2290,6 @@ instruction: {
       answer:
         "解答欄を大問枠または小問枠の内側に完全に入れてください。外側の枠には大問番号を付けません。",
 
-      qr:
-        "QRコード本体と周囲の白い余白を含めて、画像上をドラッグして手動で枠を作成してください。",
-
       subtotal:
         "小計枠を集計対象の大問枠または小問枠の内側に完全に入れてください。外側にある小計枠には大問番号を付けません。",
 
@@ -2421,14 +2411,6 @@ instruction:
 
         element.style.border =
           "2px solid #d00000";
-
-        break;
-
-
-      case "qr":
-
-        element.style.border =
-          "3px dashed #333";
 
         break;
 
@@ -3414,9 +3396,6 @@ instruction:
     switch (
       box.box_type
     ) {
-
-      case "qr":
-        return "qr";
 
 case "answer": {
         const label = String(box.label || "").trim();

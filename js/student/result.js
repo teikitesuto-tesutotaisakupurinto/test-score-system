@@ -37,6 +37,7 @@
   let activeSubjectId = null;
   let subjectSwitchToken = 0;
   let itemStatistics = [];
+  let questionDetails = [];
 
   let pages = [];
 
@@ -630,6 +631,7 @@
     marks = [];
     boxes = [];
     itemStatistics = [];
+    questionDetails = [];
     const container = document.getElementById("markedPages");
     if (container) container.innerHTML = '<div class="empty-state">答案画像を読み込んでいます...</div>';
     await loadPages();
@@ -659,12 +661,17 @@
   }
 
   async function loadItemStatistics() {
-    const { data, error } = await supabaseClient
-      .from("item_statistics")
-      .select("question_id,score_rate")
-      .eq("test_id", testId);
-    if (error) throw error;
-    itemStatistics = data || [];
+    const questionIds = [...new Set(boxes.map(box => box.question_id).filter(Boolean))];
+    const [statsResult, questionsResult] = await Promise.all([
+      supabaseClient.from("item_statistics").select("question_id,score_rate").eq("test_id", testId),
+      questionIds.length
+        ? supabaseClient.from("questions").select("id,question_no,viewpoint").in("id", questionIds)
+        : Promise.resolve({ data: [], error: null })
+    ]);
+    if (statsResult.error) throw statsResult.error;
+    itemStatistics = statsResult.data || [];
+    if (questionsResult.error) console.warn("student question labels:", questionsResult.error);
+    questionDetails = questionsResult.data || [];
   }
 
   /* =======================================================
@@ -983,6 +990,7 @@
       groups.get(key).push({ ...box, __index: index });
     });
     const rateByQuestion = new Map(itemStatistics.map(row => [row.question_id, row.score_rate]));
+    const detailByQuestion = new Map(questionDetails.map(row => [row.id, row]));
     const fmt = value => formatNumber(value);
     const groupRows = Array.from(groups.entries()).map(([major, items]) => {
       const max = items.reduce((sum, box) => sum + (Number(box.points) || 0), 0);
@@ -998,9 +1006,10 @@
       const earned = findScore(box.id);
       const points = Number(box.points) || 0;
       const rate = rateByQuestion.get(box.question_id);
-      const label = box.label || "小問" + (index + 1);
+      const question = detailByQuestion.get(box.question_id) || {};
+      const label = question.question_no || box.label || "小問" + (index + 1);
       const correct = points > 0 && earned >= points ? "○" : earned > 0 ? "△" : "×";
-      return "<tr><td>" + escapeHtml(label) + "</td><td>" + escapeHtml(box.viewpoint || "") +
+      return "<tr><td>" + escapeHtml(label) + "</td><td>" + escapeHtml(question.viewpoint || "") +
         "</td><td>" + (rate == null ? "—" : Number(rate).toFixed(1) + "%") +
         "</td><td>" + correct + "</td><td>" + fmt(points) + "</td><td>" + fmt(earned) + "</td></tr>";
     }).join("");

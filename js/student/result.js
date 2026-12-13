@@ -68,6 +68,26 @@
     );
 
 
+  async function loadQrStickerLogoDataUrl() {
+    try {
+      const { data, error } = await supabaseClient.storage.from("test-files").download("qr-branding/qr-logo");
+      if (error) throw error;
+      if (!data) return null;
+      const bitmap = await createImageBitmap(data);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("ロゴ画像を変換できませんでした。");
+      context.drawImage(bitmap, 0, 0);
+      bitmap.close?.();
+      return canvas.toDataURL("image/png");
+    } catch (error) {
+      console.warn("QR sticker logo could not be loaded:", error);
+      return null;
+    }
+  }
+
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
     if (!test || !student || test.student_report_download_enabled !== true) return;
@@ -121,6 +141,7 @@
       const fontBase64 = btoa(binary);
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+      const logoDataUrl = await loadQrStickerLogoDataUrl();
       doc.addFileToVFS("NotoSansJP-Regular.ttf", fontBase64);
       doc.addFont("NotoSansJP-Regular.ttf", "NotoSansJP", "normal", "Identity-H");
       doc.setFont("NotoSansJP", "normal");
@@ -131,7 +152,7 @@
       doc.setProperties({ title: (test.name || "成績表") + " 成績表", subject: "成績表", creator: "テスト成績システム" });
 
       const pageW = 210, pageH = 297, left = 9, right = 9, usable = pageW - left - right;
-      let y = 10;
+      let y = 25;
       const ink = [30, 41, 59], blue = [86, 184, 214], grid = [65, 75, 85];
       const overall = multiSubjectReport.overall || {};
       const subjectList = Array.isArray(multiSubjectReport.subjects) ? multiSubjectReport.subjects : [];
@@ -168,6 +189,9 @@
         doc.setDrawColor(40, 91, 150); doc.setLineWidth(0.45); doc.line(left, y + 6.5, pageW - right, y + 6.5);
         y += 9;
       };
+
+      // QRシールと同じ塾ロゴを右上に配置。発行日・ダウンロード日時は表示しない。
+      if (logoDataUrl) doc.addImage(logoDataUrl, "PNG", pageW - right - 30, 7, 30, 13, undefined, "FAST");
 
       // Student information row (no download/issue date is printed).
       const identity = [

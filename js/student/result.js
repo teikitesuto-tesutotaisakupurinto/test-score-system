@@ -382,6 +382,8 @@
       ...visible,
       student_report_download_enabled: false
     };
+    const answerSubjectTab = document.getElementById("answerSubjectTab");
+    if (answerSubjectTab) answerSubjectTab.textContent = test.subject || "答案";
 
     // ダウンロード許可は、生徒本人向けの専用RPCで取得する。testsテーブルのRLSに依存しない。
     const { data: downloadPermission, error: permissionError } = await supabaseClient

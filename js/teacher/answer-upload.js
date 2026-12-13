@@ -30,6 +30,7 @@ let preparing = false;
 let selectedTestId = null;
 let testSubjects = [];
 let selectedSubjectId = null;
+let testQrMappings = [];
 
 let uploading = false;
 let authUserId = null;
@@ -194,22 +195,16 @@ async function initialize() {
 ========================================================= */
 
 function setupEvents() {
-  testSelect?.addEventListener("change", () => {
-    selectedTestId = testSelect.value || null;
-    selectedSubjectId = null;
-    loadSubjectsForSelectedTest().catch(error => showMessage(error.message, true));
-    stagedFiles.forEach(item => { item.testId = selectedTestId || ""; item.test = tests.find(t => t.id === item.testId) || null; item.subjectId = ""; });
+  fileInput?.addEventListener("change", () => {
+    stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: "", subjectId: "", test: null, errorText: "" }));
     renderUploadQueue();
-    updateModelAnswerLink();
     updateState();
+    clearMessage();
   });
-  fileInput?.addEventListener("change", () => { stagedFiles = [...(fileInput.files || [])].map(file => ({ file, parsed: null, qrValues: [], student: null, testId: selectedTestId || "", subjectId: selectedSubjectId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText: "" })); renderUploadQueue(); updateState(); clearMessage(); });
-  subjectSelect?.addEventListener("change", () => { selectedSubjectId = subjectSelect.value || null; stagedFiles.forEach(item => item.subjectId = selectedSubjectId || ""); updateState(); });
   uploadButton?.addEventListener("click", uploadFiles);
   clearButton?.addEventListener("click", clearFiles);
   document.getElementById("logoutButton")?.addEventListener("click", async () => await logout());
 }
-
 
 
 /* =========================================================
@@ -253,11 +248,11 @@ async function loadTests() {
 
 
   tests = data || [];
-  if (testSelect) {
-    testSelect.replaceChildren(new Option("テストを選択してください", ""));
-    tests.forEach(test => testSelect.add(new Option(formatTestName(test), test.id)));
-  }
-  selectTestFromUrl();
+  const { data: mappings, error: mappingError } = await DB.from("test_subjects")
+    .select("id,test_id,subject_name,subject_code,qr_value")
+    .not("qr_value", "is", null);
+  if (mappingError) throw mappingError;
+  testQrMappings = mappings || [];
 }
 
 async function loadSubjectsForSelectedTest() {
@@ -359,13 +354,11 @@ async function renderFileList() {
 
 function updateState() {
   const busy = uploading || preparing;
-  const ready = !!selectedTestId && !!selectedSubjectId && (fileInput?.files?.length || stagedFiles.length) > 0 && !busy;
+  const ready = (fileInput?.files?.length || stagedFiles.length) > 0 && !busy;
   if (uploadButton) {
     uploadButton.disabled = !ready;
     uploadButton.textContent = preparing ? "QR照合中..." : uploading ? "アップロード中..." : "アップロード開始";
   }
-  if (testSelect) testSelect.disabled = busy;
-  if (subjectSelect) subjectSelect.disabled = busy || !selectedTestId;
   if (fileInput) fileInput.disabled = busy;
   if (clearButton) clearButton.disabled = busy;
 }
@@ -432,89 +425,48 @@ async function prepareFilesForUpload(testId, subjectId) {
 
 async function uploadFiles() {
   if (uploading || preparing) return;
-  if (!selectedTestId) { showMessage("先に対象テストを選択してください。", true); return; }
-  if (!selectedSubjectId) { showMessage("対象教科を選択してください。", true); return; }
   const files = [...(fileInput?.files || [])];
   if (!files.length) { showMessage("答案ファイルを選択してください。", true); return; }
-
-  uploading = true;
-  preparing = true;
-  updateState();
-  showProcessing();
-  clearMessage();
-
-  let success = 0;
-  let failed = 0;
-  const uploadTestId = selectedTestId;
-  const uploadSubjectId = selectedSubjectId;
-
+  uploading = true; preparing = true; updateState(); showProcessing(); clearMessage();
+  let success = 0, failed = 0;
   try {
     await ensureJsQR();
     setProgress(0, files.length, "答案ファイルを順番に処理します。");
-
-    // 大容量PDFを同時に展開するとChromebookのメモリを圧迫するため、
-    // 1ファイルずつ「解析→QR確認→原本保存→答案登録」まで完了させる。
     for (let index = 0; index < files.length; index++) {
       const file = files[index];
-      let parsed = [];
-      let originalPath = null;
-      let originalUploadTask = null;
-      let registrationStarted = false;
-
-      setProgress(index, files.length, `原本を先行保存しながら解析中: ${index + 1}/${files.length}件（${file.name}）`);
+      let parsed = [], originalPath = null, registrationStarted = false;
+      setProgress(index, files.length, `答案解析・QR自動判定中: ${index + 1}/${files.length}件（${file.name}）`);
       try {
-        // 原本のStorage転送とPDF展開・QR照合を並行実行し、原本保存待ちを解析時間に重ねる。
-        // 結果は必ず回収し、QR不一致・解析失敗時は保存済み原本だけを後片付けする。
-        originalUploadTask = uploadOriginalSource(file, uploadTestId)
-          .then(path => ({ path }), error => ({ error }));
-
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
-
-        setProgress(index, files.length, `QR本人確認中（原本転送中）: ${index + 1}/${files.length}件（${file.name}）`);
         const identity = await identifyStudentFromWholeAnswer(parsed);
         const student = identity.student || null;
-        if (!student) throw new Error(identity.reason || "QRコードから本人を特定できませんでした。");
-
-        setProgress(index, files.length, `原本保存の確認中: ${index + 1}/${files.length}件（${file.name}）`);
-        const originalUploadResult = await originalUploadTask;
-        if (originalUploadResult.error) throw originalUploadResult.error;
-        originalPath = originalUploadResult.path;
+        if (!student) throw new Error(identity.reason || "生徒番号QRを確認できませんでした。");
+        if (!identity.testId || !identity.subjectId) throw new Error(identity.reason || "テスト識別QRを確認できませんでした。");
+        const detectedTest = tests.find(t => t.id === identity.testId);
+        const detectedSubject = testQrMappings.find(row => row.id === identity.subjectId);
+        if (!detectedTest || !detectedSubject) throw new Error("QRに対応するテストまたは教科が見つかりません。");
+        setProgress(index, files.length, `原本保存中: ${index + 1}/${files.length}件（${file.name}）`);
+        originalPath = await uploadOriginalSource(file, identity.testId);
         if (!originalPath) throw new Error("原本ファイルの保存先を取得できませんでした。");
-
         setProgress(index, files.length, `答案ページ登録中: ${index + 1}/${files.length}件（${file.name}）`);
         registrationStarted = true;
-        await processStudentAnswer(file, uploadTestId, parsed, identity.qrValues || [], student, originalPath, uploadSubjectId);
-        originalPath = null; // 登録処理が保存先の管理を引き継いだ
-        success++;
-        addLog(`完了: ${file.name} / ${student.name} / ${formatTestName(tests.find(t => t.id === uploadTestId))}`);
+        await processStudentAnswer(file, identity.testId, parsed, identity.qrValues || [], student, originalPath, identity.subjectId);
+        originalPath = null; success++;
+        addLog(`完了: ${file.name} / ${student.name} / ${formatTestName(detectedTest)} / ${detectedSubject.subject_name}`);
       } catch (error) {
-        failed++;
-        console.error("答案ファイル処理失敗:", file.name, error);
+        failed++; console.error("答案ファイル処理失敗:", file.name, error);
         addLog(`失敗: ${file.name} — ${error?.message || String(error)}`, true);
-
-        // 原本転送が進行中なら完了結果を回収し、登録開始前の一時原本だけ削除する。
-        if (originalUploadTask && !registrationStarted) {
-          const uploadResult = await originalUploadTask;
-          originalPath = uploadResult.path || null;
-        }
         if (originalPath && !registrationStarted) {
           try {
             const { error: cleanupError } = await DB.storage.from("test-files").remove([originalPath]);
             if (cleanupError) console.error("一時原本の削除に失敗しました。", cleanupError);
-          } catch (cleanupError) {
-            console.error("一時原本の削除処理自体に失敗しました。", cleanupError);
-          }
+          } catch (cleanupError) { console.error("一時原本の削除処理自体に失敗しました。", cleanupError); }
         }
-      } finally {
-        // 次のPDFへ進む前に、前ファイルのページ画像を解放する。
-        parsed = null;
-      }
-
+      } finally { parsed = null; }
       setProgress(index + 1, files.length, `答案登録: ${index + 1}/${files.length}件（成功 ${success}・失敗 ${failed}）`);
       await nextFrame();
     }
-
     if (processingTitle) processingTitle.textContent = "処理完了";
     const summary = `${success}件登録、${failed}件失敗`;
     showMessage(summary + (failed ? "。失敗答案はログを確認し、そのファイルだけ再登録してください。" : ""), failed > 0);
@@ -523,11 +475,7 @@ async function uploadFiles() {
     console.error("答案一括登録エラー:", error);
     showMessage(error.message || "答案の解析に失敗しました。", true);
     if (processingTitle) processingTitle.textContent = "処理を中止しました";
-  } finally {
-    uploading = false;
-    preparing = false;
-    updateState();
-  }
+  } finally { uploading = false; preparing = false; updateState(); }
 }
 
 
@@ -1019,35 +967,26 @@ async function scanQrAcrossPages(pages) {
 }
 
 async function identifyStudentFromWholeAnswer(pages) {
-  // まず設定済みQR枠を読む。枠の座標ずれや答案の傾きで読めなかった場合は、
-  // QR枠の読み取り値を本人確認済みと誤認せず、答案全ページを再走査する。
-  let configuredValues = [];
-  let configuredError = null;
+  const qrValues = await scanQrAcrossPages(pages);
   try {
-    configuredValues = await readQrOnlyFromConfiguredRegions(pages);
-    const student = findStudentByQr(configuredValues);
-    if (student) return { student, qrValues: configuredValues, reason: "" };
+    const student = findStudentByQr(qrValues);
+    const testSubject = findTestSubjectByQr(qrValues);
+    if (!student) return { student: null, testId: testSubject?.test_id || null, subjectId: testSubject?.id || null, qrValues, reason: "生徒番号QRを確認できませんでした。" };
+    if (!testSubject) return { student, testId: null, subjectId: null, qrValues, reason: "テスト識別QRを確認できませんでした。答案にテスト識別QRを印刷してください。" };
+    return { student, testId: testSubject.test_id, subjectId: testSubject.id, qrValues, reason: "" };
   } catch (error) {
-    configuredError = error;
+    return { student: null, testId: null, subjectId: null, qrValues, reason: error.message || String(error) };
   }
+}
 
-  const fullPageValues = await scanQrAcrossPages(pages);
-  try {
-    const student = findStudentByQr(fullPageValues);
-    if (student) return { student, qrValues: fullPageValues, reason: "" };
-  } catch (error) {
-    return {
-      student: null,
-      qrValues: [...new Set([...configuredValues, ...fullPageValues])],
-      reason: `QR本人確認に失敗しました。設定QR枠: ${configuredError?.message || "一致する生徒番号なし"}。全ページ再走査: ${error.message || error}`
-    };
+function findTestSubjectByQr(values) {
+  const found = new Map();
+  for (const raw of values || []) {
+    const row = testQrMappings.find(item => item.qr_value === String(raw || "").trim());
+    if (row) found.set(row.id, row);
   }
-
-  return {
-    student: null,
-    qrValues: [...new Set([...configuredValues, ...fullPageValues])],
-    reason: "答案全体・全ページから登録済み生徒番号のQRコードを確認できませんでした。"
-  };
+  if (found.size > 1) throw new Error("答案内に異なるテスト識別QRが複数あります。誤登録防止のため停止しました。");
+  return found.size ? [...found.values()][0] : null;
 }
 
 function findStudentByQr(values) {
@@ -1055,6 +994,7 @@ function findStudentByQr(values) {
   for (const raw of values || []) {
     const value = String(raw || "").replace(/^STUDENT:/i, "").trim();
     if (!value) continue;
+    if (testQrMappings.some(item => item.qr_value === value)) continue;
     const found = students.filter(s => s.active === true && String(s.student_no || "").trim() === value);
     if (!found.length) throw new Error(`登録されていない生徒番号のQRコード「${value}」を検出しました。登録を停止しました。`);
     if (found.length > 1) throw new Error(`生徒番号「${value}」が重複しています。生徒管理で重複を解消してください。`);

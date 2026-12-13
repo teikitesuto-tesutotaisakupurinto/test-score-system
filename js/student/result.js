@@ -884,7 +884,6 @@
         parent_box_id,
         major_no,
         subtotal_group,
-        major_no,
         sort_order
       `)
       .eq("test_id", testId);

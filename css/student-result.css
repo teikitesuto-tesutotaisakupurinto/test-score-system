@@ -69,3 +69,40 @@ body.has-app-sidebar .topbar{padding-left:64px!important}
 .student-result-table th{background:#e8efff;color:#243b53;font-size:13px}
 .student-result-table tbody tr:nth-child(even){background:#f8fafc}
 @media(max-width:700px){.answer-subject-tabs .student-subject-tab{padding:8px 12px;font-size:13px}#questionResultsCard .student-result-card{padding:10px}}
+
+/* Final result-page overrides: full viewport width and readable metadata. */
+body:has(#resultSummary) .student-main{
+  width:100%!important;max-width:none!important;margin:0!important;
+  padding-left:clamp(10px,2.2vw,30px)!important;
+  padding-right:clamp(10px,2.2vw,30px)!important;
+}
+body:has(#resultSummary) .student-main .page-header{
+  width:100%;max-width:none;padding:20px 24px;margin:0 0 18px;
+  background:#fff!important;color:#173b79!important;
+}
+body:has(#resultSummary) .student-main .page-header h1{color:#173b79!important}
+body:has(#resultSummary) #testMeta{
+  display:block!important;margin-top:10px!important;
+  color:#344054!important;font-size:14px!important;font-weight:600!important;
+  line-height:1.8!important;white-space:normal!important;overflow-wrap:anywhere;
+}
+body:has(#resultSummary) .student-subject-tabs{
+  width:100%;max-width:none;margin:0 0 16px;padding:0 0 8px;
+  display:flex;gap:8px;flex-wrap:wrap;
+}
+body:has(#resultSummary) .student-subject-tabs .student-subject-tab{
+  flex:1 1 140px;min-width:0;max-width:none;
+}
+.question-rate-track{position:relative;width:100%;height:24px;background:#f1f2f3;overflow:visible}
+.question-rate-average{position:absolute;left:0;top:0;height:100%;background:#ffd5bd;display:block}
+.question-rate-own{position:absolute;top:50%;transform:translate(-50%,-50%);color:#ff8a00;font-size:18px;line-height:1;z-index:2}
+.question-rate-cell{min-width:150px}
+.major-result-table{min-width:780px}
+.minor-result-table{min-width:920px}
+@media(max-width:700px){
+  body:has(#resultSummary) .student-main{padding-left:8px!important;padding-right:8px!important}
+  body:has(#resultSummary) .student-main .page-header{padding:14px!important}
+  body:has(#resultSummary) #testMeta{font-size:12px!important}
+  body:has(#resultSummary) .student-subject-tabs .student-subject-tab{flex:1 1 28%;padding:11px 8px;font-size:13px}
+  #questionResultsCard .student-result-card{padding:10px}
+}

@@ -32,6 +32,11 @@
   let test = null;
 
   let answer = null;
+  let answerSheets = [];
+  let answerSubjectRows = [];
+  let activeSubjectId = null;
+  let subjectSwitchToken = 0;
+  let itemStatistics = [];
 
   let pages = [];
 
@@ -453,7 +458,7 @@
       const allowed = test.student_report_download_enabled === true;
       reportDownloadButton.disabled = !allowed;
       reportDownloadButton.setAttribute("aria-disabled", String(!allowed));
-      reportDownloadButton.title = allowed ? "成績表PDFを印刷・PDF保存" : "このテストでは成績表のダウンロードが許可されていません";
+      reportDownloadButton.title = allowed ? "成績表PDFを直接ダウンロード" : "このテストでは成績表のダウンロードが許可されていません";
       reportDownloadButton.classList.toggle("download-disabled", !allowed);
     }
 
@@ -546,75 +551,95 @@
   ======================================================= */
 
   async function loadAnswer() {
+    const { data, error } = await supabaseClient
+      .from("answer_sheets")
+      .select("id,test_id,student_id,subject_id,status,created_at")
+      .eq("test_id", testId)
+      .eq("student_id", student.id)
+      .eq("status", "published")
+      .order("created_at", { ascending: false });
 
-    const {
-      data,
-      error
-    } =
-      await supabaseClient
-        .from(
-          "answer_sheets"
-        )
-        .select(
-          `
-          id,
-          test_id,
-          student_id,
-          subject_id,
-          status,
-          created_at
-          `
-        )
-        .eq(
-          "test_id",
-          testId
-        )
-        .eq(
-          "student_id",
-          student.id
-        )
-        .eq(
-          "status",
-          "published"
-        )
-        .order(
-          "created_at",
-          {
-            ascending:false
-          }
-        )
-        .limit(
-          1
-        )
-        .maybeSingle();
-
-
-    if (error) {
-
-      throw error;
-
-    }
-
-
-    if (!data) {
+    if (error) throw error;
+    answerSheets = Array.isArray(data) ? data : [];
+    if (!answerSheets.length) {
       showNoResult();
       return;
     }
 
+    const { data: subjectRows, error: subjectError } = await supabaseClient
+      .from("test_subjects")
+      .select("id,subject_name,sort_order")
+      .eq("test_id", testId)
+      .order("sort_order", { ascending: true });
+    if (subjectError) console.warn("student subject tabs:", subjectError);
+    answerSubjectRows = Array.isArray(subjectRows) ? subjectRows : [];
 
-    answer =
-      data;
+    // 同一教科の答案が複数ある場合は最新の公開答案を使用する。
+    const latestBySubject = new Map();
+    answerSheets.forEach(sheet => {
+      const key = sheet.subject_id || "__default__";
+      if (!latestBySubject.has(key)) latestBySubject.set(key, sheet);
+    });
+    answerSheets = Array.from(latestBySubject.values());
 
+    renderAnswerSubjectTabs();
+    const first = answerSubjectRows.find(row => answerSheets.some(sheet => sheet.subject_id === row.id));
+    const initial = first?.id || answerSheets[0]?.subject_id || "__default__";
+    await selectAnswerSubject(initial);
+  }
 
-    // 答案ページの取得を最優先にする。採点記号・得点・枠情報の取得失敗で
-    // 元答案そのものが非表示にならないよう、補助データは個別に読み込む。
+  function renderAnswerSubjectTabs() {
+    const nav = document.getElementById("answerSubjectTabs");
+    if (!nav) return;
+    nav.replaceChildren();
+    const rows = answerSheets.map(sheet => {
+      const subject = answerSubjectRows.find(row => row.id === sheet.subject_id);
+      const reportSubject = (multiSubjectReport?.subjects || []).find(row => row.subject_name === subject?.subject_name);
+      return {
+        id: sheet.subject_id || "__default__",
+        name: subject?.subject_name || reportSubject?.subject_name || (answerSheets.length === 1 ? (test.subject || "答案") : "教科")
+      };
+    });
+    rows.forEach(row => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "student-subject-tab";
+      button.textContent = row.name;
+      button.dataset.subjectId = row.id;
+      button.setAttribute("aria-pressed", String(row.id === String(activeSubjectId || "")));
+      button.addEventListener("click", () => selectAnswerSubject(row.id));
+      nav.appendChild(button);
+    });
+    nav.hidden = rows.length <= 1;
+  }
+
+  async function selectAnswerSubject(subjectId) {
+    const sheet = answerSheets.find(row => (row.subject_id || "__default__") === subjectId);
+    if (!sheet) return;
+    const token = ++subjectSwitchToken;
+    activeSubjectId = subjectId;
+    const nav = document.getElementById("answerSubjectTabs");
+    nav?.querySelectorAll("button").forEach(button => {
+      const active = button.dataset.subjectId === subjectId;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    answer = sheet;
+    pages = [];
+    scores = [];
+    marks = [];
+    boxes = [];
+    itemStatistics = [];
+    const container = document.getElementById("markedPages");
+    if (container) container.innerHTML = '<div class="empty-state">答案画像を読み込んでいます...</div>';
     await loadPages();
+    if (token !== subjectSwitchToken) return;
     await loadAnswerRegions();
-
     const optionalLoads = [
       ["scores", loadScores],
       ["marks", loadMarks],
-      ["boxes", loadBoxes]
+      ["boxes", loadBoxes],
+      ["itemStatistics", loadItemStatistics]
     ];
     for (const [label, loader] of optionalLoads) {
       try {
@@ -624,15 +649,23 @@
         if (label === "scores") scores = [];
         if (label === "marks") marks = [];
         if (label === "boxes") boxes = [];
+        if (label === "itemStatistics") itemStatistics = [];
       }
+      if (token !== subjectSwitchToken) return;
     }
-
     renderSummary();
     renderQuestionResults();
     await renderMarkedPages();
-
   }
 
+  async function loadItemStatistics() {
+    const { data, error } = await supabaseClient
+      .from("item_statistics")
+      .select("question_id,score_rate")
+      .eq("test_id", testId);
+    if (error) throw error;
+    itemStatistics = data || [];
+  }
 
   /* =======================================================
      PAGES
@@ -844,6 +877,7 @@
         parent_box_id,
         major_no,
         subtotal_group,
+        major_no,
         sort_order
       `)
       .eq("test_id", testId);
@@ -927,175 +961,57 @@
   ======================================================= */
 
   function renderQuestionResults() {
-
-    // 個別解答欄ごとの得点一覧は生徒画面に出さない。
-    // 得点の画像表示は小計枠・総点枠の内側だけに限定する。
     const container = document.getElementById("questionResults");
-    if (container) container.replaceChildren();
     const card = document.getElementById("questionResultsCard");
-    if (card) card.style.display = "none";
-    return;
+    if (!container || !card) return;
 
-    if (!container) {
-
+    const detailBoxes = boxes.filter(box =>
+      ["answer", "minor"].includes(String(box.box_role || "answer").toLowerCase()) &&
+      !["QR", "氏名", "生徒番号", "小計", "合計", "総計"].includes(String(box.label || ""))
+    );
+    if (!detailBoxes.length) {
+      container.innerHTML = '<div class="empty-state">設問別成績はありません。</div>';
+      card.style.display = "block";
       return;
-
     }
 
+    const groupKey = box => String(box.major_no || box.subtotal_group || "未分類");
+    const groups = new Map();
+    detailBoxes.forEach((box, index) => {
+      const key = groupKey(box);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ ...box, __index: index });
+    });
+    const rateByQuestion = new Map(itemStatistics.map(row => [row.question_id, row.score_rate]));
+    const fmt = value => formatNumber(value);
+    const groupRows = Array.from(groups.entries()).map(([major, items]) => {
+      const max = items.reduce((sum, box) => sum + (Number(box.points) || 0), 0);
+      const earned = items.reduce((sum, box) => sum + findScore(box.id), 0);
+      const rateValues = items.map(box => Number(rateByQuestion.get(box.question_id))).filter(Number.isFinite);
+      const averageRate = rateValues.length ? rateValues.reduce((sum, value) => sum + value, 0) / rateValues.length : null;
+      return "<tr><td>" + escapeHtml(major === "未分類" ? "—" : "大問" + major) + "</td><td>" +
+        (averageRate == null ? "—" : averageRate.toFixed(1) + "%") + "</td><td>" + fmt(max) +
+        "</td><td>" + fmt(earned) + "</td></tr>";
+    }).join("");
 
-    if (!boxes.length) {
+    const detailRows = detailBoxes.map((box, index) => {
+      const earned = findScore(box.id);
+      const points = Number(box.points) || 0;
+      const rate = rateByQuestion.get(box.question_id);
+      const label = box.label || "小問" + (index + 1);
+      const correct = points > 0 && earned >= points ? "○" : earned > 0 ? "△" : "×";
+      return "<tr><td>" + escapeHtml(label) + "</td><td>" + escapeHtml(box.viewpoint || "") +
+        "</td><td>" + (rate == null ? "—" : Number(rate).toFixed(1) + "%") +
+        "</td><td>" + correct + "</td><td>" + fmt(points) + "</td><td>" + fmt(earned) + "</td></tr>";
+    }).join("");
 
-      container.innerHTML = `
-
-        <div class="empty-state">
-          設問別結果はありません。
-        </div>
-
-      `;
-
-      return;
-
-    }
-
-
-    container.innerHTML = `
-
-      <table
-        style="
-          width:100%;
-          border-collapse:collapse;
-        "
-      >
-
-        <thead>
-
-          <tr>
-
-            <th
-              style="
-                padding:8px;
-                border-bottom:1px solid #ddd;
-                text-align:left;
-              "
-            >
-              設問
-            </th>
-
-            <th
-              style="
-                padding:8px;
-                border-bottom:1px solid #ddd;
-                text-align:right;
-              "
-            >
-              得点
-            </th>
-
-            <th
-              style="
-                padding:8px;
-                border-bottom:1px solid #ddd;
-                text-align:right;
-              "
-            >
-              配点
-            </th>
-
-          </tr>
-
-        </thead>
-
-
-        <tbody>
-
-          ${
-            boxes
-              .map(
-                (
-                  box,
-                  index
-                ) => {
-
-                  const score =
-                    findScore(
-                      box.id
-                    );
-
-
-                  return `
-
-                    <tr>
-
-                      <td
-                        style="
-                          padding:8px;
-                          border-bottom:1px solid #eee;
-                        "
-                      >
-
-                        ${escapeHtml(
-                          box.label ||
-                          `問${index + 1}`
-                        )}
-
-                      </td>
-
-                      <td
-                        style="
-                          padding:8px;
-                          border-bottom:1px solid #eee;
-                          text-align:right;
-                        "
-                      >
-
-                        ${formatNumber(
-                          score
-                        )}
-
-                      </td>
-
-                      <td
-                        style="
-                          padding:8px;
-                          border-bottom:1px solid #eee;
-                          text-align:right;
-                        "
-                      >
-
-                        ${formatNumber(
-                          box.points
-                        )}
-
-                      </td>
-
-                    </tr>
-
-                  `;
-
-                }
-              )
-              .join("")
-          }
-
-        </tbody>
-
-      </table>
-
-    `;
-
-
-    document.getElementById(
-      "questionResultsCard"
-    )?.style &&
-      (
-        document.getElementById(
-          "questionResultsCard"
-        ).style.display =
-          "block"
-      );
-
+    container.innerHTML =
+      '<section class="student-result-card"><h3 class="student-result-card-title">大問別成績</h3>' +
+      '<div class="student-result-table-wrap"><table class="student-result-table"><thead><tr><th>大問名</th><th>平均得点率</th><th>配点</th><th>得点</th></tr></thead><tbody>' + groupRows + '</tbody></table></div></section>' +
+      '<section class="student-result-card"><h3 class="student-result-card-title">小問別成績</h3>' +
+      '<div class="student-result-table-wrap"><table class="student-result-table"><thead><tr><th>設問番号</th><th>設問内容</th><th>平均得点率</th><th>正誤</th><th>配点</th><th>得点</th></tr></thead><tbody>' + detailRows + '</tbody></table></div></section>';
+    card.style.display = "block";
   }
-
 
   /* =======================================================
      SCORE

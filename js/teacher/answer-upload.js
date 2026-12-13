@@ -822,15 +822,15 @@ async function prepareSelectedFiles() {
       try {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
-        if (!selectedTestId) throw new Error("先にテストを選択してください。");
         const identity = await identifyStudentFromWholeAnswer(parsed);
         qrValues = identity.qrValues;
         student = identity.student;
         errorText = identity.reason || "";
+        stagedFiles.push({ file, parsed, qrValues, student, testId: identity.testId || "", subjectId: identity.subjectId || "", test: tests.find(t => t.id === identity.testId) || null, errorText });
       } catch (e) {
         errorText = e.message || "答案を解析できませんでした。";
+        stagedFiles.push({ file, parsed, qrValues, student, testId: "", subjectId: "", test: null, errorText });
       }
-      stagedFiles.push({ file, parsed, qrValues, student, testId: selectedTestId || "", test: tests.find(t => t.id === selectedTestId) || null, errorText });
     }
     renderStagedFiles();
   } finally {
@@ -903,12 +903,13 @@ async function scanQrAcrossPages(pages) {
 
     // Chromiumのネイティブ検出器が利用できる場合はページ全体を一括検出する。
     // BarcodeDetectorは複数QRも配列で返すため、全コードを照合してから採用する。
+    const pageValuesBefore = decoded.length;
     const nativeValues = await detectNativeQrValues(base);
     nativeValues.forEach(addValue);
     if (nativeValues.length) pageFound = true;
 
     // ネイティブ検出が利用できない／検出できない場合だけjsQRで全体・分割走査する。
-    if (!pageFound) {
+    if (nativeValues.length === 0) {
       try {
         const fullData = baseContext.getImageData(0, 0, base.width, base.height);
         const fullResult = window.jsQR(fullData.data, fullData.width, fullData.height, { inversionAttempts: "attemptBoth" });
@@ -926,7 +927,7 @@ async function scanQrAcrossPages(pages) {
     const xPositions = [...new Set([0, Math.round((base.width - tileWidth) / 2), Math.max(0, base.width - tileWidth)])];
     const yPositions = [...new Set([0, Math.round((base.height - tileHeight) / 2), Math.max(0, base.height - tileHeight)])];
 
-    if (!pageFound) for (const y of yPositions) {
+    if ((decoded.length - pageValuesBefore) < 2) for (const y of yPositions) {
       for (const x of xPositions) {
         const tile = document.createElement("canvas");
         tile.width = Math.min(tileWidth, base.width - x);
@@ -944,7 +945,7 @@ async function scanQrAcrossPages(pages) {
     }
 
     // 高速読取で1つも見つからなかったページだけ、重い補正処理を追加する。
-    if (!pageFound) {
+    if ((decoded.length - pageValuesBefore) < 2) {
       for (const y of yPositions) {
         for (const x of xPositions) {
           const tile = document.createElement("canvas");

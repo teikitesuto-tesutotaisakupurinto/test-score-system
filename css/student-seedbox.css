@@ -36,3 +36,9 @@ body:has(.student-test-grid){background:#f1f1f1}
 .student-result-card{border:0;border-radius:7px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
 .student-result-card-title{font-size:21px}
 @media(max-width:700px){.student-home{padding-top:42px}.student-home .welcome{margin-bottom:38px}.student-home .welcome h1{font-size:29px}.student-choice-grid{grid-template-columns:1fr;gap:16px}.student-choice{min-height:210px}.student-main{padding:18px 12px 32px}.student-test-card{padding:18px 14px}.student-test-title{font-size:17px;padding:13px 10px}.student-test-meta{margin:0;padding:10px 4px}.student-subject-tabs{margin:0 -12px 18px;padding:0 12px}.student-subject-tab{min-width:0;flex:1}}
+
+/* Answer screen uses the same blue-and-white student portal treatment. */
+body:has(#answerPages){background:#f1f1f1}
+body:has(#answerPages) .student-main .page-header{background:transparent;border:0;box-shadow:none;color:#1d3151;padding:8px 0 20px;margin-bottom:12px}
+body:has(#answerPages) .student-main .page-header h1{color:#1d3151;font-size:26px}
+body:has(#answerPages) .student-answer-pages{border:0;border-radius:7px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1)}

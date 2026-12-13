@@ -171,7 +171,12 @@
       "testName"
     ).textContent =
       data.name ||
-      "";
+      ""; 
+
+    // この答案ページは現在のテスト科目名を1つだけ表示する。
+    // 複数科目のタブ切り替え機能は実装しない。
+    const subjectTab = document.getElementById("answerSubjectTab");
+    if (subjectTab) subjectTab.textContent = data.subject || "科目";
 
 
     // アップロード直後から原本答案を本人に表示する。

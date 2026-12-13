@@ -101,3 +101,50 @@ body:has(#markedPages) .student-answer-page{border:1px solid #e4eaf3;border-radi
 @media print{
   body:has(.student-home),body:has(.student-test-grid),body:has(#resultSummary),body:has(#answerPages),body:has(#markedPages){background:#fff!important}
 }
+
+
+/* 生徒ホーム：コンテンツ間にゆとりを追加 */
+body:has(.student-home) .student-home{
+  padding-top:86px;
+  padding-bottom:48px;
+}
+body:has(.student-home) .student-home .welcome{
+  margin-bottom:88px;
+}
+body:has(.student-home) .student-choice-grid{
+  gap:54px;
+}
+body:has(.student-home) .student-choice{
+  min-height:290px;
+  padding:42px 36px 34px;
+}
+body:has(.student-home) .student-choice .choice-title{
+  margin-top:26px;
+}
+body:has(.student-home) .student-home footer{
+  margin-top:82px;
+  padding-top:24px;
+}
+@media(max-width:700px){
+  body:has(.student-home) .student-home{
+    padding-top:48px;
+    padding-bottom:32px;
+  }
+  body:has(.student-home) .student-home .welcome{
+    margin-bottom:48px;
+  }
+  body:has(.student-home) .student-choice-grid{
+    gap:20px;
+  }
+  body:has(.student-home) .student-choice{
+    min-height:230px;
+    padding:28px 24px;
+  }
+  body:has(.student-home) .student-choice .choice-title{
+    margin-top:18px;
+  }
+  body:has(.student-home) .student-home footer{
+    margin-top:54px;
+    padding-top:18px;
+  }
+}

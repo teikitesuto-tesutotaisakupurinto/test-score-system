@@ -963,6 +963,30 @@
     }
   }
 
+  async function loadItemStatistics() {
+    itemStatistics = [];
+    questionDetails = [];
+    const questionIds = [...new Set(boxes.map(box => box.question_id).filter(Boolean))];
+
+    const [statsResult, questionsResult] = await Promise.all([
+      supabaseClient.from("item_statistics").select("question_id,score_rate").eq("test_id", testId),
+      questionIds.length
+        ? supabaseClient.from("questions").select("id,question_no,viewpoint").in("id", questionIds)
+        : Promise.resolve({ data: [], error: null })
+    ]);
+
+    if (statsResult.error) {
+      console.warn("item_statistics could not be loaded:", statsResult.error);
+    } else {
+      itemStatistics = statsResult.data || [];
+    }
+    if (questionsResult.error) {
+      console.warn("question details could not be loaded:", questionsResult.error);
+    } else {
+      questionDetails = questionsResult.data || [];
+    }
+  }
+
   /* =======================================================
      QUESTION RESULTS
   ======================================================= */

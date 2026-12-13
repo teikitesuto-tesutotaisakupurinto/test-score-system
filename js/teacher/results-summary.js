@@ -337,7 +337,7 @@ function buildTeacherSummaryReport() {
       <div class="report-head"><div class="issued">発行日　${issued}</div></div>
       <div class="eyebrow">成績資料</div>
       <h1>テスト結果総括表</h1>
-      <div class="meta"><span>テスト：${safe(currentTest.name)}</span><span>教科：${safe(currentTest.subject)}　学年：${safe(currentTest.grade)}　クラス：${safe(currentTest.class_name)}</span><span>発行日：${issued}</span></div>
+      <div class="meta"><span>テスト：${safe(currentTest.name)}</span><span>教科：${safe(currentTest.subject)}　学年：${safe(currentTest.grade)}</span><span>発行日：${issued}</span></div>
       <div style="font-size:9px;margin:3px 0 5px;color:${incompleteCount ? "#9a3412" : "#166534"}">${incompleteCount ? "暫定集計：採点未完了 " + incompleteCount + " 名を含みます。" : "採点完了済みの確定集計です。"}</div>
       <div class="stats">
         <div class="stat best"><div class="best-word">BEST</div><div class="stat-label">平均点</div><div class="stat-value">${formatNumber(average)}点</div></div>
@@ -394,7 +394,6 @@ async function loadTests() {
                   test.name,
                   test.subject,
                   test.grade,
-                  test.class_name
                 ]
                   .filter(Boolean)
                   .join(" / ")
@@ -934,14 +933,6 @@ function renderInformation() {
 
     ／
 
-    クラス：
-    ${escapeHtml(
-      currentTest.class_name ||
-      "-"
-    )}
-
-    ／
-
     満点：
     ${formatNumber(
       currentTest.max_score ||
@@ -1418,7 +1409,7 @@ async function buildTeacherStudentReportData(row) {
   return { subjects: subjectReports, overall, distributions: {subjects:subjectDistributions,overall:overallDistribution}, history };
 }
 
-function buildStudentReportElement(row, data) {
+function buildStudentReportElement(row, data, logoDataUrl = null) {
   const report = document.createElement("article");
   report.className = "teacher-individual-report formal-student-report";
   report.style.cssText = "width:794px;min-height:1123px;padding:30px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box";
@@ -1480,7 +1471,7 @@ function buildStudentReportElement(row, data) {
     "<style>"+
     ".formal-student-report{width:794px;min-height:1123px;padding:30px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box}"+
     ".formal-student-report *{box-sizing:border-box}"+
-    ".report-issued{text-align:right;font-size:9px;height:23px}"+
+    ".report-logo-wrap{height:40px;display:flex;justify-content:flex-end;align-items:flex-start;margin:0 0 2px}.report-logo-wrap img{display:block;max-width:125px;max-height:34px;object-fit:contain}"+
     ".report-identity{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 12px}"+
     ".report-identity th{background:#56b8d6;border:1px solid #333;font-size:9px;font-weight:700;padding:5px 2px;text-align:center}"+
     ".report-identity td{border:1px solid #333;font-size:10px;padding:8px 2px;text-align:center;height:38px}"+
@@ -1509,7 +1500,7 @@ function buildStudentReportElement(row, data) {
     ".report-history-table .history-name{text-align:left;padding-left:4px}"+
     ".report-history-empty td{height:27px}"+
     "</style>"+
-    "<div class='report-issued'>"+new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"})+"</div>"+
+    "<div class='report-logo-wrap'>"+(logoDataUrl ? "<img src='"+logoDataUrl+"' alt='塾ロゴ'>" : "")+"</div>"+
     "<table class='report-identity'><thead><tr>"+identityHtml+"</tr></thead><tbody><tr>"+identityValues+"</tr></tbody></table>"+
     "<div class='report-test-name'>テスト名　"+safe(currentTest.name)+"</div>"+
     "<div class='report-test-date'>実施日　"+date(currentTest.test_date)+"</div>"+
@@ -1527,7 +1518,8 @@ function buildStudentReportElement(row, data) {
 
 async function createStudentReportPdfBlob(row) {
   const reportData = await buildTeacherStudentReportData(row);
-  const report = buildStudentReportElement(row, reportData);
+  const logoDataUrl = await loadQrStickerLogoDataUrl();
+  const report = buildStudentReportElement(row, reportData, logoDataUrl);
   // 元要素を画面外へ置くとhtml2canvasが空のキャンバスを返す環境がある。
   // 元ページ上では透明に置き、html2canvasの複製側だけを表示状態にして撮影する。
   Object.assign(report.style, {
@@ -1751,7 +1743,7 @@ async function exportExcel() {
     summary.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
     summary.getRow(1).height = 34;
     summary.mergeCells("A2:M2");
-    summary.getCell("A2").value = "テスト名：" + (currentTest.name || "") + "　教科：" + (currentTest.subject || "") + "　学年：" + (currentTest.grade || "") + "　クラス：" + (currentTest.class_name || "");
+    summary.getCell("A2").value = "テスト名：" + (currentTest.name || "") + "　教科：" + (currentTest.subject || "") + "　学年：" + (currentTest.grade || "");
     summary.mergeCells("A3:M3");
     const incompleteCount = rows.filter(row => !row.isFullyMarked).length;
     summary.getCell("A3").value = "受験者数：" + rows.length + "名　満点：" + formatNumber(maxScore) + "点　採点未完了：" + incompleteCount + "名　作成日：" + new Date().toLocaleDateString("ja-JP");

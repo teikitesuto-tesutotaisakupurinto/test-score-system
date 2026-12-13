@@ -17,3 +17,12 @@ body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;backgroun
 
 /* Keep the fixed hamburger control clear of the student header content. */
 body.has-app-sidebar .topbar{padding-left:64px!important}
+
+
+/* Seedbox風の答案画面。科目名は現在のテスト1科目のみ表示。 */
+.student-answer-pages{border:0;border-radius:7px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1);padding:18px}
+.student-answer-page{border:0;border-radius:5px;box-shadow:none;padding:10px}
+.student-answer-page-title{background:#e5edff;color:#27364b;border-radius:5px;font-size:13px}
+.answer-subject-tabs{margin:0 0 0;padding:0;border-bottom:1px solid #d0d0d0}
+.answer-subject-tabs .student-subject-tab{min-width:180px}
+@media(max-width:700px){.answer-subject-tabs .student-subject-tab{min-width:0;flex:0 0 auto}}

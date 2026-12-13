@@ -48,6 +48,7 @@
    ["答案を登録","/teacher/answers/upload","upload_file"],
    ["テスト登録","/teacher/tests/new","assignment_add"],
    ["答案確認","/teacher/answers/processing","fact_check"],
+   ["答案登録状況","/teacher/answers/registration","assignment_turned_in"],
    ["枠設定","/teacher/tests","crop"],
    ["採点","/teacher/marking","edit_note"],
    ["成績一覧","/teacher/results/summary","assessment"],

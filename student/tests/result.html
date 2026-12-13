@@ -114,7 +114,7 @@
 <div class="student-result-card-heading">
   <div class="student-result-card-title">答案画像</div>
 </div>
-<nav class="student-subject-tabs" aria-label="科目"><span id="answerSubjectTab" class="student-subject-tab active">答案</span></nav>
+<nav id="answerSubjectTabs" class="student-subject-tabs answer-subject-tabs" aria-label="答案の教科" hidden></nav>
 
 
 <div
@@ -126,6 +126,7 @@
 
 </section>
 
+<section id="questionResultsCard" class="student-result-card" style="display:none"><div id="questionResults"></div></section>
 
 </main>
 
@@ -148,7 +149,7 @@ src="/js/auth.js?v=20261212-student-school-context"
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <script
-src="/js/student/result.js?v=20261213-direct-text-pdf2"
+src="/js/student/result.js?v=20261213-subject-tabs-report-below-answer1"
 ></script>
 
 

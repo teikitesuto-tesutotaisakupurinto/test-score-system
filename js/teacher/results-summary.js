@@ -1431,7 +1431,7 @@ async function loadQrStickerLogoDataUrl() {
 function buildStudentReportElement(row, data, logoDataUrl = null) {
   const report = document.createElement("article");
   report.className = "teacher-individual-report formal-student-report";
-  report.style.cssText = "width:794px;min-height:1123px;padding:30px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box";
+  report.style.cssText = "width:794px;min-height:1123px;padding:14px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box";
   const safe = value => escapeHtml(value == null ? "" : String(value));
   const fmt = value => value == null || value === "" ? "" : formatNumber(value);
   const date = value => {
@@ -1488,20 +1488,20 @@ function buildStudentReportElement(row, data, logoDataUrl = null) {
   const identityValues=identity.map(item=>"<td>"+safe(item[1])+"</td>").join("");
   report.innerHTML=
     "<style>"+
-    ".formal-student-report{width:794px;min-height:1123px;padding:30px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box}"+
+    ".formal-student-report{width:794px;min-height:1123px;padding:14px;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,Arial,sans-serif;box-sizing:border-box}"+
     ".formal-student-report *{box-sizing:border-box}"+
-    ".report-logo-wrap{height:40px;display:flex;justify-content:flex-end;align-items:flex-start;margin:0 0 2px}.report-logo-wrap img{display:block;max-width:125px;max-height:34px;object-fit:contain}"+
-    ".report-identity{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 12px}"+
+    ".report-logo-wrap{height:34px;display:flex;justify-content:flex-end;align-items:flex-start;margin:0}.report-logo-wrap img{display:block;width:auto;height:auto;max-width:150px;max-height:32px;object-fit:contain;object-position:right top}"+
+    ".report-identity{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 6px}"+
     ".report-identity th{background:#56b8d6;border:1px solid #333;font-size:9px;font-weight:700;padding:5px 2px;text-align:center}"+
     ".report-identity td{border:1px solid #333;font-size:10px;padding:8px 2px;text-align:center;height:38px}"+
     ".report-test-name{font-size:13px;font-weight:700;margin:8px 0 4px;padding-left:18px}"+
     ".report-test-date{font-size:10px;font-weight:600;margin:0 0 12px 18px;border-bottom:1px solid #333;width:75%;padding-bottom:4px}"+
-    ".report-section-title{font-size:11px;font-weight:800;margin:10px 0 6px;padding-left:4px}"+
+    ".report-section-title{font-size:11px;font-weight:800;margin:6px 0 4px;padding-left:2px}"+
     ".report-main-table{width:88%;margin:0 auto 8px;border-collapse:collapse;table-layout:fixed}"+
     ".report-main-table th{background:#56b8d6;border:1px solid #333;font-size:8.5px;padding:5px 2px;text-align:center}"+
     ".report-main-table td{border:1px solid #333;font-size:9px;padding:5px 2px;text-align:center;height:23px}"+
     ".report-main-table .total-row td{font-weight:800;background:#f1f5f7}"+
-    ".report-distribution-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px 19px;margin:0 19px}"+
+    ".report-distribution-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;margin:0 6px}"+
     ".report-distribution{break-inside:avoid;min-width:0}"+
     ".report-distribution-title{font-size:9px;font-weight:800;margin:0 0 3px}"+
     ".report-dist-table{width:100%;border-collapse:collapse;table-layout:fixed}"+
@@ -1512,7 +1512,7 @@ function buildStudentReportElement(row, data, logoDataUrl = null) {
     ".report-bar{height:6px;background:#1644cf;display:block;min-width:0}"+
     ".report-dist-axis{display:flex;justify-content:space-between;font-size:5.2px;font-weight:500;line-height:1.2;white-space:nowrap}"+
     ".report-star{color:#d11b22;font-weight:900;margin-left:4px;font-size:8px}"+
-    ".report-history-title{text-align:center;font-size:11px;font-weight:800;margin:11px 0 6px}"+
+    ".report-history-title{text-align:center;font-size:11px;font-weight:800;margin:7px 0 4px}"+
     ".report-history-table{width:100%;border-collapse:collapse;table-layout:fixed}"+
     ".report-history-table th{background:#56b8d6;border:1px solid #333;font-size:7.5px;padding:4px 1px;text-align:center}"+
     ".report-history-table td{border:1px solid #333;font-size:7.5px;padding:3px 1px;text-align:center;height:23px;overflow-wrap:anywhere}"+

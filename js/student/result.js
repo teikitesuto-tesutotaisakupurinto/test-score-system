@@ -151,8 +151,8 @@
       }
       doc.setProperties({ title: (test.name || "成績表") + " 成績表", subject: "成績表", creator: "テスト成績システム" });
 
-      const pageW = 210, pageH = 297, left = 9, right = 9, usable = pageW - left - right;
-      let y = 25;
+      const pageW = 210, pageH = 297, left = 5, right = 5, usable = pageW - left - right;
+      let y = 18;
       const ink = [30, 41, 59], blue = [86, 184, 214], grid = [65, 75, 85];
       const overall = multiSubjectReport.overall || {};
       const subjectList = Array.isArray(multiSubjectReport.subjects) ? multiSubjectReport.subjects : [];
@@ -166,7 +166,7 @@
         const parsed = new Date(value);
         return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("ja-JP");
       };
-      const ensure = height => { if (y + height > pageH - 10) { doc.addPage(); y = 12; } };
+      const ensure = height => { if (y + height > pageH - 6) { doc.addPage(); y = 8; } };
       const text = (value, x, yy, size = 8, options = {}) => {
         doc.setFontSize(size); doc.setTextColor(...ink);
         const lines = doc.splitTextToSize(String(value ?? ""), options.maxWidth || 180);
@@ -190,8 +190,14 @@
         y += 9;
       };
 
-      // QRシールと同じ塾ロゴを右上に配置。発行日・ダウンロード日時は表示しない。
-      if (logoDataUrl) doc.addImage(logoDataUrl, "PNG", pageW - right - 30, 7, 30, 13, undefined, "FAST");
+      // QRシールと同じ塾ロゴを元画像の縦横比を維持して右上に配置。
+      if (logoDataUrl) {
+        const logoInfo = doc.getImageProperties(logoDataUrl);
+        const maxLogoW = 38, maxLogoH = 14;
+        const scale = Math.min(maxLogoW / logoInfo.width, maxLogoH / logoInfo.height);
+        const logoW = logoInfo.width * scale, logoH = logoInfo.height * scale;
+        doc.addImage(logoDataUrl, "PNG", pageW - right - logoW, 5, logoW, logoH, undefined, "FAST");
+      }
 
       // Student information row (no download/issue date is printed).
       const identity = [

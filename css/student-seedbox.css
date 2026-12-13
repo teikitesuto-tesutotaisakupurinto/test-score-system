@@ -148,3 +148,53 @@ body:has(.student-home) .student-home footer{
     padding-top:18px;
   }
 }
+
+
+/* 生徒のテスト一覧：カードと内容の余白を十分に確保 */
+body:has(.student-test-grid) .student-main{
+  padding-top:56px;
+  padding-bottom:72px;
+}
+body:has(.student-test-grid) .student-test-grid{
+  gap:56px;
+}
+body:has(.student-test-grid) .student-test-card{
+  padding:46px 48px 40px;
+}
+body:has(.student-test-grid) .student-test-title{
+  margin-bottom:32px;
+  padding:20px 24px;
+  line-height:1.55;
+}
+body:has(.student-test-grid) .student-test-meta{
+  padding-top:17px;
+  padding-bottom:17px;
+}
+body:has(.student-test-grid) .student-test-status-line{
+  margin-top:22px;
+}
+body:has(.student-test-grid) .student-test-actions{
+  padding-top:24px;
+}
+@media(max-width:700px){
+  body:has(.student-test-grid) .student-main{
+    padding:28px 14px 44px;
+  }
+  body:has(.student-test-grid) .student-test-grid{
+    gap:24px;
+  }
+  body:has(.student-test-grid) .student-test-card{
+    padding:26px 20px 24px;
+  }
+  body:has(.student-test-grid) .student-test-title{
+    margin-bottom:22px;
+    padding:16px 14px;
+  }
+  body:has(.student-test-grid) .student-test-meta{
+    padding-top:13px;
+    padding-bottom:13px;
+  }
+  body:has(.student-test-grid) .student-test-actions{
+    padding-top:18px;
+  }
+}

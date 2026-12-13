@@ -434,12 +434,12 @@ async function uploadFiles() {
     setProgress(0, files.length, "答案ファイルを順番に処理します。");
     for (let index = 0; index < files.length; index++) {
       const file = files[index];
-      let parsed = [], originalPath = null, registrationStarted = false;
+      let parsed = [], originalPath = null, registrationStarted = false, identity = null;
       setProgress(index, files.length, `答案解析・QR自動判定中: ${index + 1}/${files.length}件（${file.name}）`);
       try {
         parsed = await parseInputFile(file);
         if (!parsed?.length) throw new Error("答案ページを読み込めませんでした。");
-        const identity = await identifyStudentFromWholeAnswer(parsed);
+        identity = await identifyStudentFromWholeAnswer(parsed);
         const student = identity.student || null;
         if (!student) throw new Error(identity.reason || "生徒番号QRを確認できませんでした。");
         if (!identity.testId || !identity.subjectId) throw new Error(identity.reason || "テスト識別QRを確認できませんでした。");
@@ -457,6 +457,16 @@ async function uploadFiles() {
       } catch (error) {
         failed++; console.error("答案ファイル処理失敗:", file.name, error);
         addLog(`失敗: ${file.name} — ${error?.message || String(error)}`, true);
+        if (!registrationStarted) {
+          try {
+            const errorId = await saveQrReadError(file, error, identity, originalPath);
+            addLog(errorId ? "QRエラー管理に記録しました。" : "QRエラー記録に失敗しました。", !errorId);
+            if (errorId) originalPath = null;
+          } catch (logError) {
+            console.error("QRエラー記録失敗:", logError);
+            addLog("QRエラー記録に失敗しました。", true);
+          }
+        }
         if (originalPath && !registrationStarted) {
           try {
             const { error: cleanupError } = await DB.storage.from("test-files").remove([originalPath]);
@@ -520,6 +530,61 @@ async function uploadOriginalSource(file, testId) {
     contentType: file.type || "application/octet-stream", cacheControl: "3600"
   }, "原本PDF");
   return originalPath;
+}
+
+async function saveQrReadError(file, error, identity = null, existingPath = null) {
+  const errorId = window.crypto?.randomUUID
+    ? window.crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const safeName = String(file?.name || "answer")
+    .replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 100) || "answer";
+  let originalPath = existingPath || null;
+  if (!originalPath && file) {
+    originalPath = `qr-errors/${errorId}/${safeName}`;
+    try {
+      await uploadStorageWithRetry(originalPath, file, {
+        contentType: file.type || "application/octet-stream", cacheControl: "3600"
+      }, "QRエラー原本");
+    } catch (storageError) {
+      console.error("QRエラー原本の保存に失敗しました。", storageError);
+      originalPath = null;
+    }
+  }
+  const message = String(error?.message || error || "QR読取に失敗しました。").slice(0, 2000);
+  const values = Array.isArray(identity?.qrValues) ? identity.qrValues : [];
+  let errorCode = "QR_IDENTIFICATION_ERROR";
+  if (/答案ページを読み込めません|解析|PDF|画像/.test(message) && !identity) errorCode = "FILE_PARSE_ERROR";
+  else if (!values.length) errorCode = "QR_NOT_FOUND";
+  else if (/登録されていない生徒番号/.test(message)) errorCode = "UNKNOWN_STUDENT_QR";
+  else if (/生徒番号.*重複/.test(message)) errorCode = "DUPLICATE_STUDENT_QR";
+  else if (/異なる生徒番号/.test(message)) errorCode = "MULTIPLE_STUDENT_QR";
+  else if (identity && !identity.student) errorCode = "STUDENT_QR_NOT_FOUND";
+  else if (identity?.student && !identity?.testId) errorCode = "TEST_QR_NOT_FOUND";
+  else if (/異なるテスト識別QR/.test(message)) errorCode = "MULTIPLE_TEST_QR";
+  else if (/テストまたは教科/.test(message)) errorCode = "UNKNOWN_TEST_OR_SUBJECT";
+
+  const { error: insertError } = await DB.from("qr_read_errors").insert({
+    id: errorId,
+    uploaded_by: authUserId,
+    file_name: String(file?.name || "answer").slice(0, 255),
+    file_size: Number(file?.size) || null,
+    content_type: file?.type || null,
+    original_file_path: originalPath,
+    test_id: identity?.testId || null,
+    subject_id: identity?.subjectId || null,
+    qr_values: values.map(value => String(value).slice(0, 300)).slice(0, 30),
+    error_code: errorCode,
+    error_message: message,
+    status: "open"
+  });
+  if (insertError) {
+    if (originalPath && !existingPath) {
+      const { error: removeError } = await DB.storage.from("test-files").remove([originalPath]);
+      if (removeError) console.error("孤立したQRエラー原本を削除できませんでした。", removeError);
+    }
+    throw insertError;
+  }
+  return errorId;
 }
 
 async function getAnswerCropConfig(testId, subjectId) {

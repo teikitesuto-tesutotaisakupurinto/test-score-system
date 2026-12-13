@@ -1531,7 +1531,7 @@ function buildStudentReportElement(row, data, logoDataUrl = null) {
     "<div class='report-history-title'>◆過去の成績推移（偏差値）◆</div>"+
     "<table class='report-history-table'><thead><tr><th style='width:13%'>実施日</th><th style='width:25%'>テスト名称</th>"+
     subjectOrder.map(name=>"<th>"+safe(name)+"</th>").join("")+
-    "<th>総合</th><th style='width:13%'>位 / 人中</th></tr></thead><tbody>"+historyRows.join("")+"</tbody></table>";
+    "<th>総合偏差値</th><th style='width:13%'>位 / 人中</th></tr></thead><tbody>"+historyRows.join("")+"</tbody></table>";
   return report;
 }
 
@@ -1706,13 +1706,13 @@ async function createStudentReportPdfBlob(row) {
       const subjectOrder=["国語","数学","社会","理科","英語"];
       const seen=new Set(subjectOrder);
       subjectList.forEach(row=>{if(row.subject_name&&!seen.has(row.subject_name)){subjectOrder.push(row.subject_name);seen.add(row.subject_name);}});
-      const historyHeaders=["実施日","テスト名称",...subjectOrder,"総合","位 / 人中"];
+      const historyHeaders=["実施日","テスト名称",...subjectOrder,"総合偏差値","位 / 人中"];
       const historyRows=(Array.isArray(data.history)?data.history:[]).slice(0,4).map(row=>{
         const data=row.subjects||{};
         return [dateText(row.test_date),(row.name||"")+(row.class_name?" / "+row.class_name:""),...subjectOrder.map(name=>data[name]?.standard_score==null?"":fmt(data[name].standard_score)),row.overall?.standard_score==null?"":fmt(row.overall.standard_score),row.overall?.student_rank==null?"":fmt(row.overall.student_rank)+" / "+fmt(row.overall.examinee_count)];
       });
       while(historyRows.length<4)historyRows.push(new Array(historyHeaders.length).fill(""));
-      const histWidths=[usable*.13,usable*.25,...subjectOrder.map(()=>usable*.075),usable*.075,usable*.12];
+      const histWidths=[usable*.13,usable*.25,...subjectOrder.map(()=>usable*.075),usable*.11,usable*.12];
       const sumW=histWidths.reduce((a,b)=>a+b,0);
       histWidths[1]+=usable-sumW;
       const histHeaderH=8,histRowH=9;

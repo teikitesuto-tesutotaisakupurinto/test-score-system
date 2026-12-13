@@ -13,7 +13,6 @@
 ========================================================= */
 
 let DB = null;
-const REPORT_LOGO_DATA = "data:image/jpeg;base64,B64";
 
 let testId = null;
 
@@ -1218,7 +1217,7 @@ function renderTable() {
       "<td>" + (row.standardScoreOverall == null ? "—" : formatNumber(row.standardScoreOverall)) + "</td>" +
       "<td>" + (row.standardScoreMunicipality == null ? "—" : formatNumber(row.standardScoreMunicipality)) + "</td>" +
       "<td>" + (row.standardScoreSchool == null ? "—" : formatNumber(row.standardScoreSchool)) + "</td>" +
-      "<td>" + row.rank + "</td><td>" + (row.isFullyMarked ? "集計済み" : "未完了") + "</td><td><button type='button' class='btn' data-download-student-report='" + index + "' " + (row.isFullyMarked ? "" : "disabled") + ">PDF</button></td></tr>";
+      "<td>" + row.rank + "</td><td>" + (row.isFullyMarked ? "集計済み" : "未完了") + "</td><td><button type='button' class='btn' data-download-student-report='" + index + "' " + (row.isFullyMarked ? "" : "disabled") + ">成績表PDF</button></td></tr>";
   }).join("");
   const master = document.getElementById("selectAllStudentReports");
   master?.addEventListener("change", () => {

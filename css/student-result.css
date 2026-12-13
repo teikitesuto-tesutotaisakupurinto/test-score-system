@@ -39,3 +39,18 @@ body.has-app-sidebar .topbar{padding-left:64px!important}
 .student-full-page-frame{width:100%;max-width:920px;margin:0 auto;}
 .student-full-page-frame img{width:100%;height:100%;object-fit:fill;}
 @media(max-width:700px){.result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+
+/* Responsive report layout: use the available viewport width on every device. */
+.student-main{width:100%;max-width:100%;padding-left:clamp(10px,2.4vw,28px);padding-right:clamp(10px,2.4vw,28px)}
+.student-result-card,.student-result-summary,.student-answer-pages{width:100%;max-width:100%;min-width:0}
+.result-score-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.student-answer-page{width:100%;max-width:100%;min-width:0}
+.student-answer-canvas{width:100%;max-width:100%;height:auto;object-fit:contain}
+@media(max-width:700px){
+ .student-main{padding-left:10px;padding-right:10px}
+ .student-result-card{padding:10px}
+ .result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .student-result-actions{display:grid;grid-template-columns:1fr 1fr}
+ .student-result-actions .btn{min-width:0;width:100%;white-space:normal}
+}

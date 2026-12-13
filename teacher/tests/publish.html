@@ -222,6 +222,17 @@ class="status"
   生徒の成績表ダウンロードを許可
 </label>
 
+<section class="publish-card" id="publicationScheduleCard" style="margin-top:14px">
+  <h2 style="font-size:16px;margin:0 0 12px">成績公開予約</h2>
+  <label for="scheduledPublishAt" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px">公開日時</label>
+  <input id="scheduledPublishAt" type="datetime-local" style="width:100%;max-width:360px;min-height:40px;padding:8px;border:1px solid #cbd5dc;border-radius:5px">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+    <button id="schedulePublishButton" type="button" class="btn btn-primary" disabled>この日時に公開予約</button>
+    <button id="cancelScheduleButton" type="button" class="btn" disabled>予約を取り消す</button>
+  </div>
+  <div id="scheduleStatus" class="status" style="margin-top:10px">テストを選択してください。</div>
+</section>
+
 
 <div class="actions">
 

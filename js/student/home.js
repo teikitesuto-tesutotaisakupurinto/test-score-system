@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     const auth=await requireStudent();if(!auth)return;
     const name=auth.student?.name||auth.profile?.name||"生徒";
     document.getElementById("studentName").textContent=name;
-    document.getElementById("welcomeName").textContent=name;
+    const welcomeName=document.getElementById("welcomeName");if(welcomeName)welcomeName.textContent=name;
     document.getElementById("logoutButton")?.addEventListener("click",()=>logout());
   }catch(error){
     console.error("student home:",error);

@@ -1,23 +1,27 @@
 <!doctype html>
 <html lang="ja">
 <head>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>生徒ホーム - テスト成績システム</title>
 <link rel="stylesheet" href="/css/common.css?v=20261209-finalfix">
 <link rel="stylesheet" href="/css/student-home.css?v=20261209-global">
+<link rel="stylesheet" href="/css/student-seedbox.css?v=20261213-1">
 <script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
 </head>
 <body>
 <header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="studentName">-</span><button id="logoutButton" class="logout-button" type="button">ログアウト</button></header>
 <main class="student-home">
-<section class="welcome"><p class="eyebrow">STUDENT PORTAL</p><h1>こんにちは、<span id="welcomeName">生徒</span>さん</h1><p id="homeMessage" aria-live="polite" hidden></p></section>
+<section class="welcome"><h1>生徒機能一覧</h1><span class="welcome-pill">成績閲覧システム</span><p id="homeMessage" aria-live="polite" hidden></p></section>
 <section class="student-choice-grid" aria-label="利用する機能">
 <a class="student-choice results-choice" href="/student/tests">
-<span class="choice-number">01</span><span class="choice-title">成績閲覧</span><span class="choice-action">成績一覧へ進む →</span>
+<span class="material-symbol" aria-hidden="true">description</span><span class="choice-title">成績管理</span><span class="choice-action">過去の成績が閲覧できます</span>
 </a>
 <a class="student-choice settings-choice" href="/student/settings">
-<span class="choice-number">02</span><span class="choice-title">パスワード設定</span><span class="choice-action">パスワード設定を開く →</span>
+<span class="material-symbol" aria-hidden="true">description</span><span class="choice-title">設定</span><span class="choice-action">ログイン情報を変更します</span>
 </a>
 </section>
 

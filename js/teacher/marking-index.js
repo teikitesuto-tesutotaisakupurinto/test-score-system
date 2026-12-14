@@ -157,10 +157,10 @@ async function loadTests() {
       .order("created_at", { ascending: false })
       .range(from, from + pageSize - 1);
     if (error) throw error;
-    allTests.push(...(data || []).filter(test => !(test.status === 'completed' && test.results_published === true)));
+    allTests.push(...(data || []).filter(test => !(test.results_published === true && ['completed', 'published'].includes(String(test.status || '').toLowerCase()))));
     if (!data || data.length < pageSize) break;
   }
-  // 採点中・完了・公開済みを含む全テストを表示する。
+  // 採点完了かつ公開済みのテストは採点対象一覧から除外する。
   tests = allTests;
   renderTestList();
 }

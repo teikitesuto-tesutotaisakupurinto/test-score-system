@@ -140,27 +140,35 @@ function drawCharts(s,i,from,to){
 function fmt(v){return Number(v||0).toLocaleString("ja-JP",{maximumFractionDigits:1});}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function exportReportsPdf(){
- const button=$("printReports");if(!selectedStudentIds.size)return;
- if(typeof window.html2canvas!=="function"||!window.jspdf?.jsPDF){alert("PDF作成機能を読み込めませんでした。再読み込みしてください。");return;}
- button.disabled=true;const originalText=button.textContent;button.textContent="PDFを作成中…";$("selectionCount").textContent="選択した生徒のPDFを作成しています…";
- document.body.classList.add("pdf-exporting");
+ const button=$("printReports");
+ if(!selectedStudentIds.size)return;
+ button.disabled=true;
+ const originalText=button.textContent;
+ button.textContent="PDF出力の準備中…";
+ $("selectionCount").textContent="資料を整えています…";
  try{
   renderReports();
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(document.fonts?.ready)await document.fonts.ready;
-  await new Promise(resolve=>setTimeout(resolve,250));
+  await new Promise(resolve=>setTimeout(resolve,500));
   const pages=[...$("reportList").querySelectorAll(".report-page")];
   if(!pages.length)throw new Error("出力対象の資料がありません。");
-  const {jsPDF}=window.jspdf;
-  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
-  for(let i=0;i<pages.length;i++){
-   const canvas=await window.html2canvas(pages[i],{scale:2,useCORS:true,backgroundColor:"#ffffff",width:1060,height:750,windowWidth:1200,scrollX:0,scrollY:0,logging:false});
-   const image=canvas.toDataURL("image/jpeg",0.96);
-   if(i>0)pdf.addPage("a4","landscape");
-   const pageW=297,pageH=210,ratio=Math.min(pageW/canvas.width,pageH/canvas.height),w=canvas.width*ratio,h=canvas.height*ratio;
-   pdf.addImage(image,"JPEG",(pageW-w)/2,(pageH-h)/2,w,h,undefined,"FAST");
-  }
-  pdf.save("保護者面談資料_"+new Date().toISOString().slice(0,10)+".pdf");
- }catch(error){console.error("面談資料PDF出力エラー",error);alert("PDFの作成に失敗しました。再読み込みして再度お試しください。");}
- finally{document.body.classList.remove("pdf-exporting");button.textContent=originalText;button.disabled=selectedStudentIds.size===0;updateCount();}
+  // Use the browser's PDF print engine: HTML text/table remain selectable vector text.
+  document.body.classList.add("pdf-exporting");
+  window.addEventListener("afterprint",()=>{
+   document.body.classList.remove("pdf-exporting");
+   button.textContent=originalText;
+   button.disabled=selectedStudentIds.size===0;
+   updateCount();
+  },{once:true});
+  button.textContent="印刷画面を開いています…";
+  window.print();
+ }catch(error){
+  console.error("面談資料PDF出力エラー",error);
+  document.body.classList.remove("pdf-exporting");
+  alert(error.message||"PDFの作成に失敗しました。");
+  button.textContent=originalText;
+  button.disabled=selectedStudentIds.size===0;
+  updateCount();
+ }
 }

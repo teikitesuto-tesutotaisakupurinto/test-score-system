@@ -60,7 +60,7 @@ async function createTest(event) {
     });
     const { error: subjectError } = await DB.from("test_subjects").insert(qrRows);
     if (subjectError) throw new Error("教科・QR識別情報の登録に失敗しました: " + subjectError.message);
-    location.href = "/teacher/tests/pages?test=" + encodeURIComponent(data.id);
+    location.href = "/teacher/tests?created=" + encodeURIComponent(data.id);
   } catch (error) {
     console.error("create test:", error);
     if (createdTestId) await DB.from("tests").delete().eq("id", createdTestId);

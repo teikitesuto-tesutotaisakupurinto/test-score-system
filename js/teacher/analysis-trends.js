@@ -1,9 +1,132 @@
-"use strict";let trDb=null,trTests=[],trSubjects=[],trCharts=[];const tr$=id=>document.getElementById(id);document.addEventListener("DOMContentLoaded",trInit);async function trInit(){try{trDb=window.supabaseClient||window.SB;const auth=await requireRole("teacher");if(!auth)return;tr$("teacherName").textContent=auth.profile?.name||"先生";tr$("logoutButton").addEventListener("click",async()=>logout());tr$("testSelect").addEventListener("change",trLoadSubjects);tr$("reloadButton").addEventListener("click",trAnalyze);const {data,error}=await trDb.from("tests").select("id,name,test_date,grade,class_name,max_score").is("deleted_at",null).order("test_date",{ascending:false,nullsFirst:false});if(error)throw error;trTests=data||[];trTests.forEach(t=>tr$("testSelect").add(new Option([t.name,t.test_date].filter(Boolean).join(" / "),t.id)));}catch(e){trMsg(e.message,true);}}
-async function trLoadSubjects(){const id=tr$("testSelect").value;tr$("subjectSelect").replaceChildren(new Option("教科を選択",""));tr$("studentSelect").replaceChildren(new Option("生徒を選択",""));trSubjects=[];if(!id)return;const {data,error}=await trDb.from("test_subjects").select("id,subject_name,sort_order").eq("test_id",id).order("sort_order");if(error)throw error;trSubjects=data||[];trSubjects.forEach(s=>tr$("subjectSelect").add(new Option(s.subject_name,s.id)));const {data:ans,error:ae}=await trDb.from("answer_sheets").select("student_id").eq("test_id",id).not("student_id","is",null);if(ae)throw ae;const ids=[...new Set((ans||[]).map(a=>a.student_id))];if(ids.length){const {data:students,error:se}=await trDb.from("students").select("id,student_no,name").in("id",ids).order("student_no");if(se)throw se;(students||[]).forEach(s=>tr$("studentSelect").add(new Option(s.student_no+" "+s.name,s.id)));}}
-async function trAnalyze(){const testId=tr$("testSelect").value,subjectId=tr$("subjectSelect").value,studentId=tr$("studentSelect").value;if(!testId){trMsg("テストを選択してください。",true);return;}tr$("reloadButton").disabled=true;trMsg("成績データを集計しています...");try{const test=trTests.find(t=>t.id===testId);const {data:answers,error:ae}=await trDb.from("answer_sheets").select("id,test_id,student_id,subject_id,status").eq("test_id",testId).not("student_id","is",null);if(ae)throw ae;const done=(answers||[]).filter(a=>["marked","published"].includes(a.status)&&(!subjectId||a.subject_id===subjectId));const answerIds=done.map(a=>a.id);let scoreRows=[];for(let i=0;i<answerIds.length;i+=150){const {data,error}=await trDb.from("scores").select("answer_sheet_id,layout_box_id,score,status").in("answer_sheet_id",answerIds.slice(i,i+150));if(error)throw error;scoreRows.push(...(data||[]));}const {data:boxes,error:be}=await trDb.from("layout_boxes").select("id,subject_id,points,box_role,box_type,label").eq("test_id",testId).eq("box_type","answer");if(be)throw be;const max=(boxes||[]).filter(b=>(b.box_role||"answer")==="answer"&&!["QR","氏名","生徒番号","小計","合計"].includes(b.label||"")&&(!subjectId||b.subject_id===subjectId)).reduce((n,b)=>n+Number(b.points||0),0)||Number(test?.max_score||0);const byStudent=new Map();done.forEach(a=>{const total=scoreRows.filter(s=>s.answer_sheet_id===a.id&&s.status!=="unmarked").reduce((n,s)=>n+Number(s.score||0),0);byStudent.set(a.student_id,(byStudent.get(a.student_id)||0)+total);});const ids=[...byStudent.keys()];let students=[];if(ids.length){const {data,error}=await trDb.from("students").select("id,student_no,name,grade,class_name").in("id",ids);if(error)throw error;students=data||[];}const values=[...byStudent.values()],avg=values.length?values.reduce((a,b)=>a+b,0)/values.length:0,variance=values.length?values.reduce((n,v)=>n+(v-avg)**2,0)/values.length:0,sd=Math.sqrt(variance);const deviation=v=>sd?50+10*(v-avg)/sd:50;tr$("countKpi").textContent=values.length.toLocaleString("ja-JP");tr$("averageKpi").textContent=avg.toFixed(1)+(max?" / "+max:"");tr$("sdKpi").textContent=sd.toFixed(2);tr$("deviationKpi").textContent=values.length?"50.0":"—";const bands=["0–9","10–19","20–29","30–39","40–49","50–59","60–69","70–79","80–89","90–100"];const pct=values.map(v=>max?v/max*100:0);const scoreCounts=bands.map((_,i)=>pct.filter(v=>v>=i*10&&(i===9?v<=100:v<(i+1)*10)).length);const devBands=["30未満","30–39","40–49","50–59","60–69","70–79","80–89","90以上"];const devCounts=[values.filter(v=>deviation(v)<30).length,...[30,40,50,60,70,80].map((low)=>values.filter(v=>deviation(v)>=low&&deviation(v)<low+10).length),values.filter(v=>deviation(v)>=90).length];trDraw("scoreDistribution","bar",bands,scoreCounts,"人数");trDraw("deviationDistribution","bar",devBands,devCounts,"人数");const group=new Map();students.forEach(s=>{const key=(s.grade||"学年未設定")+" / "+(s.class_name||"クラス未設定");if(!group.has(key))group.set(key,[]);group.get(key).push(byStudent.get(s.id)||0);});const labels=[...group.keys()],rates=labels.map(k=>group.get(k).reduce((a,b)=>a+b,0)/group.get(k).length);trDraw("classComparison","bar",labels,rates,"平均点");if(studentId){await trStudentTrend(studentId);}else{trDraw("studentTrend","line",[],[],"得点率");}if(subjectId){await trQuestionTrend(test,subjectId);}else{trDraw("questionTrend","line",[],[],"正答率");}trMsg("分析が完了しました。対象は採点済み・公開済みの答案です。");}catch(e){console.error(e);trMsg(e.message||"分析に失敗しました。",true);}finally{tr$("reloadButton").disabled=false;}}
-async function trStudentTrend(studentId){const {data:answers,error}=await trDb.from("answer_sheets").select("id,test_id,subject_id,status").eq("student_id",studentId).in("status",["marked","published"]);if(error)throw error;const selected=tr$("subjectSelect").value;const filtered=(answers||[]).filter(a=>!selected||a.subject_id===selected);const ids=filtered.map(a=>a.id);let scores=[];for(let i=0;i<ids.length;i+=150){const {data,error}=await trDb.from("scores").select("answer_sheet_id,score,status").in("answer_sheet_id",ids.slice(i,i+150));if(error)throw error;scores.push(...(data||[]));}const testIds=[...new Set(filtered.map(a=>a.test_id))],tests=trTests.filter(t=>testIds.includes(t.id)).sort((a,b)=>String(a.test_date).localeCompare(String(b.test_date)));const points=[];for(const t of tests){const as=filtered.filter(a=>a.test_id===t.id);const earned=as.reduce((sum,a)=>sum+scores.filter(s=>s.answer_sheet_id===a.id&&s.status!=="unmarked").reduce((n,s)=>n+Number(s.score||0),0),0);const {data:boxes,error:be}=await trDb.from("layout_boxes").select("points,box_role,box_type,label,subject_id").eq("test_id",t.id).eq("box_type","answer");if(be)throw be;const max=(boxes||[]).filter(b=>(b.box_role||"answer")==="answer"&&!["QR","氏名","生徒番号","小計","合計"].includes(b.label||"")&&(!selected||b.subject_id===selected)).reduce((n,b)=>n+Number(b.points||0),0)||Number(t.max_score||0);points.push(max?earned/max*100:null);}trDraw("studentTrend","line",tests.map(t=>t.test_date+" "+t.name),points,"得点率（%）");}
-async function trQuestionTrend(currentTest,subjectId){const currentSubject=trSubjects.find(s=>s.id===subjectId);if(!currentSubject)return;const matching=[];for(const test of trTests.filter(t=>t.grade===currentTest.grade)){const {data:subs,error}=await trDb.from("test_subjects").select("id,subject_name").eq("test_id",test.id);if(error)continue;const sub=(subs||[]).find(s=>s.subject_name===currentSubject.subject_name);if(!sub)continue;const {data,error:rpcError}=await trDb.rpc("get_test_question_accuracy",{p_test_id:test.id,p_subject_id:sub.id});if(rpcError)continue;matching.push({test,rows:data||[]});}const labels=matching.map(x=>x.test.test_date+" "+x.test.name);const keys=[...new Set(matching.flatMap(x=>x.rows.map(r=>String(r.question_label||r.question_no||"問題"))))];const datasets=keys.map((key,i)=>({label:key,data:matching.map(x=>{const row=x.rows.find(r=>String(r.question_label||r.question_no||"問題")===key);return row?.correct_rate==null?null:Number(row.correct_rate);}),tension:.25,borderWidth:2,spanGaps:true}));trDrawMulti("questionTrend",labels,datasets);}
-function trDraw(id,type,labels,data,label){const canvas=tr$(id);if(!canvas||!window.Chart)return;const old=trCharts.find(c=>c.canvas===canvas);if(old){old.destroy();trCharts=trCharts.filter(c=>c!==old);}const chart=new Chart(canvas,{type,data:{labels,datasets:[{label,data,borderWidth:2,tension:.25,backgroundColor:"rgba(37,99,235,.18)",borderColor:"#2563eb"}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,...(label.includes("%")?{max:100}:{})}},plugins:{legend:{display:false}}}});trCharts.push(chart);}
-function trMsg(v,e=false){tr$("message").textContent=v;tr$("message").style.background=e?"#fff1f0":"#f5f7fa";tr$("message").style.color=e?"#b42318":"#475467";}
-
-function trDrawMulti(id,labels,datasets){const canvas=tr$(id);if(!canvas||!window.Chart)return;const old=trCharts.find(c=>c.canvas===canvas);if(old){old.destroy();trCharts=trCharts.filter(c=>c!==old);}const chart=new Chart(canvas,{type:"line",data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,max:100,ticks:{callback:v=>v+"%"}}},plugins:{legend:{display:true,position:"bottom"}}}});trCharts.push(chart);}
+"use strict";
+let trDb=null,trTests=[],trCharts={};
+const tr$=id=>document.getElementById(id);
+document.addEventListener("DOMContentLoaded",trInit);
+async function trInit(){
+ try{
+  trDb=window.supabaseClient||window.SB;
+  const auth=await requireRole("teacher");if(!auth)return;
+  tr$("teacherName").textContent=auth.profile?.name||"先生";
+  tr$("logoutButton").addEventListener("click",async()=>logout());
+  tr$("trendTab").addEventListener("click",()=>trSetMode("trend"));
+  tr$("compareTab").addEventListener("click",()=>trSetMode("compare"));
+  tr$("trendStart").addEventListener("change",trLoadTrendSubjects);
+  tr$("compareTestA").addEventListener("change",trLoadCompareSubjects);
+  tr$("compareTestB").addEventListener("change",trLoadCompareSubjects);
+  tr$("trendStart").addEventListener("change",trLoadTrendStudents);
+  tr$("trendEnd").addEventListener("change",trLoadTrendStudents);
+  tr$("runTrend").addEventListener("click",trRunTrend);
+  tr$("runCompare").addEventListener("click",trRunCompare);
+  const {data,error}=await trDb.from("tests").select("id,name,test_date,grade,class_name,max_score").is("deleted_at",null).order("test_date",{ascending:true,nullsFirst:false});
+  if(error)throw error;
+  trTests=data||[];
+  ["trendStart","trendEnd","compareTestA","compareTestB"].forEach(id=>{
+   const el=tr$(id),placeholder=id==="trendStart"?"開始テストを選択":id==="trendEnd"?"終了テストを選択":"テストを選択";
+   el.replaceChildren(new Option(placeholder,""));
+   trTests.forEach(t=>el.add(new Option(trTestLabel(t),t.id)));
+  });
+  if(trTests.length){tr$("trendStart").value=trTests[0].id;tr$("trendEnd").value=trTests[trTests.length-1].id;tr$("compareTestA").value=trTests[0].id;tr$("compareTestB").value=trTests[trTests.length-1].id;await trLoadTrendSubjects();await trLoadCompareSubjects();await trLoadTrendStudents();}
+ }catch(e){trMessage(e.message,true);}
+}
+function trTestLabel(t){return [t.test_date,t.name].filter(Boolean).join(" / ")||"名称未設定";}
+function trSetMode(mode){
+ const trend=mode==="trend";
+ tr$("trendTab").setAttribute("aria-selected",String(trend));tr$("compareTab").setAttribute("aria-selected",String(!trend));
+ tr$("trendPanel").hidden=!trend;tr$("comparePanel").hidden=trend;tr$("trendResults").hidden=true;tr$("compareResults").hidden=true;
+ trMessage(trend?"開始テストと終了テストを指定してください。":"比較する2つのテストを指定してください。");
+}
+async function trSubjectsFor(testId){
+ if(!testId)return [];
+ const {data,error}=await trDb.from("test_subjects").select("id,subject_name,sort_order").eq("test_id",testId).order("sort_order");
+ if(error)throw error;return data||[];
+}
+async function trLoadTrendSubjects(){
+ const start=tr$("trendStart").value,rows=await trSubjectsFor(start),endId=tr$("trendEnd").value,endRows=endId?await trSubjectsFor(endId):rows;
+ const endNames=new Set(endRows.map(x=>x.subject_name));
+ const list=rows.filter(x=>endNames.has(x.subject_name));
+ const el=tr$("trendSubject"),prev=el.value;el.replaceChildren(new Option("教科を選択",""));
+ list.forEach(s=>el.add(new Option(s.subject_name,s.subject_name)));if(list.some(s=>s.subject_name===prev))el.value=prev;
+}
+async function trLoadCompareSubjects(){
+ const a=tr$("compareTestA").value,b=tr$("compareTestB").value;
+ const [aa,bb]=await Promise.all([trSubjectsFor(a),trSubjectsFor(b)]);
+ const names=new Set(bb.map(x=>x.subject_name)),list=aa.filter(x=>names.has(x.subject_name));
+ const el=tr$("compareSubject"),prev=el.value;el.replaceChildren(new Option("教科を選択",""));
+ list.forEach(s=>el.add(new Option(s.subject_name,s.subject_name)));if(list.some(s=>s.subject_name===prev))el.value=prev;
+}
+async function trLoadTrendStudents(){
+ const start=tr$("trendStart").value,end=tr$("trendEnd").value;if(!start||!end)return;
+ const ordered=trTests.filter(t=>{const a=trTests.findIndex(x=>x.id===start),b=trTests.findIndex(x=>x.id===end),i=trTests.findIndex(x=>x.id===t.id);return i>=Math.min(a,b)&&i<=Math.max(a,b);});
+ const ids=ordered.map(t=>t.id);if(!ids.length)return;
+ const {data,error}=await trDb.from("answer_sheets").select("student_id").in("test_id",ids).not("student_id","is",null);
+ if(error)throw error;
+ const studentIds=[...new Set((data||[]).map(x=>x.student_id))],el=tr$("trendStudent"),prev=el.value;
+ el.replaceChildren(new Option("生徒を選択",""));
+ if(studentIds.length){for(let i=0;i<studentIds.length;i+=150){const {data:students,error:se}=await trDb.from("students").select("id,student_no,name").in("id",studentIds.slice(i,i+150)).order("student_no");if(se)throw se;(students||[]).forEach(s=>el.add(new Option([s.student_no,s.name].filter(Boolean).join(" / "),s.id)));}}
+ if(studentIds.includes(prev))el.value=prev;
+}
+async function trGetStats(testId,subjectName){
+ const test=trTests.find(t=>t.id===testId);if(!test)throw new Error("テストが見つかりません。");
+ const subjects=await trSubjectsFor(testId),subject=subjects.find(s=>s.subject_name===subjectName);
+ if(!subject)throw new Error(test.name+" に同じ教科がありません。");
+ const {data:answers,error:ae}=await trDb.from("answer_sheets").select("id,test_id,student_id,subject_id,status,created_at").eq("test_id",testId).eq("subject_id",subject.id).not("student_id","is",null).in("status",["marked","published"]);
+ if(ae)throw ae;
+ const latest=new Map();
+ (answers||[]).sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))).forEach(a=>latest.set(a.student_id,a));
+ const selected=[...latest.values()],answerIds=selected.map(a=>a.id);let scores=[];
+ for(let i=0;i<answerIds.length;i+=150){const {data,error}=await trDb.from("scores").select("answer_sheet_id,score,status").in("answer_sheet_id",answerIds.slice(i,i+150));if(error)throw error;scores.push(...(data||[]));}
+ const {data:boxes,error:be}=await trDb.from("layout_boxes").select("points,box_role,box_type,label,subject_id").eq("test_id",testId).eq("subject_id",subject.id).eq("box_type","answer");
+ if(be)throw be;
+ const max=(boxes||[]).filter(b=>(b.box_role||"answer")==="answer"&&!["QR","氏名","生徒番号","小計","合計"].includes(b.label||"")).reduce((n,b)=>n+Number(b.points||0),0)||Number(test.max_score||0);
+ const values=selected.map(a=>({studentId:a.student_id,score:scores.filter(s=>s.answer_sheet_id===a.id&&s.status==="marked").reduce((n,s)=>n+Number(s.score||0),0)}));
+ const raw=values.map(x=>x.score),avg=raw.length?raw.reduce((a,b)=>a+b,0)/raw.length:0,sd=raw.length?Math.sqrt(raw.reduce((n,v)=>n+(v-avg)**2,0)/raw.length):0;
+ return {test,subject,values,avg,sd,max,count:values.length,rate:max?avg/max*100:0,students:new Map(values.map(x=>[x.studentId,x.score]))};
+}
+async function trRunTrend(){
+ const start=tr$("trendStart").value,end=tr$("trendEnd").value,subject=tr$("trendSubject").value,student=tr$("trendStudent").value;
+ if(!start||!end||!subject||!student){trMessage("開始・終了テスト、教科、生徒をすべて選択してください。",true);return;}
+ tr$("runTrend").disabled=true;trMessage("指定期間の成績を集計しています...");
+ try{
+  const a=trTests.findIndex(t=>t.id===start),b=trTests.findIndex(t=>t.id===end);if(a<0||b<0)throw new Error("テストを選択してください。");
+  const tests=trTests.slice(Math.min(a,b),Math.max(a,b)+1),points=[];
+  for(const test of tests){const stats=await trGetStats(test.id,subject);points.push({test,stats,score:stats.students.has(student)?stats.students.get(student):null,rate:stats.students.has(student)&&stats.max?stats.students.get(student)/stats.max*100:null});}
+  const valid=points.filter(p=>p.rate!==null),first=valid[0]?.rate,last=valid[valid.length-1]?.rate,change=first==null||last==null?null:last-first;
+  tr$("trendTestCount").textContent=String(valid.length)+" / "+tests.length;
+  tr$("trendAverage").textContent=valid.length?(valid.reduce((n,p)=>n+p.rate,0)/valid.length).toFixed(1)+"%":"—";
+  tr$("trendChange").textContent=change==null?"—":(change>0?"+":"")+change.toFixed(1)+" pt";
+  tr$("trendChartTitle").textContent=(tr$("trendStudent").selectedOptions[0]?.textContent||"生徒")+" の"+subject+"成績推移";
+  trDraw("trendChart","line",points.map(p=>trTestLabel(p.test)),[
+   {label:"選択した生徒",data:points.map(p=>p.rate),borderWidth:3,tension:.25,spanGaps:true},
+   {label:"受験者平均",data:points.map(p=>p.stats.rate),borderWidth:2,borderDash:[6,4],tension:.25,spanGaps:true}
+  ],true);
+  tr$("trendResults").hidden=false;tr$("compareResults").hidden=true;trMessage("指定した期間の成績推移を表示しました。");
+ }catch(e){trMessage(e.message,true);}finally{tr$("runTrend").disabled=false;}
+}
+async function trRunCompare(){
+ const a=tr$("compareTestA").value,b=tr$("compareTestB").value,subject=tr$("compareSubject").value;
+ if(!a||!b||!subject){trMessage("比較する2つのテストと教科を選択してください。",true);return;}
+ if(a===b){trMessage("異なる2つのテストを選択してください。",true);return;}
+ tr$("runCompare").disabled=true;trMessage("2つのテストを比較しています...");
+ try{
+  const [x,y]=await Promise.all([trGetStats(a,subject),trGetStats(b,subject)]);
+  tr$("compareAverageA").textContent=x.count?x.avg.toFixed(1)+" / "+x.max:"—";
+  tr$("compareAverageB").textContent=y.count?y.avg.toFixed(1)+" / "+y.max:"—";
+  const rateDiff=y.rate-x.rate;tr$("compareDifference").textContent=(rateDiff>0?"+":"")+rateDiff.toFixed(1)+" pt";
+  const rows=[
+   ["受験者数",x.count,y.count,y.count-x.count,"人"],
+   ["平均点",x.avg,y.avg,y.avg-x.avg,"点"],
+   ["平均得点率",x.rate,y.rate,rateDiff,"%"],
+   ["標準偏差",x.sd,y.sd,y.sd-x.sd,"点"]
+  ];
+  tr$("compareRows").replaceChildren();
+  rows.forEach(row=>{const tr=document.createElement("tr");row.forEach((v,i)=>{const td=document.createElement("td");td.textContent=i===0?v:(Number(v).toFixed(i===1?0:1)+(i===1?"":row[4]||""));if(i>0)td.className="num";tr.append(td);});tr$("compareRows").append(tr);});
+  trDraw("compareChart","bar",[trTestLabel(x.test),trTestLabel(y.test)],[{label:"平均得点率",data:[x.rate,y.rate],borderWidth:1},{label:"平均偏差値",data:[x.sd?50:50,y.sd?50:50],borderWidth:1}],false);
+  tr$("compareResults").hidden=false;tr$("trendResults").hidden=true;trMessage("選択した2つのテストの比較が完了しました。");
+ }catch(e){trMessage(e.message,true);}finally{tr$("runCompare").disabled=false;}
+}
+function trDraw(id,type,labels,datasets,percent){
+ const canvas=tr$(id);if(!canvas||!window.Chart)return;
+ if(trCharts[id])trCharts[id].destroy();
+ trCharts[id]=new Chart(canvas,{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},scales:{y:{beginAtZero:true,...(percent?{max:100,ticks:{callback:v=>v+"%"}}:{})}},plugins:{legend:{display:true,position:"bottom"}}}});
+}
+function trMessage(message,error=false){const el=tr$("analysisMessage");el.textContent=message;el.classList.toggle("error",error);}

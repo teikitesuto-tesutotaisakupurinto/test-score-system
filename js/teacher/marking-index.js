@@ -213,8 +213,7 @@ function selectFromUrl() {
   if (
     !tests.some(
       test =>
-        test.id ===
-        requested
+        test.id === requested && test.shared_marking_enabled !== true
     )
   ) {
 
@@ -239,8 +238,8 @@ function renderTestList() {
     testList.innerHTML = '<div style="padding:25px;background:#fff;border:1px solid #d0d6dc;color:#777">表示できるテストがありません。</div>';
     return;
   }
-  const own = tests.filter(test => test.created_by === currentTeacherId);
-  const shared = tests.filter(test => test.created_by !== currentTeacherId && test.shared_marking_enabled === true);
+  const own = tests.filter(test => test.created_by === currentTeacherId && test.shared_marking_enabled !== true);
+  const shared = tests.filter(test => test.shared_marking_enabled === true);
   const sharedModeAvailable = false; // 閉鎖環境では共同採点を利用しない。
   const renderGroup = (title, items, sharedMode) => {
     if (!items.length) return "";

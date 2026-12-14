@@ -92,8 +92,8 @@ async function trRunTrend(){
  if(!start||!end||!subject||!student){trMessage("開始・終了テスト、教科、生徒をすべて選択してください。",true);return;}
  tr$("runTrend").disabled=true;trMessage("指定期間の成績を集計しています...");
  try{
-  const a=trTests.findIndex(t=>t.id===start),b=trTests.findIndex(t=>t.id===end);if(a<0||b<0)throw new Error("テストを選択してください。");
-  const tests=trTests.slice(Math.min(a,b),Math.max(a,b)+1),points=[];
+  const a=trTests.findIndex(t=>t.id===start),b=trTests.findIndex(t=>t.id===end);if(a<0||b<0)throw new Error("テストを選択してください。");if(a>b)throw new Error("開始テストは終了テストより前に指定してください。");
+  const tests=trTests.slice(a,b+1),points=[];
   for(const test of tests){const stats=await trGetStats(test.id,subject);points.push({test,stats,score:stats.students.has(student)?stats.students.get(student):null,rate:stats.students.has(student)&&stats.max?stats.students.get(student)/stats.max*100:null});}
   const valid=points.filter(p=>p.rate!==null),first=valid[0]?.rate,last=valid[valid.length-1]?.rate,change=first==null||last==null?null:last-first;
   tr$("trendTestCount").textContent=String(valid.length)+" / "+tests.length;

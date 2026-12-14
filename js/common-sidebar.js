@@ -45,16 +45,29 @@
  const menus={
   teacher:[
    ["ホーム","/teacher","dashboard"],
-   ["テスト登録","/teacher/tests/new","assignment_add"],
-   ["テスト一覧","/teacher/tests","list_alt"],
-   ["デジタル採点","/teacher/marking","grading"],
-   ["答案を登録","/teacher/answers/upload","upload_file"],
-   ["答案確認","/teacher/answers/processing","fact_check"],
-   ["成績一覧","/teacher/results/summary","assessment"],
-   ["生徒別面談資料","/teacher/students/interview","description"],
-   ["成績公開","/teacher/tests/publish","publish"],
-   ["答案返却","/teacher/results/return","assignment_return"],
-   {group:"採点管理・分析",icon:"analytics",items:[["採点進捗","/teacher/operations/progress",""],["問題別正答率","/teacher/analysis/question-accuracy",""],["クラス成績分布","/teacher/analysis/class-distribution",""],["成績推移・比較","/teacher/analysis/trends",""],["採点変更履歴","/teacher/answers/score-history",""],["テスト操作履歴","/teacher/tests/history",""]]}
+   {group:"テスト管理",icon:"assignment",items:[
+    ["テスト登録","/teacher/tests/new"],
+    ["テスト一覧","/teacher/tests","list_alt"]
+   ]},
+   {group:"採点業務",icon:"grading",items:[
+    ["デジタル採点","/teacher/marking","grading"],
+    ["答案を登録","/teacher/answers/upload","upload_file"],
+    ["答案確認・検索","/teacher/answers/processing","fact_check"],
+    ["採点進捗","/teacher/operations/progress","monitoring"]
+   ]},
+   {group:"成績・返却",icon:"school",items:[
+    ["成績一覧","/teacher/results/summary","assessment"],
+    ["成績公開","/teacher/tests/publish","publish"],
+    ["答案返却","/teacher/results/return","assignment_return"],
+    ["生徒別面談資料","/teacher/students/interview","description"]
+   ]},
+   {group:"分析・履歴",icon:"analytics",items:[
+    ["問題別正答率","/teacher/analysis/question-accuracy",""],
+    ["クラス成績分布","/teacher/analysis/class-distribution",""],
+    ["成績推移・比較","/teacher/analysis/trends",""],
+    ["採点変更履歴","/teacher/answers/score-history",""],
+    ["テスト操作履歴","/teacher/tests/history",""]
+   ]}
   ],
   management:[
    {group:"生徒管理",icon:"groups",items:[["生徒アカウント管理","/admin/accounts","manage_accounts"],["生徒情報管理","/admin/students","person"],["生徒登録","/admin/students/new","person_add"],["生徒CSV一括登録","/admin/students/import","drive_folder_upload"],["生徒QR管理","/admin/students/qr","qr_code_2"]]},
@@ -76,10 +89,10 @@
   const linkHtml=(label,url,symbol)=>{const target=url.split("#")[0].replace(/\/$/,"");const active=current===target||current.startsWith(target+"/");return '<a class="app-sidebar-link '+(active?"active":"")+'" href="'+url+'">'+icon(symbol)+'<span class="app-sidebar-link-label">'+label+'</span></a>';};
   const groupHtml=item=>{
    const active=item.items.some(([label,url])=>{const target=url.split("#")[0].replace(/\/$/,"");return current===target||current.startsWith(target+"/");});
-   const links=item.items.map(([label,url])=>{
+   const links=item.items.map(([label,url,symbol])=>{
     const target=url.split("#")[0].replace(/\/$/,"");
     const linkActive=current===target||current.startsWith(target+"/");
-    return '<a class="app-sidebar-sub-link '+(linkActive?"active":"")+'" href="'+url+'"><span class="app-sidebar-sub-arrow" aria-hidden="true"></span><span>'+label+'</span></a>';
+    return '<a class="app-sidebar-sub-link '+(linkActive?"active":"")+'" href="'+url+'">'+(symbol?icon(symbol):'<span class="app-sidebar-sub-arrow" aria-hidden="true"></span>')+'<span>'+label+'</span></a>';
    }).join("");
    return '<section class="app-sidebar-group '+(active?"is-expanded":"")+'"><button class="app-sidebar-group-title" type="button" aria-expanded="'+String(active)+'" data-sidebar-group>'+icon(item.icon)+'<span>'+item.group+'</span><span class="app-sidebar-group-caret" aria-hidden="true"></span></button><div class="app-sidebar-group-items" '+(active?'':'hidden')+'>'+links+'</div></section>';
   };

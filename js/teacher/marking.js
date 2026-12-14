@@ -303,6 +303,15 @@ function setupEvents() {
         questions.length - 1
       ) {
 
+        if (sharedMarkingEnabled) {
+          try {
+            await advanceSharedMarkingQuestion();
+          } catch (error) {
+            setStatus(error.message || "二重確認後の担当問題へ進めませんでした。", true);
+          }
+          return;
+        }
+
         if (isAllMarked()) {
           const currentSubjectIndex = subjectQueue.indexOf(subjectId);
           const nextSubjectId = currentSubjectIndex >= 0 ? subjectQueue[currentSubjectIndex + 1] : null;
@@ -1360,7 +1369,7 @@ async function renderQuestion() {
   questionTitleElement.textContent = question.label;
   questionMetaElement.textContent = [test.name,test.subject,`配点 ${formatNumber(question.points)}点`,`${questionIndex + 1} / ${questions.length}`].filter(Boolean).join(" / ");
   previousButton.disabled = questionIndex <= 0;
-  nextButton.textContent = questionIndex >= questions.length - 1 ? "完了" : "次の問題";
+  nextButton.textContent = sharedMarkingEnabled ? "次の担当問題" : (questionIndex >= questions.length - 1 ? "完了" : "次の問題");
   activeAnswerIndex = Math.min(Math.max(0, activeAnswerIndex), Math.max(0, answers.length - 1));
   answerTableWrap.innerHTML = "";
   const answer = answers[activeAnswerIndex];

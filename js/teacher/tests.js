@@ -298,8 +298,11 @@ function renderTests() {
   const createdId = new URLSearchParams(location.search).get("created");
   if (createdId && filtered.some(test => test.id === createdId)) selectedTestId = createdId;
   if (selectedTestId && !filtered.some(test => test.id === selectedTestId)) selectedTestId = "";
-  tbody.innerHTML = filtered.map(renderTestRow).join("") +
-    (selectedTestId ? renderSelectedTestPanel(allTests.find(test => test.id === selectedTestId)) : "");
+  const selectedTest = selectedTestId ? allTests.find(test => test.id === selectedTestId) : null;
+  // 選択したテストの直下に、5つの操作と全教科のテストQRを表示する。
+  tbody.innerHTML = filtered.map(test =>
+    renderTestRow(test) + (selectedTestId === test.id ? renderSelectedTestPanel(test) : "")
+  ).join("");
   tbody.querySelector("[data-close-selection]")?.addEventListener("click", () => { selectedTestId = ""; renderTests(); });
   tbody.querySelectorAll("[data-select-test]").forEach(row => {
     row.addEventListener("click", event => {

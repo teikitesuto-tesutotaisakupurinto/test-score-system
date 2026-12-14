@@ -106,3 +106,9 @@ body:has(#resultSummary) .student-subject-tabs .student-subject-tab{
   body:has(#resultSummary) .student-subject-tabs .student-subject-tab{flex:1 1 28%;padding:11px 8px;font-size:13px}
   #questionResultsCard .student-result-card{padding:10px}
 }
+
+/* 採点済み答案は画像のみを表示。見出しを追加しない。 */
+#markedAnswerCard .student-result-card-heading{display:none!important}
+#markedAnswerCard{padding-top:0!important}
+#markedPages .student-answer-full-page{margin:0 0 12px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;max-width:none!important}
+#markedPages .student-full-page-frame{max-width:none!important}

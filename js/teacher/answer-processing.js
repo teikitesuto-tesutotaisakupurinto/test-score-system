@@ -106,6 +106,9 @@ async function initialize() {
     }
 
 
+    document.getElementById("answerSearch")?.addEventListener("input", renderRows);
+    document.getElementById("answerStatusFilter")?.addEventListener("change", renderRows);
+
     document
       .getElementById(
         "reloadButton"
@@ -313,7 +316,15 @@ function renderRows() {
   }
 
 
-  if (!answerList.length) {
+  const term = (document.getElementById("answerSearch")?.value || "").normalize("NFKC").toLowerCase().replace(/\\s+/g, "");
+  const statusFilter = document.getElementById("answerStatusFilter")?.value || "";
+  const filtered = answerList.filter(answer => {
+    if (statusFilter && answer.status !== statusFilter) return false;
+    const target = [answer.tests?.name,answer.tests?.subject,answer.tests?.grade,answer.students?.student_no,answer.students?.name,answer.qr_value,answer.status].filter(Boolean).join(" ").normalize("NFKC").toLowerCase().replace(/\\s+/g, "");
+    return !term || target.includes(term);
+  });
+
+  if (!filtered.length) {
 
     rows.innerHTML = `
 
@@ -323,7 +334,7 @@ function renderRows() {
           colspan="6"
           class="empty"
         >
-          答案がありません。
+          ${answerList.length ? "検索条件に一致する答案がありません。" : "答案がありません。"}
         </td>
 
       </tr>
@@ -339,7 +350,7 @@ function renderRows() {
     "";
 
 
-  answerList.forEach(
+  filtered.forEach(
     answer => {
 
       rows.appendChild(

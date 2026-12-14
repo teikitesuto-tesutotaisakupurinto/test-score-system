@@ -2388,7 +2388,6 @@ async function enqueueOfflineMark(row){
 async function getOfflineMarks(){
   return withOfflineMarkStore("readonly",store=>{
     const req=store.getAll();
-    req.onsuccess=()=>{};
     return new Promise((resolve,reject)=>{
       req.onsuccess=()=>resolve(req.result||[]);
       req.onerror=()=>reject(req.error||new Error("未同期データを読み込めませんでした。"));

@@ -13,7 +13,7 @@ async function initializeClassDistribution(){
 }
 async function loadClassDistributionTests(){
  setCdMessage("テスト一覧を取得しています...");
- const {data,error}=await cdDb.from("tests").select("id,name,test_date,grade,class_name").order("test_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false});
+ const {data,error}=await cdDb.from("tests").select("id,name,test_date,grade,class_name").is("deleted_at",null).order("test_date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false});
  if(error)throw error;cdTests=data||[];
  const select=document.getElementById("testSelect");select.replaceChildren(new Option("テストを選択してください",""));
  cdTests.forEach(test=>select.add(new Option([test.name,test.grade,test.class_name].filter(Boolean).join(" / "),test.id)));

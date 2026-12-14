@@ -36,7 +36,7 @@ async function claimNext(){
  if(se)throw se;
  let imagePath=region?.image_path||a.original_file_path;
  let signedUrl=null;
- if(imagePath){const imageBucket=region?.image_path?"student-answers":"test-files";const {data:signed,error:signedError}=await DB.storage.from(imageBucket).createSignedUrl(imagePath,1800);if(!signedError)signedUrl=signed.signedUrl;}
+ if(imagePath){const {data:signed,error:signedError}=await DB.storage.from("test-files").createSignedUrl(imagePath,1800);if(!signedError)signedUrl=signed.signedUrl;}
  CURRENT=r;STAGE=r.status==="third_review"?"third":"second";MAX_POINTS=Number(b.points)||0;
  $("studentLabel").textContent=[student?.student_no,student?.name,student?.grade,student?.class_name].filter(Boolean).join(" / ")||"生徒情報";
  $("questionLabel").textContent=b.label||("大問 "+(b.major_no??"")+" / 小問 "+(b.minor_no??""));

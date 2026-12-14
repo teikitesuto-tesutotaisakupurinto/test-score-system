@@ -9,8 +9,7 @@
 html,body{margin:0;min-height:100%;font-family:Arial,"Noto Sans JP",sans-serif}
 body{min-height:100vh;background:linear-gradient(112deg,#063bbd 0%,#0879df 48%,#08b9ee 100%);color:#17334f}
 header{height:105px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 38px 0 28px;position:relative;z-index:2}
-.canva-brand{position:relative;width:200px;height:105px;overflow:hidden;flex:0 0 200px}
-.canva-brand iframe{position:absolute;width:100%;height:100%;inset:0;border:0;padding:0;margin:0}
+.brand-slot{width:200px;height:105px;flex:0 0 200px;display:flex;align-items:center;justify-content:flex-start}
 .system-brand{display:block;width:190px;height:auto;max-width:45vw;object-fit:contain}
 main{min-height:calc(100vh - 105px);display:flex;align-items:center;justify-content:center;padding:140px 24px 56px;text-align:center}
 .error-card{position:relative;width:min(500px,calc(100vw - 40px));min-height:168px;background:#fff;border-radius:7px;box-shadow:0 3px 5px rgba(0,0,0,.24);display:flex;align-items:center;justify-content:center;padding:48px 34px 38px}
@@ -18,8 +17,8 @@ main{min-height:calc(100vh - 105px);display:flex;align-items:center;justify-cont
 .message{font-size:clamp(22px,3.2vw,30px);font-weight:500;line-height:1.22;letter-spacing:.015em;color:#17334f}
 @media(max-width:600px){
  header{height:86px;padding:0 16px}
- .canva-brand{width:150px;height:79px;flex-basis:150px}
- .system-brand{width:145px}
+ .brand-slot{width:150px;height:79px;flex-basis:150px}
+.system-brand{width:145px}
  main{min-height:calc(100vh - 86px);padding:130px 16px 36px}
  .error-card{min-height:150px;padding:42px 20px 30px}
  .illustration{width:min(290px,82vw)}
@@ -28,14 +27,12 @@ main{min-height:calc(100vh - 105px);display:flex;align-items:center;justify-cont
 </head>
 <body>
 <header>
-  <div class="canva-brand">
-    <iframe loading="lazy" src="https://www.canva.com/design/DAHdq9eVSpI/CpIDyfXYBRVV1cZoexA3ww/view?embed" allowfullscreen="allowfullscreen" allow="fullscreen" title="Seedbox"></iframe>
-  </div>
-  <img class="system-brand" src="/404-logo.svg" alt="答案アップロードシステム">
+  <div class="brand-slot" aria-label="システムロゴ"></div>
+  <img class="system-brand" src="/test-score-system-header-logo.svg" alt="答案アップロードシステム">
 </header>
 <main>
   <section class="error-card" aria-labelledby="error-message">
-    <img class="illustration" src="/404-illustration.svg" alt="">
+    <img class="illustration" src="/test-score-system-404-illustration.svg" alt="">
     <div class="message" id="error-message">ページが見つかりません。<br>URLを確認してください。</div>
   </section>
 </main>

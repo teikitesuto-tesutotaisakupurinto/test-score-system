@@ -25,14 +25,14 @@
 .analysis-metric strong{display:block;margin-top:7px;font-size:25px;color:#243746;font-variant-numeric:tabular-nums}
 .analysis-chart-panel{background:#fff;border:1px solid #dce3e9;border-radius:8px;padding:18px}
 .analysis-chart-panel h2{font-size:16px;margin:0 0 15px}
-.analysis-chart{height:360px;position:relative}
+.analysis-chart{height:330px;position:relative}.analysis-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.analysis-charts .analysis-chart-panel{min-width:0}
 .analysis-table-wrap{overflow:auto;margin-top:16px;border:1px solid #e1e7ed;border-radius:8px}
 .analysis-table{width:100%;border-collapse:collapse;min-width:640px}
 .analysis-table th,.analysis-table td{padding:12px 14px;text-align:left;border-bottom:1px solid #edf0f3;font-size:13px}
 .analysis-table th{background:#f5f7f9;color:#475467;font-weight:600}
 .analysis-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:900px){.analysis-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.analysis-main{padding:18px 16px}}
-@media(max-width:560px){.analysis-fields{grid-template-columns:1fr}.analysis-results{grid-template-columns:1fr}.analysis-chart{height:290px}.analysis-panel{padding:16px}.analysis-tabs{gap:0}.analysis-tab{flex:1;padding:12px 8px}}
+@media(max-width:700px){.analysis-charts{grid-template-columns:1fr}}@media(max-width:560px){.analysis-fields{grid-template-columns:1fr}.analysis-results{grid-template-columns:1fr}.analysis-chart{height:290px}.analysis-panel{padding:16px}.analysis-tabs{gap:0}.analysis-tab{flex:1;padding:12px 8px}}
 </style>
 <script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
 </head>
@@ -78,7 +78,12 @@
    <article class="analysis-metric"><span>比較先 平均点</span><strong id="compareAverageB">—</strong></article>
    <article class="analysis-metric"><span>平均点の差</span><strong id="compareDifference">—</strong></article>
   </div>
-  <article class="analysis-chart-panel"><h2>2テストの成績比較</h2><div class="analysis-chart"><canvas id="compareChart"></canvas></div></article>
+  <div class="analysis-charts">
+   <article class="analysis-chart-panel"><h2>平均得点率の比較</h2><div class="analysis-chart"><canvas id="compareChart"></canvas></div></article>
+   <article class="analysis-chart-panel"><h2>得点分布の比較</h2><div class="analysis-chart"><canvas id="compareDistribution"></canvas></div></article>
+   <article class="analysis-chart-panel"><h2>学年・クラス別平均得点率</h2><div class="analysis-chart"><canvas id="compareClass"></canvas></div></article>
+   <article class="analysis-chart-panel"><h2>問題別正答率の比較</h2><div class="analysis-chart"><canvas id="compareQuestions"></canvas></div></article>
+  </div>
   <div class="analysis-table-wrap"><table class="analysis-table"><thead><tr><th>比較項目</th><th>比較元</th><th>比較先</th><th>差</th></tr></thead><tbody id="compareRows"></tbody></table></div>
  </section>
 </main>

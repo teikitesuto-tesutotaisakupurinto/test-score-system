@@ -14,7 +14,7 @@ async function trInit(){
   tr$("compareTestA").addEventListener("change",trLoadCompareSubjects);
   tr$("compareTestB").addEventListener("change",trLoadCompareSubjects);
   tr$("trendStart").addEventListener("change",trLoadTrendStudents);
-  tr$("trendEnd").addEventListener("change",trLoadTrendStudents);
+  tr$("trendEnd").addEventListener("change",trLoadTrendSubjects);tr$("trendEnd").addEventListener("change",trLoadTrendStudents);
   tr$("runTrend").addEventListener("click",trRunTrend);
   tr$("runCompare").addEventListener("click",trRunCompare);
   const {data,error}=await trDb.from("tests").select("id,name,test_date,grade,class_name,max_score").is("deleted_at",null).order("test_date",{ascending:true,nullsFirst:false});
@@ -80,7 +80,12 @@ async function trGetStats(testId,subjectName){
  const max=(boxes||[]).filter(b=>(b.box_role||"answer")==="answer"&&!["QR","氏名","生徒番号","小計","合計"].includes(b.label||"")).reduce((n,b)=>n+Number(b.points||0),0)||Number(test.max_score||0);
  const values=selected.map(a=>({studentId:a.student_id,score:scores.filter(s=>s.answer_sheet_id===a.id&&s.status==="marked").reduce((n,s)=>n+Number(s.score||0),0)}));
  const raw=values.map(x=>x.score),avg=raw.length?raw.reduce((a,b)=>a+b,0)/raw.length:0,sd=raw.length?Math.sqrt(raw.reduce((n,v)=>n+(v-avg)**2,0)/raw.length):0;
- return {test,subject,values,avg,sd,max,count:values.length,rate:max?avg/max*100:0,students:new Map(values.map(x=>[x.studentId,x.score]))};
+ let studentRows=[];
+ if(values.length){const ids=values.map(x=>x.studentId);for(let i=0;i<ids.length;i+=150){const {data,error}=await trDb.from("students").select("id,grade,class_name").in("id",ids.slice(i,i+150));if(error)throw error;studentRows.push(...(data||[]));}}
+ const studentInfo=new Map(studentRows.map(s=>[s.id,s]));
+ const classRates=new Map();
+ values.forEach(v=>{const s=studentInfo.get(v.studentId)||{},key=(s.grade||"学年未設定")+" / "+(s.class_name||"クラス未設定");if(!classRates.has(key))classRates.set(key,[]);classRates.get(key).push(max?v.score/max*100:0);});
+ return {test,subject,values,avg,sd,max,count:values.length,rate:max?avg/max*100:0,students:new Map(values.map(x=>[x.studentId,x.score])),classRates};
 }
 async function trRunTrend(){
  const start=tr$("trendStart").value,end=tr$("trendEnd").value,subject=tr$("trendSubject").value,student=tr$("trendStudent").value;
@@ -119,10 +124,25 @@ async function trRunCompare(){
    ["標準偏差",x.sd,y.sd,y.sd-x.sd,"点"]
   ];
   tr$("compareRows").replaceChildren();
-  rows.forEach(row=>{const tr=document.createElement("tr");row.forEach((v,i)=>{const td=document.createElement("td");td.textContent=i===0?v:(Number(v).toFixed(i===1?0:1)+(i===1?"":row[4]||""));if(i>0)td.className="num";tr.append(td);});tr$("compareRows").append(tr);});
+  rows.forEach(row=>{const tr=document.createElement("tr");const label=document.createElement("td");label.textContent=row[0];tr.append(label);for(let i=1;i<=3;i++){const td=document.createElement("td");td.className="num";td.textContent=Number(row[i]).toFixed(row[4]==="人"?0:1)+row[4];tr.append(td);}tr$("compareRows").append(tr);});
   trDraw("compareChart","bar",[trTestLabel(x.test),trTestLabel(y.test)],[{label:"平均得点率",data:[x.rate,y.rate],borderWidth:1}],true);
+  const bands=["0–9","10–19","20–29","30–39","40–49","50–59","60–69","70–79","80–89","90–100"];
+  const distribution=stats=>bands.map((_,i)=>stats.values.filter(v=>{const p=stats.max?v.score/stats.max*100:0;return p>=i*10&&(i===9?p<=100:p<(i+1)*10);}).length);
+  trDraw("compareDistribution","bar",bands,[{label:x.test.name,data:distribution(x)},{label:y.test.name,data:distribution(y)}],false);
+  const classKeys=[...new Set([...x.classRates.keys(),...y.classRates.keys()])];
+  const classAvg=stats=>classKeys.map(k=>{const a=stats.classRates.get(k)||[];return a.length?a.reduce((m,v)=>m+v,0)/a.length:null;});
+  trDraw("compareClass","bar",classKeys,[{label:x.test.name,data:classAvg(x)},{label:y.test.name,data:classAvg(y)}],true);
+  const [qa,qb]=await Promise.all([trQuestionAccuracy(x),trQuestionAccuracy(y)]);
+  const qkeys=[...new Set([...qa.map(r=>r.key),...qb.map(r=>r.key)])];
+  const qdata=rows=>qkeys.map(k=>{const r=rows.find(v=>v.key===k);return r? r.rate:null;});
+  trDraw("compareQuestions","bar",qkeys,[{label:x.test.name,data:qdata(qa)},{label:y.test.name,data:qdata(qb)}],true);
   tr$("compareResults").hidden=false;tr$("trendResults").hidden=true;trMessage("選択した2つのテストの比較が完了しました。");
  }catch(e){trMessage(e.message,true);}finally{tr$("runCompare").disabled=false;}
+}
+async function trQuestionAccuracy(stats){
+ const {data,error}=await trDb.rpc("get_test_question_accuracy",{p_test_id:stats.test.id,p_subject_id:stats.subject.id});
+ if(error)throw error;
+ return (data||[]).map(r=>({key:String(r.question_label||r.question_no||"問題"),rate:r.correct_rate==null?null:Number(r.correct_rate)}));
 }
 function trDraw(id,type,labels,datasets,percent){
  const canvas=tr$(id);if(!canvas||!window.Chart)return;

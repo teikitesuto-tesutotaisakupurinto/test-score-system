@@ -38,7 +38,7 @@ async function claimNext(){
  if(imagePath){const {data:signed,error:signedError}=await DB.storage.from("student-answers").createSignedUrl(imagePath,1800);if(!signedError)signedUrl=signed.signedUrl;}
  CURRENT=r;STAGE=r.status==="third_review"?"third":"second";MAX_POINTS=Number(b.points)||0;
  $("studentLabel").textContent=[student?.student_no,student?.name,student?.grade,student?.class_name].filter(Boolean).join(" / ")||"生徒情報";
- $("questionLabel").textContent=b.label||[b.major_no,b.minor_no].filter(x=>x!==null&&x!==undefined).join("（");
+ $("questionLabel").textContent=b.label||("大問 "+(b.major_no??"")+" / 小問 "+(b.minor_no??""));
  $("stageLabel").textContent=STAGE==="second"?"二次確認":"第三者確認";
  $("priorScores").textContent=STAGE==="second"?"一次採点："+r.primary_score+"点":"一次採点："+r.primary_score+"点　／　二次採点："+r.secondary_score+"点";
  $("maxPoints").textContent="配点："+MAX_POINTS+"点";

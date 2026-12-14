@@ -207,11 +207,12 @@ async function exportReportsPdf(){
   };
   const drawRadar=(p,items)=>{
    const cx=215,cy=350,r=66,n=items.length;
-   if(n<3){drawText(p,"3教科以上の採点済みデータがある場合に表示します。",65,350,8,C.muted,300);return;}
-   const angle=k=>-Math.PI/2+2*Math.PI*k/n;
+   if(n<2){drawText(p,"教科別データが2教科以上あると表示できます。",65,350,8,C.muted,300);return;}
+   const angle=k=>n===2?[-Math.PI/2,0][k]:-Math.PI/2+2*Math.PI*k/n;
    for(let level=20;level<=100;level+=20){
     const rr=r*level/100,pts=items.map((_,k)=>[cx+Math.cos(angle(k))*rr,cy+Math.sin(angle(k))*rr]);
-    for(let k=0;k<n;k++)rule(p,pts[k][0],pts[k][1],pts[(k+1)%n][0],pts[(k+1)%n][1],C.grid,.55);
+    if(n===2){rule(p,cx-rr,cy,cx+rr,cy,C.grid,.55);rule(p,cx,cy-rr,cx,cy+rr,C.grid,.55);}
+    else for(let k=0;k<n;k++)rule(p,pts[k][0],pts[k][1],pts[(k+1)%n][0],pts[(k+1)%n][1],C.grid,.55);
     drawText(p,level+"%",cx+3,cy+rr-2,5.5,C.muted);
    }
    items.forEach((item,k)=>{
@@ -222,10 +223,10 @@ async function exportReportsPdf(){
    });
    const series=[{key:"studentRate",color:C.blue},{key:"cohortRate",color:C.teal}];
    series.forEach(s=>{
-    if(s.key==="cohortRate"&&!items.every(x=>x.cohortRate!==null))return;
     const pts=items.map((item,k)=>{const v=Math.max(0,Math.min(100,Number(item[s.key]??0))),a=angle(k);return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];});
-    for(let k=0;k<pts.length;k++)rule(p,pts[k][0],pts[k][1],pts[(k+1)%pts.length][0],pts[(k+1)%pts.length][1],s.color,2);
-    pts.forEach(q=>dot(p,q[0],q[1],2.4,s.color));
+    for(let k=0;k<pts.length;k++){if(k<pts.length-1)rule(p,pts[k][0],pts[k][1],pts[k+1][0],pts[k+1][1],s.color,2);}
+    if(n>=3)rule(p,pts[pts.length-1][0],pts[pts.length-1][1],pts[0][0],pts[0][1],s.color,2);
+    pts.forEach(q=>dot(p,q[0],q[1],2.8,s.color));
    });
    rect(p,120,269,9,3,C.blue);drawText(p,"本人",134,267,6.5,C.blue);
    rect(p,178,269,9,3,C.teal);drawText(p,"受験者平均",192,267,6.5,C.teal);

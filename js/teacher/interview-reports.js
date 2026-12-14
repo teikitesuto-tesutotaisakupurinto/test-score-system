@@ -86,15 +86,37 @@ function buildReport(s,i,from,to){
  const dates=[...new Set(rows.map(r=>r.test.test_date))];
  const rate=max?total/max*100:null;
  const subjectRows=[...new Set(rows.map(r=>r.subject))].map(name=>{const rs=rows.filter(r=>r.subject===name);const p=rs.reduce((n,r)=>n+r.score,0),m=rs.reduce((n,r)=>n+r.max,0);return {name,score:p,max:m,rate:m?p/m*100:null};});
- return '<article class="report-page"><div class="report-head"><h2>成績面談資料</h2><span>作成日 '+new Date().toLocaleDateString("ja-JP")+'</span></div><div class="student-meta"><strong>'+esc(s.name)+'</strong><span>学年：'+esc(s.grade||"—")+'</span><span>クラス：'+esc(s.class_name||"—")+'</span><span>生徒番号：'+esc(s.student_no||"—")+'</span><span>対象期間：'+esc(from||"全期間")+' ～ '+esc(to||"現在")+'</span></div><div class="kpis"><div class="kpi"><small>受験テスト・教科数</small><strong>'+rows.length+'</strong></div><div class="kpi"><small>合計得点</small><strong>'+fmt(total)+' / '+fmt(max)+'</strong></div><div class="kpi"><small>平均得点率</small><strong>'+(rate===null?"—":rate.toFixed(1)+"%")+'</strong></div><div class="kpi"><small>受験テスト数</small><strong>'+dates.length+'</strong></div></div><div class="report-charts"><div class="chart-panel"><h3>成績推移（得点率）</h3><canvas id="trend-'+i+'"></canvas></div><div class="chart-panel"><h3>教科別得点率</h3><canvas id="subjects-'+i+'"></canvas></div></div><table class="report-table"><thead><tr><th>実施日</th><th>テスト</th><th>教科</th><th>得点</th><th>満点</th><th>得点率</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.test.test_date)+'</td><td>'+esc(r.test.name)+'</td><td>'+esc(r.subject)+'</td><td>'+fmt(r.score)+'</td><td>'+fmt(r.max)+'</td><td>'+(r.rate===null?"—":r.rate.toFixed(1)+"%")+'</td></tr>').join("")+'</tbody></table>'+(rows.length?"":'<div class="empty">対象期間内に採点済み・公開済みの成績データがありません。</div>')+'</article>';
+ return '<article class="report-page"><div class="report-head"><h2>成績面談資料</h2><span>作成日 '+new Date().toLocaleDateString("ja-JP")+'</span></div><div class="student-meta"><strong>'+esc(s.name)+'</strong><span>学年：'+esc(s.grade||"—")+'</span><span>クラス：'+esc(s.class_name||"—")+'</span><span>生徒番号：'+esc(s.student_no||"—")+'</span><span>対象期間：'+esc(from||"全期間")+' ～ '+esc(to||"現在")+'</span></div><div class="report-charts"><div class="chart-panel"><h3>成績推移（得点率）</h3><canvas id="trend-'+i+'"></canvas></div><div class="chart-panel"><h3>教科別平均得点率（本人・テスト平均）</h3><canvas id="subjects-'+i+'"></canvas></div></div><table class="report-table"><thead><tr><th>実施日</th><th>テスト</th><th>教科</th><th>得点</th><th>満点</th><th>得点率</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.test.test_date)+'</td><td>'+esc(r.test.name)+'</td><td>'+esc(r.subject)+'</td><td>'+fmt(r.score)+'</td><td>'+fmt(r.max)+'</td><td>'+(r.rate===null?"—":r.rate.toFixed(1)+"%")+'</td></tr>').join("")+'</tbody></table>'+(rows.length?"":'<div class="empty">対象期間内に採点済み・公開済みの成績データがありません。</div>')+'</article>';
 }
 function drawCharts(s,i,from,to){
  const rows=getStudentData(s,from,to),trend=document.getElementById("trend-"+i),sub=document.getElementById("subjects-"+i);
  if(!trend||!sub||!window.Chart)return;
  const labels=rows.map(r=>r.test.test_date+" "+r.subject);
  charts.push(new Chart(trend,{type:"line",data:{labels,datasets:[{label:"得点率",data:rows.map(r=>r.rate),borderColor:"#2563eb",backgroundColor:"rgba(37,99,235,.12)",tension:.25,spanGaps:true}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{min:0,max:100,ticks:{callback:v=>v+"%"}}},plugins:{legend:{display:false}}}}));
- const agg=[...new Set(rows.map(r=>r.subject))].map(name=>{const rs=rows.filter(r=>r.subject===name),m=rs.reduce((n,r)=>n+r.max,0),p=rs.reduce((n,r)=>n+r.score,0);return {name,rate:m?p/m*100:0};});
- charts.push(new Chart(sub,{type:"bar",data:{labels:agg.map(x=>x.name),datasets:[{label:"得点率",data:agg.map(x=>x.rate),backgroundColor:"#0f766e"}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:"y",scales:{x:{min:0,max:100,ticks:{callback:v=>v+"%"}}},plugins:{legend:{display:false}}}}));
+ const names=[...new Set(rows.map(r=>r.subject))];
+ const studentAverages=names.map(name=>{
+  const rs=rows.filter(r=>r.subject===name&&r.rate!==null);
+  return rs.length?rs.reduce((n,r)=>n+r.rate,0)/rs.length:null;
+ });
+ // 各テスト・各教科の受験者平均得点率を先に算出し、そのテスト平均をさらに平均する。
+ const testAverages=names.map(name=>{
+  const testIds=[...new Set(rows.filter(r=>r.subject===name).map(r=>r.test.id))];
+  const perTest=testIds.map(testId=>{
+   const candidates=answerRows.filter(a=>a.test_id===testId&&a.subject_id===subjects.find(x=>x.subject_name===name&&x.test_id===testId)?.id&&["marked","published"].includes(a.status));
+   const rates=candidates.map(a=>{
+    const scores=scoreRows.filter(x=>x.answer_sheet_id===a.id&&x.status!=="unmarked");
+    const score=scores.reduce((n,x)=>n+Number(x.score||0),0);
+    const max=boxRows.filter(b=>b.test_id===a.test_id&&b.subject_id===a.subject_id&&["answer","minor"].includes(b.box_role||"answer")&&!["小計","合計","QR","氏名","生徒番号"].includes(b.label)).reduce((n,b)=>n+Number(b.points||0),0)||Number(tests.find(t=>t.id===a.test_id)?.max_score||0);
+    return max>0?score/max*100:null;
+   }).filter(v=>v!==null);
+   return rates.length?rates.reduce((n,v)=>n+v,0)/rates.length:null;
+  }).filter(v=>v!==null);
+  return perTest.length?perTest.reduce((n,v)=>n+v,0)/perTest.length:null;
+ });
+ charts.push(new Chart(sub,{type:"radar",data:{labels:names,datasets:[
+  {label:"本人のテスト平均",data:studentAverages,borderColor:"#2563eb",backgroundColor:"rgba(37,99,235,.18)",pointBackgroundColor:"#2563eb"},
+  {label:"各テストの受験者平均の平均",data:testAverages,borderColor:"#0f766e",backgroundColor:"rgba(15,118,110,.12)",pointBackgroundColor:"#0f766e"}
+ ]},options:{responsive:true,maintainAspectRatio:false,scales:{r:{min:0,max:100,ticks:{stepSize:20,callback:v=>v+"%"},pointLabels:{font:{size:12}}}},plugins:{legend:{display:true,position:"bottom"}}}}));
 }
 function fmt(v){return Number(v||0).toLocaleString("ja-JP",{maximumFractionDigits:1});}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}

@@ -39,30 +39,7 @@ let currentTeacherId = null;
    DOM
 ========================================================= */
 
-const testSelect =
-  document.getElementById(
-    "testSelect"
-  );
-
-
-
-const startButton =
-  document.getElementById(
-    "startButton"
-  );
-const testDetailsButton = document.getElementById("testDetailsButton");
-
-
-const statusElement =
-  document.getElementById(
-    "status"
-  );
-
-
-const testList =
-  document.getElementById(
-    "testList"
-  );
+const testList = document.getElementById("testList");
 
 
 /* =========================================================
@@ -148,30 +125,6 @@ async function initializeMarkingIndex() {
 
 function setupEvents() {
 
-  testSelect?.addEventListener(
-    "change",
-    () => {
-
-      selectedTestId = testSelect.value || null;
-      updateStartButton();
-      updateTestDetailsButton();
-
-      renderStatus();
-
-    }
-  );
-
-
-  testDetailsButton?.addEventListener("click", event => {
-    if (!selectedTestId) { event.preventDefault(); return; }
-    testDetailsButton.href = "/teacher/tests/edit?test=" + encodeURIComponent(selectedTestId);
-  });
-
-  startButton?.addEventListener(
-    "click",
-    startMarking
-  );
-
 
   document
     .getElementById(
@@ -209,14 +162,6 @@ async function loadTests() {
   }
   // 採点中・完了・公開済みを含む全テストを表示する。
   tests = allTests;
-  testSelect.innerHTML = `
-    <option value="">テストを選択してください</option>
-    ${tests.map(test => `
-      <option value="${escapeHtml(test.id)}">${escapeHtml([
-        test.name, test.subject, test.grade, test.class_name
-      ].filter(value => value !== null && value !== undefined && String(value).trim() !== "").join(" / "))}</option>
-    `).join("")}
-  `;
   renderTestList();
 }
 
@@ -259,28 +204,7 @@ function selectFromUrl() {
   }
 
 
-  selectedTestId =
-    requested;
-
-
-  testSelect.value =
-    requested;
-
-
-  updateStartButton();
-  updateTestDetailsButton();
-
-  renderStatus();
-
-
-  /*
-   * test指定で直接来た場合は
-   * そのまま採点開始。
-   *
-   * 「テストを選択してください」の画面を
-   * もう一度出さない。
-   */
-
+  selectedTestId = requested;
   startMarking();
 
 }
@@ -291,280 +215,34 @@ function selectFromUrl() {
 ========================================================= */
 
 function renderTestList() {
-
-  if (!testList) {
-
-    return;
-
-  }
-
-
+  if (!testList) return;
   if (!tests.length) {
-
-    testList.innerHTML = `
-
-      <div
-        style="
-          padding:25px;
-          background:#fff;
-          border:1px solid #d0d6dc;
-          color:#777;
-        "
-      >
-        テストがありません。
-      </div>
-
-    `;
-
+    testList.innerHTML = '<div style="padding:25px;background:#fff;border:1px solid #d0d6dc;color:#777">表示できるテストがありません。</div>';
     return;
-
   }
-
-
-  testList.innerHTML =
-    tests
-      .map(
-        test => `
-
-          <div class="test-row">
-
-
-            <div class="test-row-info">
-
-
-              <div class="test-row-name">
-
-                ${escapeHtml(
-                  test.name
-                )}
-
-              </div>
-
-
-              <div class="test-row-meta">
-
-                ${
-                  [
-                    test.subject,
-                    test.grade,
-                    test.class_name
-                  ]
-                    .filter(
-                      value =>
-                        value !== null &&
-                        value !== undefined &&
-                        String(
-                          value
-                        ).trim() !== ""
-                    )
-                    .map(
-                      value =>
-                        escapeHtml(
-                          value
-                        )
-                    )
-                    .join(
-                      " / "
-                    )
-                }
-
-              </div>
-
-
-            </div>
-
-
-            <div class="test-row-actions"><a class="btn" href="/teacher/tests/edit?test=${encodeURIComponent(test.id)}">テスト設定</a><a class="btn" href="/teacher/tests/pages?test=${encodeURIComponent(test.id)}">枠設定</a><a class="btn" href="/teacher/tests/points?test=${encodeURIComponent(test.id)}">配点設定</a><a class="btn btn-primary" href="/teacher/marking/mark?test=${encodeURIComponent(test.id)}&subject=all">全教科を採点</a></div>
-
-
-          </div>
-
-        `
-      )
-      .join("");
-
-
+  const own = tests.filter(test => test.created_by === currentTeacherId);
+  const shared = tests.filter(test => test.created_by !== currentTeacherId && test.shared_marking_enabled === true);
+  const renderGroup = (title, items, sharedMode) => {
+    if (!items.length) return "";
+    return `<section style="margin-top:18px">
+      <h2 style="font-size:16px;margin:0 0 9px;color:#334155">${title}</h2>
+      <div style="display:grid;gap:8px">${items.map(test => {
+        const meta = [test.subject,test.grade,test.class_name].filter(Boolean).map(escapeHtml).join(" / ");
+        return `<button type="button" class="test-row" data-open-test="${escapeHtml(test.id)}" style="width:100%;text-align:left;cursor:pointer;font:inherit">
+          <span class="test-row-info"><span class="test-row-name" style="display:block">${escapeHtml(test.name)}</span>
+          <span class="test-row-meta">${meta || "詳細情報なし"}${sharedMode ? " ・ みんなで採点" : ""}</span></span>
+          <span style="color:#2563eb;font-weight:700;white-space:nowrap">採点する →</span>
+        </button>`;
+      }).join("")}</div>
+    </section>`;
+  };
+  testList.innerHTML = renderGroup("自分が作成したテスト", own, false) +
+    renderGroup("みんなで採点モード", shared, true);
+  testList.querySelectorAll("[data-open-test]").forEach(button => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.openTest;
+      location.href = "/teacher/marking/mark?test=" + encodeURIComponent(id) + "&subject=all";
+    });
+  });
 }
 
-
-/* =========================================================
-   START
-========================================================= */
-
-function startMarking() {
-
-  if (!selectedTestId) {
-
-    showError(
-      "テストを選択してください。"
-    );
-
-    return;
-
-  }
-
-
-
-  /*
-   * 答案選択画面には行かない。
-   */
-
-  location.href =
-    `/teacher/marking/mark?test=${encodeURIComponent(selectedTestId)}&subject=all`;
-
-}
-
-
-/* =========================================================
-   BUTTON
-========================================================= */
-
-function updateTestDetailsButton() {
-  if (!testDetailsButton) return;
-  const enabled = Boolean(selectedTestId);
-  testDetailsButton.href = enabled ? "/teacher/tests/edit?test=" + encodeURIComponent(selectedTestId) : "/teacher/tests/edit";
-  testDetailsButton.setAttribute("aria-disabled", String(!enabled));
-  testDetailsButton.style.pointerEvents = enabled ? "auto" : "none";
-  testDetailsButton.style.opacity = enabled ? "1" : ".5";
-}
-
-function updateStartButton() {
-
-  if (!startButton) {
-
-    return;
-
-  }
-
-
-  startButton.disabled = !selectedTestId;
-
-}
-
-
-/* =========================================================
-   STATUS
-========================================================= */
-
-function renderStatus() {
-
-  if (!statusElement) {
-
-    return;
-
-  }
-
-
-  if (!selectedTestId) {
-
-    statusElement.textContent =
-      "テストを選択してください。";
-
-    statusElement.className =
-      "marking-status";
-
-    return;
-
-  }
-
-
-  const test =
-    tests.find(
-      item =>
-        item.id ===
-        selectedTestId
-    );
-
-
-  if (!test) {
-
-    return;
-
-  }
-
-
-  statusElement.textContent =
-    [
-      test.name,
-      test.subject,
-      test.grade
-    ]
-      .filter(
-        value =>
-          value !== null &&
-          value !== undefined &&
-          String(
-            value
-          ).trim() !== ""
-      )
-      .join(
-        " / "
-      ) +
-      " を採点します。";
-
-
-  statusElement.className =
-    "marking-status";
-
-}
-
-
-/* =========================================================
-   ERROR
-========================================================= */
-
-function showError(
-  text
-) {
-
-  if (!statusElement) {
-
-    return;
-
-  }
-
-
-  statusElement.textContent =
-    text;
-
-
-  statusElement.className =
-    "marking-status error";
-
-}
-
-
-/* =========================================================
-   ESCAPE
-========================================================= */
-
-function escapeHtml(
-  value
-) {
-
-  return String(
-    value ??
-    ""
-  )
-    .replaceAll(
-      "&",
-      "&amp;"
-    )
-    .replaceAll(
-      "<",
-      "&lt;"
-    )
-    .replaceAll(
-      ">",
-      "&gt;"
-    )
-    .replaceAll(
-      '"',
-      "&quot;"
-    )
-    .replaceAll(
-      "'",
-      "&#039;"
-    );
-
-}

@@ -238,6 +238,7 @@ async function initialize() {
 
 
     await loadEverything();
+    await syncOfflineMarks();
 
 
   } catch (error) {
@@ -2441,6 +2442,8 @@ async function saveCardScore(
 
 
   if(!navigator.onLine){
+    saving=true;
+    try{
     const pendingMarks=buildMarksForAnswerQuestion(answer,question);
     await enqueueOfflineMark({answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,score:value,marks:pendingMarks});
     const existing=findScore(answer.id,question.id);
@@ -2450,6 +2453,8 @@ async function saveCardScore(
     numericBuffer="";updateProgress();updateAllCardTotals();
     if(autoNext)await moveToNextAnswer();
     setStatus("オフライン保存しました。接続回復時に自動同期します。");
+    }catch(offlineError){setStatus(offlineError.message||"端末への保存に失敗しました。",true);}
+    finally{saving=false;}
     return;
   }
   try {

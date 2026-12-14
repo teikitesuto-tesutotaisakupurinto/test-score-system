@@ -1,5 +1,5 @@
 "use strict";
-let DB=null, students=[], tests=[], subjects=[], answerRows=[], scoreRows=[], boxRows=[];
+let DB=null, students=[], tests=[], subjects=[], answerRows=[], scoreRows=[], boxRows=[], academicYears=[];
 let selectedStudentIds=new Set(), charts=[];
 const $=id=>document.getElementById(id);
 document.addEventListener("DOMContentLoaded",init);
@@ -23,6 +23,7 @@ async function allRows(query){let out=[];for(let from=0;;from+=1000){const {data
 async function loadData(){
  students=await allRows((a,b)=>DB.from("students").select("id,student_no,name,grade,class_name,active").eq("active",true).order("student_no").range(a,b));
  tests=await allRows((a,b)=>DB.from("tests").select("id,name,test_date,grade,class_name,max_score,status,results_published,academic_year_id").order("test_date",{ascending:true}).range(a,b));
+ const years=await DB.from("academic_years").select("id,name,start_date,end_date").order("start_date");if(years.error)throw years.error;academicYears=years.data||[];
  const ids=tests.map(t=>t.id);if(!ids.length)return;
  for(let i=0;i<ids.length;i+=150){
   const chunk=ids.slice(i,i+150);

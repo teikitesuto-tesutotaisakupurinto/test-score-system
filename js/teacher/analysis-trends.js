@@ -68,7 +68,7 @@ async function trLoadTrendStudents(){
 async function trGetStats(testId,subjectName){
  const test=trTests.find(t=>t.id===testId);if(!test)throw new Error("テストが見つかりません。");
  const subjects=await trSubjectsFor(testId),subject=subjects.find(s=>s.subject_name===subjectName);
- if(!subject)throw new Error(test.name+" に同じ教科がありません。");
+ if(!subject)return {test,subject:null,values:[],avg:0,sd:0,max:0,count:0,rate:null,students:new Map()};
  const {data:answers,error:ae}=await trDb.from("answer_sheets").select("id,test_id,student_id,subject_id,status,created_at").eq("test_id",testId).eq("subject_id",subject.id).not("student_id","is",null).in("status",["marked","published"]);
  if(ae)throw ae;
  const latest=new Map();
@@ -120,7 +120,7 @@ async function trRunCompare(){
   ];
   tr$("compareRows").replaceChildren();
   rows.forEach(row=>{const tr=document.createElement("tr");row.forEach((v,i)=>{const td=document.createElement("td");td.textContent=i===0?v:(Number(v).toFixed(i===1?0:1)+(i===1?"":row[4]||""));if(i>0)td.className="num";tr.append(td);});tr$("compareRows").append(tr);});
-  trDraw("compareChart","bar",[trTestLabel(x.test),trTestLabel(y.test)],[{label:"平均得点率",data:[x.rate,y.rate],borderWidth:1},{label:"平均偏差値",data:[x.sd?50:50,y.sd?50:50],borderWidth:1}],false);
+  trDraw("compareChart","bar",[trTestLabel(x.test),trTestLabel(y.test)],[{label:"平均得点率",data:[x.rate,y.rate],borderWidth:1}],true);
   tr$("compareResults").hidden=false;tr$("trendResults").hidden=true;trMessage("選択した2つのテストの比較が完了しました。");
  }catch(e){trMessage(e.message,true);}finally{tr$("runCompare").disabled=false;}
 }

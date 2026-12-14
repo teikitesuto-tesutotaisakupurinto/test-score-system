@@ -168,49 +168,219 @@ function drawTrendVector(svg,rows){
 function fmt(v){return Number(v||0).toLocaleString("ja-JP",{maximumFractionDigits:1});}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function exportReportsPdf(){
- const button=$("printReports");if(!selectedStudentIds.size)return;
+ const button=$("printReports");
+ if(!selectedStudentIds.size)return;
  const old=button.textContent;button.disabled=true;button.textContent="PDFを作成中…";
  try{
   if(!window.PDFLib||!window.fontkit)throw new Error("PDF生成ライブラリを読み込めません。");
-  const PDFLib=window.PDFLib,doc=await PDFLib.PDFDocument.create();
-  doc.setTitle("生徒別面談資料");doc.setAuthor("テスト成績システム");doc.registerFontkit(window.fontkit);
-  const fontResponse=await fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf",{mode:"cors",cache:"force-cache"});
-  if(!fontResponse.ok)throw new Error("日本語フォントを取得できません。通信を確認してください。");
-  const font=await doc.embedFont(new Uint8Array(await fontResponse.arrayBuffer()),{subset:true});
-  const rgb=PDFLib.rgb,W=842,H=595,ink=rgb(.09,.15,.21),muted=rgb(.38,.45,.53),blue=rgb(.09,.35,.58),teal=rgb(.05,.46,.43),grid=rgb(.82,.87,.91),pale=rgb(.94,.96,.98);
-  const txt=(p,s,x,y,z,c)=>{if(s!==null&&s!==undefined&&String(s)!=="")p.drawText(String(s),{x,y,size:z||9,font,color:c||ink,maxWidth:W-x-28,lineHeight:(z||9)*1.25});};
-  const line=(p,x1,y1,x2,y2,c,t)=>p.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},color:c||grid,thickness:t||1});
-  const circle=(p,x,y,r,c)=>p.drawCircle({x,y,size:r,color:c});
-  const polygon=(p,pts,c,t)=>{for(let k=0;k<pts.length;k++)line(p,pts[k][0],pts[k][1],pts[(k+1)%pts.length][0],pts[(k+1)%pts.length][1],c,t);};
-  const selected=students.filter(s=>selectedStudentIds.has(s.id)),from=$("dateFrom").value,to=$("dateTo").value;
+  const L=window.PDFLib,doc=await L.PDFDocument.create();
+  doc.setTitle("生徒別面談資料");doc.setAuthor("テスト成績システム");doc.setSubject("学習状況・教科別成績・年度学年比較");
+  doc.registerFontkit(window.fontkit);
+  const response=await fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf",{mode:"cors",cache:"force-cache"});
+  if(!response.ok)throw new Error("日本語フォントを取得できません。通信を確認してください。");
+  const font=await doc.embedFont(new Uint8Array(await response.arrayBuffer()),{subset:true});
+  const C={ink:L.rgb(.10,.15,.21),muted:L.rgb(.38,.45,.53),blue:L.rgb(.09,.35,.58),teal:L.rgb(.05,.46,.43),grid:L.rgb(.82,.87,.91),pale:L.rgb(.94,.96,.98),white:L.rgb(1,1,1),orange:L.rgb(.72,.36,.12),red:L.rgb(.68,.20,.20)};
+  const W=842,H=595,M=30;
+  const text=(p,value,x,y,size=8,color=C.ink,maxWidth=0)=>{
+   const s=String(value??"");if(!s)return;
+   const opts={x,y,size,font,color};
+   if(maxWidth>0)opts.maxWidth=maxWidth;
+   p.drawText(s,opts);
+  };
+  const rule=(p,x1,y1,x2,y2,color=C.grid,width=.7)=>p.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},color,thickness:width});
+  const rect=(p,x,y,w,h,fill,border=null)=>p.drawRectangle({x,y,width:w,height:h,color:fill,borderColor:border||fill,borderWidth:border?.4:0});
+  const dot=(p,x,y,r,color)=>p.drawCircle({x,y,size:r,color});
+  const label=(p,s,x,y)=>text(p,s,x,y,7,C.muted);
+  const fit=(s,max,size)=>{let v=String(s??"");while(v&&font.widthOfTextAtSize(v,size)>max)v=v.slice(0,-1);return v===String(s??"")?v:(v.length?v+"…":"…");};
+  const wrap=(value,maxWidth,size)=>{
+   const words=Array.from(String(value??""));const lines=[];let lineText="";
+   for(const ch of words){if(lineText&&font.widthOfTextAtSize(lineText+ch,size)>maxWidth){lines.push(lineText);lineText=ch;}else lineText+=ch;}
+   if(lineText)lines.push(lineText);return lines.length?lines:["—"];
+  };
+  const header=(p,student,pageLabel,from,to)=>{
+   text(p,"生徒別 面談資料",M,562,10,C.blue);
+   text(p,pageLabel,690,562,8,C.muted,120);
+   text(p,"学習状況・成績分析",M,535,21,C.ink);
+   text(p,"作成日 "+new Date().toLocaleDateString("ja-JP"),690,542,7,C.muted,120);
+   rule(p,M,523,W-M,523,C.blue,2);
+   rect(p,M,486,W-2*M,27,C.pale);
+   text(p,student.name,M+12,495,13,C.ink,150);
+   text(p,(student.grade||"学年未設定")+"　"+(student.class_name||"クラス未設定")+"　生徒番号 "+(student.student_no||"—"),M+180,496,8,C.muted,420);
+   text(p,"対象期間："+(from||"全期間")+" ～ "+(to||"現在"),W-250,496,7,C.muted,210);
+  };
+  const footer=(p,student,pageNo,total)=>{
+   rule(p,M,25,W-M,25,C.grid,.6);
+   text(p,"採点・公開済みの成績データに基づく資料です。",M,13,6.5,C.muted);
+   text(p,student.name+"　"+pageNo+" / "+total,W-170,13,6.5,C.muted,140);
+  };
+  const getTestGroups=rows=>{
+   const map=new Map();
+   rows.forEach(row=>{
+    const id=row.test.id;
+    if(!map.has(id))map.set(id,{test:row.test,student:[],cohort:[]});
+    const g=map.get(id);
+    if(row.rate!==null&&Number.isFinite(row.rate))g.student.push(row.rate);
+    const av=getCohortAverage(row.test.id,row.subjectId);
+    if(av!==null&&Number.isFinite(av))g.cohort.push(av);
+   });
+   return [...map.values()].sort((a,b)=>String(a.test.test_date||"").localeCompare(String(b.test.test_date||"")));
+  };
+  const groupAcademic=rows=>{
+   const map=new Map();
+   rows.forEach(row=>{
+    const yid=row.test.academic_year_id||"__none__";
+    const grade=row.test.grade||"学年未設定";
+    const key=yid+"|"+grade;
+    if(!map.has(key))map.set(key,{year:academicYears.find(y=>y.id===yid)?.name||"年度未設定",grade,count:new Set(),subjects:new Map()});
+    const g=map.get(key);g.count.add(row.test.id);
+    if(row.rate!==null){if(!g.subjects.has(row.subject))g.subjects.set(row.subject,[]);g.subjects.get(row.subject).push(row.rate);}
+   });
+   return [...map.values()];
+  };
+  const selected=students.filter(s=>selectedStudentIds.has(s.id));
+  const from=$("dateFrom").value,to=$("dateTo").value;
   for(const student of selected){
-   const rows=getStudentData(student,from,to),summary=subjectSummary(rows).filter(x=>x.studentRate!==null),p=doc.addPage([W,H]);
-   txt(p,"保護者面談用 成績レポート",32,558,10,blue);txt(p,"学習状況・成績推移",32,529,22,ink);txt(p,"作成日 "+new Date().toLocaleDateString("ja-JP"),690,558,8,muted);line(p,32,516,810,516,blue,2);
-   p.drawRectangle({x:32,y:477,width:778,height:27,color:pale});txt(p,student.name,44,486,14,ink);txt(p,(student.grade||"学年未設定")+"　"+(student.class_name||"クラス未設定")+"　生徒番号 "+(student.student_no||"—"),180,487,9,muted);
-   txt(p,"教科別バランス（得点率）",42,451,11,blue);
-   const cx=218,cy=344,r=92,n=summary.length,ang=k=>-Math.PI/2+2*Math.PI*k/n;
+   const rows=getStudentData(student,from,to);
+   const summary=subjectSummary(rows).filter(x=>x.studentRate!==null);
+   const testGroups=getTestGroups(rows);
+   const academic=groupAcademic(rows);
+   const pages=[];
+   const first=doc.addPage([W,H]);pages.push(first);
+   header(first,student,"総合分析",from,to);
+   const valid=rows.filter(r=>r.rate!==null&&Number.isFinite(r.rate));
+   const avg=valid.length?valid.reduce((n,r)=>n+r.rate,0)/valid.length:null;
+   const latest=testGroups.slice(-1)[0],previous=testGroups.slice(-2,-1)[0];
+   const latestRate=latest?.student.length?latest.student.reduce((a,b)=>a+b,0)/latest.student.length:null;
+   const previousRate=previous?.student.length?previous.student.reduce((a,b)=>a+b,0)/previous.student.length:null;
+   const kpis=[
+    ["平均得点率",avg===null?"—":avg.toFixed(1)+"%"],
+    ["受験テスト数",String(testGroups.length)+"回"],
+    ["採点済み教科記録",String(valid.length)+"件"],
+    ["直近の変化",latestRate===null?"—":previousRate===null?"比較対象なし":(latestRate-previousRate>=0?"+":"")+(latestRate-previousRate).toFixed(1)+"pt"]
+   ];
+   const kw=(W-2*M-18)/4;
+   kpis.forEach((k,i)=>{const x=M+i*(kw+6);rect(first,x,450,kw,28,C.pale);text(first,k[0],x+8,466,6.5,C.muted);text(first,k[1],x+8,455,11, i===3&&latestRate!==null&&previousRate!==null?(latestRate>=previousRate?C.teal:C.red):C.ink);});
+   // Subject radar chart: true polygon chart with axis labels and two datasets.
+   text(first,"教科別バランス（本人平均・同一テスト受験者平均）",M,428,10,C.blue);
+   const cx=195,cy=315,r=88,n=summary.length,angle=k=>-Math.PI/2+2*Math.PI*k/n;
    if(n>=3){
-    for(let lv=20;lv<=100;lv+=20){const rr=r*lv/100;polygon(p,summary.map((_,k)=>[cx+Math.cos(ang(k))*rr,cy+Math.sin(ang(k))*rr]),grid,.7);}
-    summary.forEach((it,k)=>{const a=ang(k),x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;line(p,cx,cy,x,y,grid,.7);txt(p,it.name,x+Math.cos(a)*14-10,y+Math.sin(a)*14-3,7,muted);});
-    [{key:"studentRate",color:blue},{key:"cohortRate",color:teal}].forEach(s=>{const pts=summary.map((it,k)=>{const v=Math.max(0,Math.min(100,Number(it[s.key]||0))),a=ang(k);return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];});polygon(p,pts,s.color,2);pts.forEach(q=>circle(p,q[0],q[1],2.8,s.color));});
-    txt(p,"● 本人",132,228,8,blue);txt(p,"● 受験者平均",224,228,8,teal);
-   }else txt(p,"3教科以上の採点済みデータが必要です。",75,340,9,muted);
-   txt(p,"成績推移（得点率）",410,451,11,blue);const trend=rows.slice(-12),tx=418,ty=264,tw=370,th=164;
-   for(let v=0;v<=100;v+=20){const yy=ty+th*v/100;line(p,tx,yy,tx+tw,yy,grid,.6);txt(p,v+"%",tx-28,yy-3,7,muted);}
-   const point=(k,v)=>[tx+(trend.length<=1?tw/2:tw*k/(trend.length-1)),ty+th*Math.max(0,Math.min(100,v))/100];
-   trend.forEach((row,k)=>{if(row.rate!==null){const q=point(k,row.rate);circle(p,q[0],q[1],2.5,blue);if(k>0&&trend[k-1].rate!==null){const prev=point(k-1,trend[k-1].rate);line(p,prev[0],prev[1],q[0],q[1],blue,1.8);}}});
-   txt(p,"学年・年度比較",42,207,10,blue);
-   const groups=new Map();rows.forEach(row=>{const key=row.test.academic_year_id||"none";if(!groups.has(key))groups.set(key,{name:academicYears.find(y=>y.id===key)?.name||"年度未設定",grade:row.test.grade||student.grade||"",rates:new Map()});const g=groups.get(key);if(row.rate!==null){if(!g.rates.has(row.subject))g.rates.set(row.subject,[]);g.rates.get(row.subject).push(row.rate);}});
-   const yearText=[...groups.values()].map(g=>g.name+"（"+g.grade+"） "+[...g.rates.entries()].map(e=>e[0]+" "+(e[1].reduce((a,b)=>a+b,0)/e[1].length).toFixed(1)+"%").join(" / ")).join(" → ")||"比較できる成績データがありません。";
-   txt(p,yearText.slice(0,155),42,190,8,ink);
-   const best=summary.slice().sort((a,b)=>b.studentRate-a.studentRate)[0],focus=summary.slice().sort((a,b)=>a.studentRate-b.studentRate)[0],latest=rows.slice(-1)[0],prev=rows.slice(-2,-1)[0];
-   p.drawRectangle({x:32,y:150,width:778,height:28,color:pale});txt(p,"得意 "+(best?best.name+" "+best.studentRate.toFixed(1)+"%":"データ不足"),42,160,8,blue);txt(p,"重点 "+(focus?focus.name+" "+focus.studentRate.toFixed(1)+"%":"データ不足"),240,160,8,blue);txt(p,"直近 "+(latest?(prev?(latest.rate>=prev.rate?"前回より上昇":"前回より低下"):"比較対象なし"):"データなし"),480,160,8,blue);
-   txt(p,"成績記録（直近8件）",42,132,10,blue);const heads=["実施日","テスト","教科","得点","満点","得点率"],xs=[42,125,390,510,590,670];
-   p.drawRectangle({x:32,y:110,width:778,height:18,color:pale});heads.forEach((v,k)=>txt(p,v,xs[k],116,7,ink));
-   rows.slice(-8).reverse().forEach((row,k)=>{const yy=96-k*13;line(p,32,yy-4,810,yy-4,grid,.45);[row.test.test_date||"",row.test.name,row.subject,fmt(row.score),fmt(row.max),row.rate===null?"—":row.rate.toFixed(1)+"%"].forEach((v,i)=>txt(p,String(v).slice(0,i===1?42:18),xs[i],yy,7,i>=3?ink:muted));});
-   txt(p,"採点・公開済みの成績データをもとに作成しています。",32,22,7,muted);txt(p,"テスト成績システム",700,22,7,muted);
+    for(let level=20;level<=100;level+=20){
+     const rr=r*level/100,pts=summary.map((_,k)=>[cx+Math.cos(angle(k))*rr,cy+Math.sin(angle(k))*rr]);
+     for(let k=0;k<n;k++)rule(first,pts[k][0],pts[k][1],pts[(k+1)%n][0],pts[(k+1)%n][1],C.grid,.6);
+     text(first,level+"%",cx+4,cy+rr-3,6,C.muted);
+    }
+    summary.forEach((item,k)=>{
+     const a=angle(k),x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
+     rule(first,cx,cy,x,y,C.grid,.7);
+     const lx=cx+Math.cos(a)*(r+17),ly=cy+Math.sin(a)*(r+17);
+     text(first,fit(item.name,72,7),lx-25,ly-2,7,C.ink,72);
+    });
+    [{key:"studentRate",color:C.blue},{key:"cohortRate",color:C.teal}].forEach(series=>{
+     const pts=summary.map((item,k)=>{const v=Math.max(0,Math.min(100,Number(item[series.key]??0))),a=angle(k);return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];});
+     for(let k=0;k<pts.length;k++)rule(first,pts[k][0],pts[k][1],pts[(k+1)%pts.length][0],pts[(k+1)%pts.length][1],series.color,2);
+     pts.forEach(q=>dot(first,q[0],q[1],2.7,series.color));
+    });
+    rect(first,88,207,10,3,C.blue);text(first,"本人",103,205,7,C.blue);
+    rect(first,155,207,10,3,C.teal);text(first,"同一テスト受験者平均",170,205,7,C.teal);
+   }else{
+    text(first,summary.length?"レーダーチャートには3教科以上の採点済みデータが必要です。":"教科別の採点済みデータがありません。",55,310,8,C.muted);
+   }
+   // Subject-by-subject table.
+   const sx=390,sw=420; text(first,"教科別成績一覧",sx,428,10,C.blue);
+   const col=[sx,sx+130,sx+205,sx+285,sx+355,sx+sw];
+   rect(first,sx,407,sw,15,C.pale);
+   ["教科","本人平均","受験者平均","差","記録数"].forEach((v,i)=>text(first,v,col[i]+5,412,6.5,C.ink));
+   summary.forEach((it,k)=>{
+    const y=391-k*17;
+    if(y<260)return;
+    rule(first,sx,y-4,sx+sw,y-4,C.grid,.45);
+    const diff=it.cohortRate===null?null:it.studentRate-it.cohortRate;
+    [fit(it.name,118,7),it.studentRate.toFixed(1)+"%",it.cohortRate===null?"—":it.cohortRate.toFixed(1)+"%",diff===null?"—":(diff>=0?"+":"")+diff.toFixed(1)+"pt",String(it.count)].forEach((v,i)=>text(first,v,col[i]+5,y,7,i===3&&diff!==null?(diff>=0?C.teal:C.red):C.ink, i===0?118:70));
+   });
+   // Trend chart across tests (not a compressed one-line summary).
+   text(first,"テスト別成績推移（教科平均得点率）",M,184,10,C.blue);
+   const gx=M+42,gy=68,gw=735,gh=95;
+   for(let v=0;v<=100;v+=25){const y=gy+gh*v/100;rule(first,gx,y,gx+gw,y,C.grid,.55);text(first,v+"%",gx-30,y-2,6,C.muted);}
+   if(testGroups.length){
+    const point=(k,v)=>[gx+(testGroups.length===1?gw/2:gw*k/(testGroups.length-1)),gy+gh*Math.max(0,Math.min(100,v))/100];
+    const drawSeries=(key,color)=>{
+     const points=testGroups.map(g=>g[key].length?g[key].reduce((a,b)=>a+b,0)/g[key].length:null);
+     for(let k=0;k<points.length;k++){
+      if(points[k]===null)continue;
+      const p=point(k,points[k]);dot(first,p[0],p[1],2.8,color);
+      if(k>0&&points[k-1]!==null){const prev=point(k-1,points[k-1]);rule(first,prev[0],prev[1],p[0],p[1],color,1.7);}
+     }
+    };
+    drawSeries("student",C.blue);drawSeries("cohort",C.teal);
+    testGroups.forEach((g,k)=>{if(testGroups.length<=12){const x=point(k,0)[0];text(first,fit((g.test.test_date||"").slice(5),36,5.5),x-14,53,5.5,C.muted,32);}});
+    rect(first,620,180,9,3,C.blue);text(first,"本人",633,178,6.5,C.blue);rect(first,674,180,9,3,C.teal);text(first,"受験者平均",687,178,6.5,C.teal);
+   }else{text(first,"比較できる成績データがありません。",M+10,112,8,C.muted);}
+   footer(first,student,1,1);
+   // Page 2: academic-year / grade comparison matrix.
+   const p2=doc.addPage([W,H]);pages.push(p2);header(p2,student,"年度・学年比較",from,to);
+   text(p2,"年度・学年別の教科比較",M,463,12,C.blue);
+   text(p2,"各行は該当年度・学年で実施したテストの採点済み得点率平均です。",M,448,7,C.muted);
+   const ax=M,top=425,aw=W-2*M,cols=[ax,ax+125,ax+195,ax+265,ax+345,ax+425,ax+aw];
+   rect(p2,ax,top-5,aw,18,C.pale);
+   ["年度","学年","テスト数","教科","本人平均","受験者平均","差"].forEach((v,i)=>text(p2,v,cols[i]+5,top,7,C.ink));
+   let rowY=top-24;
+   for(const group of academic){
+    const subjectsInGroup=[...new Set(rows.filter(r=>(r.test.academic_year_id||"__none__")+"|"+(r.test.grade||"学年未設定")===(academicYears.find(y=>y.name===group.year)?.id||"__none__")+"|"+group.grade).map(r=>r.subject))];
+    const list=group.subjects.size?[...group.subjects.entries()]:[];
+    for(const [subject,values] of list){
+     if(rowY<250)break;
+     const own=values.reduce((a,b)=>a+b,0)/values.length;
+     const matching=rows.filter(r=>r.subject===subject&&(r.test.grade||student.grade||"学年未設定")===group.grade&&((academicYears.find(y=>y.id===r.test.academic_year_id)?.name||"年度未設定")===group.year));
+     const cohortValues=matching.map(r=>getCohortAverage(r.test.id,r.subjectId)).filter(v=>v!==null);
+     const cohort=cohortValues.length?cohortValues.reduce((a,b)=>a+b,0)/cohortValues.length:null;
+     const valuesOut=[group.year,group.grade,String(group.count.size),subject,own.toFixed(1)+"%",cohort===null?"—":cohort.toFixed(1)+"%",cohort===null?"—":((own-cohort>=0?"+":"")+(own-cohort).toFixed(1)+"pt")];
+     valuesOut.forEach((v,i)=>text(p2,fit(v,cols[i+1]-cols[i]-10,7),cols[i]+5,rowY,7,i===6&&cohort!==null?(own>=cohort?C.teal:C.red):C.ink,cols[i+1]-cols[i]-10));
+     rule(p2,ax,rowY-5,ax+aw,rowY-5,C.grid,.45);rowY-=18;
+    }
+   }
+   if(!academic.length)text(p2,"年度・学年を比較できる成績データがありません。",M,395,9,C.muted);
+   text(p2,"年度別の実施記録",M,225,10,C.blue);
+   let yy=205;
+   academic.forEach(g=>{
+    const summaryText=[...g.subjects.entries()].map(([s,v])=>s+" "+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)+"%").join("　");
+    const lines=wrap(g.year+" / "+g.grade+" / "+g.count.size+"テスト　"+summaryText,760,7);
+    for(const ln of lines){if(yy<50)break;text(p2,ln,M+5,yy,7,C.ink);yy-=11;}
+   });
+   footer(p2,student,2,2);
+   // Page 3+: complete test history, split across pages instead of truncating at 8 rows.
+   const historyRows=rows.slice().sort((a,b)=>String(b.test.test_date||"").localeCompare(String(a.test.test_date||"")));
+   const perPage=23,totalHistoryPages=Math.max(1,Math.ceil(historyRows.length/perPage));
+   for(let pageIndex=0;pageIndex<totalHistoryPages;pageIndex++){
+    const p=doc.addPage([W,H]);pages.push(p);
+    header(p,student,"成績記録 "+(pageIndex+1)+"/"+totalHistoryPages,from,to);
+    text(p,"成績記録（全"+historyRows.length+"件）",M,463,11,C.blue);
+    const x=[M,M+88,M+350,M+455,M+525,M+625,M+710],tableW=W-2*M;
+    rect(p,M,438,tableW,18,C.pale);
+    ["実施日","テスト名","教科","得点","満点","得点率","受験者平均"].forEach((v,i)=>text(p,v,x[i]+4,444,6.5,C.ink));
+    const batch=historyRows.slice(pageIndex*perPage,(pageIndex+1)*perPage);
+    batch.forEach((row,k)=>{
+     const y=420-k*16;
+     if(k%2===1)rect(p,M,y-4,tableW,15,L.rgb(.975,.982,.988));
+     const avgCohort=getCohortAverage(row.test.id,row.subjectId);
+     const values=[row.test.test_date||"—",fit(row.test.name,252,6.5),fit(row.subject,100,6.5),fmt(row.score),fmt(row.max),row.rate===null?"—":row.rate.toFixed(1)+"%",avgCohort===null?"—":avgCohort.toFixed(1)+"%"];
+     values.forEach((v,i)=>text(p,v,x[i]+4,y,6.5,i===5&&row.rate!==null?C.blue:C.ink,i===1?252:100));
+     rule(p,M,y-5,M+tableW,y-5,C.grid,.35);
+    });
+    footer(p,student,3+pageIndex,2+totalHistoryPages);
+   }
+   // Rewrite page numbers after all pages for this student are known.
+   const totalPages=pages.length;
+   pages.forEach((p,index)=>{
+    // footer is already present; page count is visually fixed by page count, add a small definitive counter.
+    rect(p,W-190,4,160,15,C.white);
+    text(p,student.name+"　"+(index+1)+" / "+totalPages,W-170,13,6.5,C.muted,140);
+   });
   }
-  const blob=new Blob([await doc.save()],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="面談資料_"+new Date().toISOString().slice(0,10)+".pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
- }catch(e){console.error(e);alert(e.message||"PDF出力に失敗しました。");}
+  const bytes=await doc.save();
+  const blob=new Blob([bytes],{type:"application/pdf"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="面談資料_"+new Date().toISOString().slice(0,10)+".pdf";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(error){console.error(error);alert(error.message||"PDF出力に失敗しました。");}
  finally{button.textContent=old;button.disabled=selectedStudentIds.size===0;}
 }

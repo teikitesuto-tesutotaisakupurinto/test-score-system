@@ -16,7 +16,7 @@ function bind(){
  ["gradeFilter","classFilter","studentSearch"].forEach(id=>$(id).addEventListener(id==="studentSearch"?"input":"change",()=>{renderStudents();renderReports();}));
  $("selectVisible").addEventListener("click",()=>{visibleStudents().forEach(s=>selectedStudentIds.add(s.id));renderStudents();renderReports();});
  $("clearSelection").addEventListener("click",()=>{selectedStudentIds.clear();renderStudents();renderReports();});
- $("printReports").addEventListener("click",()=>{renderReports();window.setTimeout(()=>window.print(),300);});
+ $("printReports").addEventListener("click",exportReportsPdf);
  ["dateFrom","dateTo"].forEach(id=>$(id).addEventListener("change",renderReports));
 }
 async function allRows(query){let out=[];for(let from=0;;from+=1000){const {data,error}=await query(from,from+999);if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;}return out;}
@@ -121,3 +121,39 @@ function drawCharts(s,i,from,to){
 }
 function fmt(v){return Number(v||0).toLocaleString("ja-JP",{maximumFractionDigits:1});}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+async function exportReportsPdf(){
+ const button=$("printReports");
+ if(!selectedStudentIds.size)return;
+ if(typeof window.html2pdf!=="function"){
+  alert("PDF作成機能を読み込めませんでした。通信を確認して再読み込みしてください。");
+  return;
+ }
+ button.disabled=true;
+ const originalText=button.textContent;
+ button.textContent="PDFを作成中…";
+ $("selectionCount").textContent="選択した生徒のPDFを作成しています…";
+ document.body.classList.add("pdf-exporting");
+ try{
+  renderReports();
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const filename="生徒別面談資料_"+new Date().toISOString().slice(0,10)+".pdf";
+  await window.html2pdf().set({
+   margin:[8,8,8,8],
+   filename,
+   image:{type:"jpeg",quality:0.98},
+   html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",windowWidth:1100,scrollX:0,scrollY:0},
+   jsPDF:{unit:"mm",format:"a4",orientation:"landscape"},
+   pagebreak:{mode:["css","legacy"]}
+  }).from($("reportList")).save();
+ }catch(error){
+  console.error("面談資料PDF出力エラー",error);
+  alert("PDFの作成に失敗しました。時間をおいて再度お試しください。");
+ }finally{
+  document.body.classList.remove("pdf-exporting");
+  button.textContent=originalText;
+  button.disabled=selectedStudentIds.size===0;
+  updateCount();
+ }
+}

@@ -521,8 +521,7 @@ function renderNoQuestionsState() {
   }
   return '<div class="no-marking-questions" role="status" aria-live="polite" style="width:100%;height:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center">' +
     '<span class="material-symbols-rounded" aria-hidden="true" style="font-size:72px;color:#64748b;line-height:1">hourglass_top</span>' +
-    '<div style="font-size:22px;font-weight:700;color:#263746">現在、あなたに割り当て可能な問題はありません</div>' +
-    '<div style="font-size:14px;line-height:1.8;color:#64748b;max-width:520px">問題が存在しないという意味ではありません。他の先生が採点中、またはすべての問題が採点完了している可能性があります。しばらくしてから更新してください。</div>' +
+    '<div style="font-size:22px;font-weight:700;color:#263746">現在、担当問題はありません</div>' +
     '<button type="button" id="retrySharedQuestions" style="border:0;border-radius:8px;padding:11px 20px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">問題を再確認</button>' +
   '</div>';
 }

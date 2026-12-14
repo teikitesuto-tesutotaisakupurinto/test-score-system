@@ -45,19 +45,27 @@
  const menus={
   teacher:[
    ["ホーム","/teacher","dashboard"],
-   ["答案を登録","/teacher/answers/upload","upload_file"],
-   ["テスト登録","/teacher/tests/new","assignment_add"],
-   ["答案確認","/teacher/answers/processing","fact_check"],
-   ["答案登録状況","/teacher/answers/registration","assignment_turned_in"],
-   ["QRエラー管理","/teacher/answers/qr-errors","qr_code_scanner"],
-   ["採点変更履歴","/teacher/answers/score-history","history"],
-   ["問題別正答率","/teacher/analysis/question-accuracy","query_stats"],
-   ["クラス成績分布","/teacher/analysis/class-distribution","bar_chart"],
-   ["枠設定","/teacher/tests","crop"],
-   ["採点","/teacher/marking","edit_note"],
-   ["成績一覧","/teacher/results/summary","assessment"],
-   ["成績公開","/teacher/tests/publish","publish"],
-   ["答案返却","/teacher/results/return","assignment_return"]
+   {group:"テスト管理",icon:"assignment",items:[
+    ["テスト登録","/teacher/tests/new","assignment_add"],
+    ["枠設定","/teacher/tests","crop"]
+   ]},
+   {group:"答案管理",icon:"description",items:[
+    ["答案を登録","/teacher/answers/upload","upload_file"],
+    ["答案確認","/teacher/answers/processing","fact_check"],
+    ["答案登録状況","/teacher/answers/registration","assignment_turned_in"],
+    ["QRエラー管理","/teacher/answers/qr-errors","qr_code_scanner"]
+   ]},
+   {group:"採点",icon:"edit_note",items:[
+    ["デジタル採点","/teacher/marking","edit_note"],
+    ["採点変更履歴","/teacher/answers/score-history","history"]
+   ]},
+   {group:"成績管理・分析",icon:"analytics",items:[
+    ["成績一覧","/teacher/results/summary","assessment"],
+    ["成績公開","/teacher/tests/publish","publish"],
+    ["答案返却","/teacher/results/return","assignment_return"],
+    ["問題別正答率","/teacher/analysis/question-accuracy","query_stats"],
+    ["クラス成績分布","/teacher/analysis/class-distribution","bar_chart"]
+   ]}
   ],
   management:[
    {group:"生徒管理",icon:"groups",items:[["生徒アカウント管理","/admin/accounts","manage_accounts"],["生徒情報管理","/admin/students","person"],["生徒登録","/admin/students/new","person_add"],["生徒CSV一括登録","/admin/students/import","drive_folder_upload"],["生徒QR管理","/admin/students/qr","qr_code_2"]]},
@@ -77,13 +85,20 @@
   const managementMode=role==="teacher"&&isManagementConsole;
   const items=menus[managementMode?"management":role]||[];
   const linkHtml=(label,url,symbol)=>{const target=url.split("#")[0].replace(/\/$/,"");const active=current===target||current.startsWith(target+"/");return '<a class="app-sidebar-link '+(active?"active":"")+'" href="'+url+'">'+icon(symbol)+'<span class="app-sidebar-link-label">'+label+'</span></a>';};
-  nav.innerHTML=managementMode?items.map(item=>{
-   if(item.group){
-    const active=item.items.some(([label,url])=>{const target=url.split("#")[0].replace(/\/$/,"");return current===target||current.startsWith(target+"/");});
-    return '<section class="app-sidebar-group '+(active?"is-expanded":"")+'"><button class="app-sidebar-group-title" type="button" aria-expanded="'+String(active)+'" data-sidebar-group>'+icon(item.icon)+'<span>'+item.group+'</span><span class="app-sidebar-group-caret" aria-hidden="true"></span></button><div class="app-sidebar-group-items" '+(active?'':'hidden')+'>'+item.items.map(([label,url])=>'<a class="app-sidebar-sub-link" href="'+url+'"><span class="app-sidebar-sub-arrow" aria-hidden="true"></span><span>'+label+'</span></a>').join("")+'</div></section>';
-   }
+  const groupHtml=item=>{
+   const active=item.items.some(([label,url])=>{const target=url.split("#")[0].replace(/\/$/,"");return current===target||current.startsWith(target+"/");});
+   const links=item.items.map(([label,url])=>{
+    const target=url.split("#")[0].replace(/\/$/,"");
+    const linkActive=current===target||current.startsWith(target+"/");
+    return '<a class="app-sidebar-sub-link '+(linkActive?"active":"")+'" href="'+url+'"><span class="app-sidebar-sub-arrow" aria-hidden="true"></span><span>'+label+'</span></a>';
+   }).join("");
+   return '<section class="app-sidebar-group '+(active?"is-expanded":"")+'"><button class="app-sidebar-group-title" type="button" aria-expanded="'+String(active)+'" data-sidebar-group>'+icon(item.icon)+'<span>'+item.group+'</span><span class="app-sidebar-group-caret" aria-hidden="true"></span></button><div class="app-sidebar-group-items" '+(active?'':'hidden')+'>'+links+'</div></section>';
+  };
+  nav.innerHTML=items.map(item=>{
+   if(item.group)return groupHtml(item);
+   if(Array.isArray(item))return linkHtml(item[0],item[1],item[2]);
    return linkHtml(item.label,item.url,item.icon);
-  }).join(""):items.map(([label,url,symbol])=>linkHtml(label,url,symbol)).join("");
+  }).join("");
   if(role==="teacher"&&!managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-admin-entry" type="button" data-open-admin-console>'+icon("admin_panel_settings")+'<span class="app-sidebar-link-label">管理コンソール</span></button>');
   if(managementMode)nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-return" type="button" data-return-marking>'+icon("arrow_back")+'<span class="app-sidebar-link-label">採点画面へ戻る</span></button>');
   nav.insertAdjacentHTML("beforeend",'<button class="app-sidebar-link app-sidebar-logout" type="button" data-app-logout>'+icon("logout")+'<span class="app-sidebar-link-label">ログアウト</span></button>');

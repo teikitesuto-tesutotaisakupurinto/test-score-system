@@ -233,24 +233,24 @@ async function exportReportsPdf(){
   };
   const drawTrend=(p,groups)=>{
    const x0=455,y0=315,w=350,h=105;
-   for(let v=0;v<=100;v+=25){const y=y0+h*v/100;rule(p,x0,y,x0+w,y,C.grid,.55);drawText(p,v+"%",x0-28,y-2,6,C.muted,24);}
-   if(!groups.length){drawText(p,"比較できる成績データがありません。",x0+45,y0+45,8,C.muted,240);return;}
+   for(let v=0;v<=100;v+=25){const y=y0+h*v/100;rule(p,x0,y,x0+w,y,C.grid,.65);drawText(p,v+"%",x0-28,y-2,6,C.muted,24);}
+   rule(p,x0,y0,x0,y0+h,C.muted,.7);rule(p,x0,y0,x0+w,y0,C.muted,.7);
+   if(!groups.length){drawText(p,"対象期間内に採点済みの成績記録がありません。",x0+35,y0+48,8,C.muted,280);return;}
    const px=k=>x0+(groups.length===1?w/2:w*k/(groups.length-1));
-   const py=v=>y0+h*Math.max(0,Math.min(100,v))/100;
-   const drawSeries=(key,color,dash)=>{
+   const py=v=>y0+h*Math.max(0,Math.min(100,Number(v)))/100;
+   const drawSeries=(key,color)=>{
     const vals=groups.map(g=>g[key].length?g[key].reduce((a,b)=>a+b,0)/g[key].length:null);
     let previous=null;
     vals.forEach((v,k)=>{
      if(v===null||!Number.isFinite(v)){previous=null;return;}
      const point={x:px(k),y:py(v)};
-     dot(p,point.x,point.y,2.4,color);
-     if(previous)rule(p,previous.x,previous.y,point.x,point.y,color,1.7);
-     previous=point;
+     if(previous)rule(p,previous.x,previous.y,point.x,point.y,color,2);
+     dot(p,point.x,point.y,3,color);previous=point;
     });
    };
    drawSeries("student",C.blue);drawSeries("cohort",C.teal);
    const step=Math.max(1,Math.ceil(groups.length/7));
-   groups.forEach((g,k)=>{if(k%step===0||k===groups.length-1)drawText(p,String(g.test.test_date||"").slice(5),px(k)-16,y0-15,5.5,C.muted,34);});
+   groups.forEach((g,k)=>{if(k%step===0||k===groups.length-1){const label=String(g.test.test_date||"").slice(5);rule(p,px(k),y0,px(k),y0-3,C.muted,.5);drawText(p,label,px(k)-17,y0-15,5.5,C.muted,36);}});
    rect(p,585,269,9,3,C.blue);drawText(p,"本人",599,267,6.5,C.blue);
    rect(p,638,269,9,3,C.teal);drawText(p,"受験者平均",652,267,6.5,C.teal);
   };

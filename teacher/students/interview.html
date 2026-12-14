@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生徒別面談資料</title>
+<link rel="stylesheet" href="/css/common.css?v=20261214-interview">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0">
+<style>
+.interview-wrap{max-width:1400px;margin:0 auto;padding:24px}
+.interview-controls{background:#fff;border:1px solid #dbe3ec;padding:18px;margin-bottom:18px}
+.filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.filters label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600}.filters input,.filters select{min-width:170px;padding:9px;border:1px solid #cbd5e1;border-radius:4px}
+.student-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:14px;max-height:240px;overflow:auto}.student-option{border:1px solid #e2e8f0;padding:9px;display:flex;gap:8px;align-items:center}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.actions button{border:0;border-radius:4px;padding:10px 16px;background:#1769aa;color:#fff;font-weight:700;cursor:pointer}.actions button.secondary{background:#475569}.actions button:disabled{opacity:.5;cursor:wait}
+.report-list{display:flex;flex-direction:column;gap:16px}
+.report-page{background:#fff;border:1px solid #cbd5e1;padding:18px;min-height:520px;break-after:page;page-break-after:always;color:#17212b}
+.report-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e5b91;padding-bottom:8px;margin-bottom:12px}.report-head h2{font-size:22px;margin:0}.student-meta{display:flex;gap:18px;font-size:13px;margin:8px 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}.kpi{border:1px solid #dbe3ec;padding:9px}.kpi small{display:block;color:#64748b}.kpi strong{font-size:21px}
+.report-charts{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;height:285px}.chart-panel{border:1px solid #dbe3ec;padding:9px;min-width:0}.chart-panel h3{font-size:13px;margin:0 0 6px}.chart-panel canvas{width:100%!important;height:235px!important}
+.report-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:11px}.report-table th,.report-table td{border:1px solid #dbe3ec;padding:5px;text-align:left}.report-table th{background:#f1f5f9}
+.empty{padding:28px;text-align:center;color:#64748b}
+@media print{
+ @page{size:A4 landscape;margin:8mm}
+ html,body{background:#fff!important}.has-app-sidebar #appSidebarRoot,.app-sidebar-root,.topbar,.interview-controls,.page-header{display:none!important}
+ .interview-wrap{max-width:none;padding:0;margin:0}.report-list{gap:0}.report-page{border:0;padding:0;min-height:0;height:185mm;overflow:hidden;break-after:page;page-break-after:always}
+ .report-page:last-child{break-after:auto;page-break-after:auto}.report-charts{height:78mm}.chart-panel canvas{height:65mm!important}
+}
+@media(max-width:800px){.interview-wrap{padding:12px}.report-charts{grid-template-columns:1fr;height:auto}.report-charts .chart-panel{height:270px}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="teacherName">先生</span></header>
+<main class="interview-wrap">
+<div class="page-header"><h1>生徒別面談資料</h1></div>
+<section class="interview-controls">
+<div class="filters">
+<label>学年<select id="gradeFilter"><option value="">すべて</option></select></label>
+<label>クラス<select id="classFilter"><option value="">すべて</option></select></label>
+<label>生徒名<input id="studentSearch" type="search" placeholder="生徒名・番号"></label>
+<label>期間（開始）<input id="dateFrom" type="date"></label>
+<label>期間（終了）<input id="dateTo" type="date"></label>
+</div>
+<div class="actions">
+<button type="button" class="secondary" id="selectVisible">表示中をすべて選択</button>
+<button type="button" class="secondary" id="clearSelection">選択解除</button>
+<button type="button" id="generateReports">選択した生徒の資料を作成</button>
+<button type="button" class="secondary" id="printReports" disabled>PDF出力・印刷</button>
+</div>
+<div id="selectionCount" style="margin-top:10px;font-size:13px;color:#475569">生徒を読み込んでいます...</div>
+<div id="studentList" class="student-list"></div>
+</section>
+<section id="reportList" class="report-list"><div class="empty">生徒を選択して資料を作成してください。</div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/config.js"></script><script src="/js/auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="/js/teacher/interview-reports.js?v=20261214-v1"></script>
+<script src="/js/common-sidebar.js?v=20261214-interview"></script>
+</body></html>

@@ -1271,7 +1271,7 @@
             overlay.textContent = mark.object_type === "text" ? (mark.text_value||"") : (symbols[mark.object_type]||"");
             const displayWidth = frame.clientWidth * mw * width;
             const displayHeight = frame.clientHeight * mh * height;
-            overlay.style.fontSize = Math.max(10,Math.min(displayWidth,displayHeight)*0.94)+"px";
+            overlay.style.fontSize = Math.max(8,Math.min(displayWidth,displayHeight)*0.85)+"px";
             frame.appendChild(overlay);
           }
         }

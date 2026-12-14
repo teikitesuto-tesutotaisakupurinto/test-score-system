@@ -8,6 +8,7 @@
 let DB = null;
 
 let allTests = [];
+let qrValuesByTest = {};
 let academicYears = [];
 let selectedAcademicYearId = "";
 
@@ -169,6 +170,13 @@ async function loadTests() {
     if (error) throw error;
     allTests.push(...(data || []));
     if (!data || data.length < pageSize) break;
+  }
+  const testIds = allTests.map(test => test.id);
+  qrValuesByTest = {};
+  if (testIds.length) {
+    const qrResult = await DB.from('test_subjects').select('test_id,subject_name,qr_value,sort_order').in('test_id', testIds).order('sort_order', {ascending:true});
+    if (qrResult.error) throw qrResult.error;
+    (qrResult.data || []).forEach(row => { if (!qrValuesByTest[row.test_id]) qrValuesByTest[row.test_id] = []; qrValuesByTest[row.test_id].push(row); });
   }
   renderTests();
 }
@@ -424,12 +432,7 @@ function renderTestRow(
           </a>
 
 
-          <a
-            href="/teacher/marking?test=${id}"
-            class="btn btn-primary"
-          >
-            採点
-          </a>
+          <details class="btn" style="position:relative"><summary style="cursor:pointer">テストQR</summary><div style="position:absolute;z-index:5;right:0;top:100%;min-width:240px;padding:12px;background:#fff;border:1px solid #cbd5e1;box-shadow:0 6px 20px #0002">${(qrValuesByTest[test.id] || []).map(qr => '<div style="padding:5px 0;border-bottom:1px solid #e2e8f0"><strong>' + escapeHtml(qr.subject_name) + '</strong><br><code>' + escapeHtml(qr.qr_value) + '</code></div>').join('') || 'QR値がありません'}</div></details>
 
         </div>
 

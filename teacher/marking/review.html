@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二重確認</title>
+<link rel="stylesheet" href="/css/common.css?v=20261215-shared-review">
+<style>
+.review-wrap{max-width:1100px;margin:0 auto;padding:22px}
+.review-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.review-head h1{font-size:22px;margin:0}
+.review-card{background:#fff;border:1px solid #dbe3ec;padding:16px;margin-bottom:14px}
+.review-meta{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:#475569;margin-bottom:12px}
+.review-image{width:100%;min-height:220px;max-height:65vh;object-fit:contain;background:#f4f6f8;border:1px solid #dce3ea}
+.review-frame{width:100%;height:65vh;border:1px solid #dce3ea;background:#f4f6f8}
+.review-score{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:14px}
+.review-score label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700}
+.review-score input{width:150px;padding:10px;border:1px solid #b9c5d0;border-radius:4px;font-size:18px}
+.review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.review-actions button{border:0;border-radius:4px;padding:10px 18px;background:#1769aa;color:#fff;font-weight:700;cursor:pointer}
+.review-actions button:disabled{opacity:.5;cursor:wait}
+.review-status{padding:10px 12px;background:#f3f6f9;border:1px solid #dce3ea;margin:10px 0;font-size:13px}
+.review-status.error{color:#b42318;background:#fff7f7;border-color:#fecaca}
+.review-empty{padding:50px 20px;text-align:center;background:#fff;border:1px solid #dbe3ec;color:#475569}
+.review-scores{font-size:13px;color:#34495e;margin:8px 0}
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#fff;border-bottom:1px solid #dce3ea}
+.topbar-space{flex:1}
+.logout-button{padding:7px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer}
+@media(max-width:650px){.review-wrap{padding:12px}.review-image{max-height:55vh}.review-frame{height:55vh}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="teacherName">先生</span><button id="logoutButton" class="logout-button" type="button">ログアウト</button></header>
+<main class="review-wrap">
+<div class="review-head"><h1>二重確認</h1><div style="flex:1"></div><a id="backToMarking" class="btn" href="/teacher/marking">採点画面へ戻る</a></div>
+<div id="reviewStatus" class="review-status">確認対象を取得しています...</div>
+<section id="reviewCase" class="review-card" hidden>
+<div class="review-meta"><span id="studentLabel"></span><span id="questionLabel"></span><span id="stageLabel"></span></div>
+<div class="review-scores" id="priorScores"></div>
+<div id="answerVisual"></div>
+<div class="review-score"><label>確認後の点数<input id="reviewScore" type="number" min="0" step="0.1" inputmode="decimal"></label><span id="maxPoints"></span></div>
+<div class="review-actions"><button id="submitReview" type="button">確認結果を保存</button><button id="nextReview" type="button" disabled>次の答案を確認</button></div>
+</section>
+<div id="reviewEmpty" class="review-empty" hidden>現在、確認できる答案はありません。</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/config.js?v=20261116"></script>
+<script src="/js/auth.js?v=20261215-shared-review"></script>
+<script src="/js/teacher/shared-marking-review.js?v=20261215-v1"></script>
+</body></html>

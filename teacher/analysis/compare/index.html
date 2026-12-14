@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>成績推移・比較分析 - テスト成績システム</title>
+<link rel="stylesheet" href="/css/common.css?v=20261215-analysis">
+<style>
+.analysis-main{max-width:1320px;margin:0 auto;padding:26px 30px 52px}
+.analysis-heading{margin:0 0 22px}.analysis-heading h1{margin:0;font-size:25px;color:#243746}
+.analysis-tabs{display:flex;gap:8px;border-bottom:1px solid #d7e0e8;margin-bottom:20px}
+.analysis-tab{border:0;background:transparent;padding:13px 20px;color:#596879;font-weight:600;border-bottom:3px solid transparent}
+.analysis-tab[aria-selected=true]{color:#175f98;border-color:#2878b9}
+.analysis-panel{background:#fff;border:1px solid #dce3e9;border-radius:10px;padding:22px;margin-bottom:18px}
+.analysis-panel h2{font-size:17px;margin:0 0 18px;color:#263746}
+.analysis-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:end}
+.analysis-field{min-width:0}.analysis-field label{display:block;font-size:13px;font-weight:600;color:#475467;margin-bottom:7px}
+.analysis-field select{width:100%;height:43px;border:1px solid #cbd5df;border-radius:6px;padding:0 11px;background:#fff;color:#263746}
+.analysis-actions{display:flex;justify-content:flex-end;margin-top:18px}
+.analysis-actions .btn{min-width:140px;height:42px}
+.analysis-message{margin:14px 0 18px;padding:12px 14px;background:#f3f6f8;border-radius:7px;color:#475467;font-size:13px}
+.analysis-message.error{background:#fff1f0;color:#b42318}
+.analysis-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.analysis-metric{background:#fff;border:1px solid #dce3e9;border-radius:8px;padding:16px}
+.analysis-metric span{display:block;color:#667085;font-size:12px}
+.analysis-metric strong{display:block;margin-top:7px;font-size:25px;color:#243746;font-variant-numeric:tabular-nums}
+.analysis-chart-panel{background:#fff;border:1px solid #dce3e9;border-radius:8px;padding:18px}
+.analysis-chart-panel h2{font-size:16px;margin:0 0 15px}
+.analysis-chart{height:330px;position:relative}.analysis-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.analysis-charts .analysis-chart-panel{min-width:0}
+.analysis-table-wrap{overflow:auto;margin-top:16px;border:1px solid #e1e7ed;border-radius:8px}
+.analysis-table{width:100%;border-collapse:collapse;min-width:640px}
+.analysis-table th,.analysis-table td{padding:12px 14px;text-align:left;border-bottom:1px solid #edf0f3;font-size:13px}
+.analysis-table th{background:#f5f7f9;color:#475467;font-weight:600}
+.analysis-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.analysis-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.analysis-main{padding:18px 16px}}
+@media(max-width:700px){.analysis-charts{grid-template-columns:1fr}}@media(max-width:560px){.analysis-fields{grid-template-columns:1fr}.analysis-results{grid-template-columns:1fr}.analysis-chart{height:290px}.analysis-panel{padding:16px}.analysis-tabs{gap:0}.analysis-tab{flex:1;padding:12px 8px}}
+</style>
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+</head>
+<body data-analysis-mode="compare">
+<header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="teacherName">-</span><button id="logoutButton" class="logout-button" type="button">ログアウト</button></header>
+<main class="analysis-main">
+ <div class="analysis-heading"><h1>成績分析</h1></div>
+ <div class="analysis-tabs" role="tablist" aria-label="分析方法">
+  <button class="analysis-tab" id="trendTab" type="button" role="tab" aria-selected="true" aria-controls="trendPanel">成績推移</button>
+  <button class="analysis-tab" id="compareTab" type="button" role="tab" aria-selected="false" aria-controls="comparePanel">比較分析</button>
+ </div>
+ <section class="analysis-panel" id="trendPanel" role="tabpanel" aria-labelledby="trendTab">
+  <h2>成績推移の対象期間</h2>
+  <div class="analysis-fields">
+   <div class="analysis-field"><label for="trendStart">開始テスト</label><select id="trendStart"><option value="">開始テストを選択</option></select></div>
+   <div class="analysis-field"><label for="trendEnd">終了テスト</label><select id="trendEnd"><option value="">終了テストを選択</option></select></div>
+   <div class="analysis-field"><label for="trendSubject">教科</label><select id="trendSubject"><option value="">教科を選択</option></select></div>
+   <div class="analysis-field"><label for="trendStudent">生徒</label><select id="trendStudent"><option value="">生徒を選択</option></select></div>
+  </div>
+  <div class="analysis-actions"><button id="runTrend" class="btn btn-primary" type="button">成績推移を表示</button></div>
+ </section>
+ <section class="analysis-panel" id="comparePanel" role="tabpanel" aria-labelledby="compareTab" hidden>
+  <h2>比較するテスト</h2>
+  <div class="analysis-fields">
+   <div class="analysis-field"><label for="compareTestA">比較元のテスト</label><select id="compareTestA"><option value="">テストを選択</option></select></div>
+   <div class="analysis-field"><label for="compareTestB">比較先のテスト</label><select id="compareTestB"><option value="">テストを選択</option></select></div>
+   <div class="analysis-field"><label for="compareSubject">教科</label><select id="compareSubject"><option value="">教科を選択</option></select></div>
+  </div>
+  <div class="analysis-actions"><button id="runCompare" class="btn btn-primary" type="button">2つのテストを比較</button></div>
+ </section>
+ <div id="analysisMessage" class="analysis-message" role="status">分析方法と対象を選択してください。</div>
+ <section id="trendResults" hidden>
+  <div class="analysis-results">
+   <article class="analysis-metric"><span>対象テスト数</span><strong id="trendTestCount">—</strong></article>
+   <article class="analysis-metric"><span>期間内の平均得点率</span><strong id="trendAverage">—</strong></article>
+   <article class="analysis-metric"><span>得点率の変化</span><strong id="trendChange">—</strong></article>
+  </div>
+  <article class="analysis-chart-panel"><h2 id="trendChartTitle">選択した生徒の成績推移</h2><div class="analysis-chart"><canvas id="trendChart"></canvas></div></article>
+ </section>
+ <section id="compareResults" hidden>
+  <div class="analysis-results">
+   <article class="analysis-metric"><span>比較元 平均点</span><strong id="compareAverageA">—</strong></article>
+   <article class="analysis-metric"><span>比較先 平均点</span><strong id="compareAverageB">—</strong></article>
+   <article class="analysis-metric"><span>平均点の差</span><strong id="compareDifference">—</strong></article>
+  </div>
+  <div class="analysis-charts">
+   <article class="analysis-chart-panel"><h2>平均得点率の比較</h2><div class="analysis-chart"><canvas id="compareChart"></canvas></div></article>
+   <article class="analysis-chart-panel"><h2>得点分布の比較</h2><div class="analysis-chart"><canvas id="compareDistribution"></canvas></div></article>
+   <article class="analysis-chart-panel"><h2>学年・クラス別平均得点率</h2><div class="analysis-chart"><canvas id="compareClass"></canvas></div></article>
+   <article class="analysis-chart-panel"><h2>問題別正答率の比較</h2><div class="analysis-chart"><canvas id="compareQuestions"></canvas></div></article>
+  </div>
+  <div class="analysis-table-wrap"><table class="analysis-table"><thead><tr><th>比較項目</th><th>比較元</th><th>比較先</th><th>差</th></tr></thead><tbody id="compareRows"></tbody></table></div>
+ </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="/js/config.js?v=20261208-parallel-pdf"></script><script src="/js/auth.js?v=20261208-shared"></script>
+<script src="/js/teacher/analysis-trends.js?v=20261215-separated-analysis"></script><script src="/js/common-sidebar.js?v=20261215-analysis-menu"></script>
+</body></html>

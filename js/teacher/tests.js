@@ -12,6 +12,7 @@ let qrValuesByTest = {};
 let academicYears = [];
 let selectedAcademicYearId = "";
 let selectedTestId = "";
+let showArchivedTests = false;
 
 
 /* =========================================================
@@ -107,6 +108,12 @@ function setupEvents() {
     renderTests();
   });
 
+  document.getElementById("archiveFilter")?.addEventListener("change", event => {
+    showArchivedTests = event.target.value === "archived";
+    selectedTestId = "";
+    renderTests();
+  });
+
   document
     .getElementById(
       "statusFilter"
@@ -164,7 +171,7 @@ async function loadTests() {
   const pageSize = 1000;
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await DB.from("tests")
-      .select("id,name,subject,grade,class_name,test_date,max_score,status,results_published,created_at,academic_year_id")
+      .select("id,name,subject,grade,class_name,test_date,max_score,status,results_published,created_at,academic_year_id,is_archived,archived_at")
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + pageSize - 1);
@@ -224,6 +231,7 @@ function renderTests() {
     allTests.filter(
       test => {
 
+        if (Boolean(test.is_archived) !== showArchivedTests) return false;
         if (selectedAcademicYearId && test.academic_year_id !== selectedAcademicYearId) return false;
 
         const target =
@@ -304,6 +312,37 @@ function renderTests() {
     renderTestRow(test) + (selectedTestId === test.id ? renderSelectedTestPanel(test) : "")
   ).join("");
   tbody.querySelector("[data-close-selection]")?.addEventListener("click", () => { selectedTestId = ""; renderTests(); });
+  tbody.querySelectorAll("[data-clone-test]").forEach(button => button.addEventListener("click", async () => {
+    if (!confirm("教科・問題・解答枠・配点を複製します。答案・採点結果・公開状態・テストQRは複製されません。よろしいですか？")) return;
+    button.disabled = true;
+    try {
+      const { data, error } = await DB.rpc("clone_test_configuration", { p_test_id: button.dataset.cloneTest });
+      if (error) throw error;
+      showArchivedTests = false;
+      document.getElementById("archiveFilter").value = "active";
+      selectedTestId = data;
+      await loadTests();
+      alert("テストを複製しました。実施日とテストQRを設定してください。");
+    } catch (error) { alert(error.message || "複製に失敗しました。"); button.disabled = false; }
+  }));
+  tbody.querySelectorAll("[data-archive-test]").forEach(button => button.addEventListener("click", async () => {
+    if (!confirm("このテストをアーカイブします。答案・採点結果は削除されず、通常一覧から非表示になります。")) return;
+    button.disabled = true;
+    try {
+      const { error } = await DB.from("tests").update({ is_archived: true, archived_at: new Date().toISOString(), archived_by: (await DB.auth.getUser()).data.user?.id || null }).eq("id", button.dataset.archiveTest);
+      if (error) throw error;
+      selectedTestId = ""; await loadTests();
+    } catch (error) { alert(error.message || "アーカイブに失敗しました。"); button.disabled = false; }
+  }));
+  tbody.querySelectorAll("[data-restore-test]").forEach(button => button.addEventListener("click", async () => {
+    if (!confirm("このテストを通常一覧に復元しますか？")) return;
+    button.disabled = true;
+    try {
+      const { error } = await DB.from("tests").update({ is_archived: false, archived_at: null, archived_by: null }).eq("id", button.dataset.restoreTest);
+      if (error) throw error;
+      selectedTestId = ""; await loadTests();
+    } catch (error) { alert(error.message || "復元に失敗しました。"); button.disabled = false; }
+  }));
   tbody.querySelectorAll("[data-select-test]").forEach(row => {
     row.addEventListener("click", event => {
       if (event.target.closest("a,button,details,summary")) return;
@@ -354,6 +393,8 @@ function renderSelectedTestPanel(test) {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <a href="/teacher/tests/edit?id=${id}" class="btn btn-primary">編集</a>
+        <button type="button" class="btn" data-clone-test="${escapeHtml(test.id)}">テストを複製</button>
+        ${test.is_archived ? `<button type="button" class="btn btn-primary" data-restore-test="${escapeHtml(test.id)}">復元</button>` : `<button type="button" class="btn" data-archive-test="${escapeHtml(test.id)}">アーカイブ</button>`}
         <a href="/teacher/tests/pages?test=${id}" class="btn">解答用紙</a>
         <a href="/teacher/tests/layout?test=${id}" class="btn">枠設定</a>
         <a href="/teacher/tests/points?test=${id}" class="btn">配点</a>

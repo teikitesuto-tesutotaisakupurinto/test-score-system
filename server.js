@@ -9,7 +9,7 @@ const SUPABASE_URL=(process.env.SUPABASE_URL||CONFIG.match(/const SUPABASE_URL\s
 const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUPABASE_PUBLISHABLE_KEY\s*=\s*["']([^"']+)/)?.[1]||"";
 if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("Supabase URL / Publishable Key is not configured.");
 const PUBLIC_PATHS=new Set(["/","/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
-const PUBLIC_ASSETS=new Set(["/css/common.css","/css/login.css","/js/config.js","/js/auth.js","/js/login.js","/js/admin-login.js"]);
+const PUBLIC_ASSETS=new Set(["/404-logo.svg","/css/common.css","/css/login.css","/js/config.js","/js/auth.js","/js/login.js","/js/admin-login.js"]);
 const ADMIN_DENY_PREFIXES=["/admin/answers","/admin/marking","/admin/results"];
 const LEGACY_ADMIN_TEST_REDIRECTS={"/admin/tests":"/teacher/tests","/admin/tests/":"/teacher/tests","/admin/tests/new":"/teacher/tests/new","/admin/tests/edit":"/teacher/tests/edit","/admin/tests/layout":"/teacher/tests/layout","/admin/tests/pages":"/teacher/tests/pages","/admin/tests/points":"/teacher/tests/points","/admin/tests/model-answer":"/teacher/tests/model-answer","/admin/tests/preview":"/teacher/tests/preview","/admin/tests/publish":"/teacher/tests/publish"};
 const ALIASES={

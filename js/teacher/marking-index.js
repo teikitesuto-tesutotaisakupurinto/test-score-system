@@ -241,23 +241,25 @@ function renderTestList() {
   }
   const own = tests.filter(test => test.created_by === currentTeacherId);
   const shared = tests.filter(test => test.created_by !== currentTeacherId && test.shared_marking_enabled === true);
+  const sharedModeAvailable = false; // 閉鎖環境では共同採点を利用しない。
   const renderGroup = (title, items, sharedMode) => {
     if (!items.length) return "";
     return `<section style="margin-top:18px">
       <h2 style="font-size:16px;margin:0 0 9px;color:#334155">${title}</h2>
       <div style="display:grid;gap:8px">${items.map(test => {
         const meta = [test.subject,test.grade,test.class_name].filter(Boolean).map(escapeHtml).join(" / ");
-        return `<button type="button" class="test-row" data-open-test="${escapeHtml(test.id)}" style="width:100%;text-align:left;cursor:pointer;font:inherit">
+        const disabled = sharedMode && !sharedModeAvailable;
+        return `<button type="button" class="test-row ${disabled ? "shared-disabled" : ""}" data-open-test="${escapeHtml(test.id)}" ${disabled ? "disabled aria-disabled=\"true\"" : ""} style="width:100%;text-align:left;cursor:${disabled ? "not-allowed" : "pointer"};font:inherit;${disabled ? "opacity:.48;background:#eef1f4;color:#64748b;border-color:#d5dbe1" : ""}">
           <span class="test-row-info"><span class="test-row-name" style="display:block">${escapeHtml(test.name)}</span>
-          <span class="test-row-meta">${meta || "詳細情報なし"}${sharedMode ? " ・ みんなで採点" : ""}</span></span>
-          <span style="color:#2563eb;font-weight:700;white-space:nowrap">採点する</span>
+          <span class="test-row-meta">${meta || "詳細情報なし"}${sharedMode ? " ・ みんなで採点" : ""}${disabled ? " ・ 閉鎖環境では利用できません" : ""}</span></span>
+          <span style="color:${disabled ? "#94a3b8" : "#2563eb"};font-weight:700;white-space:nowrap">${disabled ? "利用不可" : "採点する"}</span>
         </button>`;
       }).join("")}</div>
     </section>`;
   };
   testList.innerHTML = renderGroup("自分が作成したテスト", own, false) +
     renderGroup("みんなで採点モード", shared, true);
-  testList.querySelectorAll("[data-open-test]").forEach(button => {
+  testList.querySelectorAll("[data-open-test]:not(:disabled)").forEach(button => {
     button.addEventListener("click", () => {
       location.href = "/teacher/marking/mark?test=" + encodeURIComponent(button.dataset.openTest) + "&subject=all";
     });

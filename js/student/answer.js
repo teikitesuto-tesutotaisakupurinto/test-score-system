@@ -28,7 +28,6 @@
 
   let answer = null;
 
-  let pages = [];
 
 
   const params =
@@ -260,52 +259,6 @@
   /* =======================================================
      PAGES
   ======================================================= */
-
-  async function loadPages() {
-
-    const {
-      data,
-      error
-    } =
-      await supabaseClient
-        .from(
-          "answer_sheet_pages"
-        )
-        .select(
-          `
-          id,
-          page_no,
-          file_path,
-          file_type,
-          original_name,
-          width_px,
-          height_px
-          `
-        )
-        .eq(
-          "answer_sheet_id",
-          answer.id
-        )
-        .order(
-          "page_no",
-          {
-            ascending:true
-          }
-        );
-
-
-    if (error) {
-
-      throw error;
-
-    }
-
-
-    pages =
-      data || [];
-
-  }
-
 
   /* =======================================================
      RENDER

@@ -12,7 +12,7 @@ let qrValuesByTest = {};
 let academicYears = [];
 let selectedAcademicYearId = "";
 let selectedTestId = "";
-let showArchivedTests = false;
+let showArchivedTests = false;\nlet showDeletedTests = false;
 
 
 /* =========================================================
@@ -171,7 +171,7 @@ async function loadTests() {
   const pageSize = 1000;
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await DB.from("tests")
-      .select("id,name,subject,grade,class_name,test_date,max_score,status,results_published,created_at,academic_year_id,is_archived,archived_at")
+      .select("id,name,subject,grade,class_name,test_date,max_score,status,results_published,created_at,academic_year_id,is_archived,archived_at,deleted_at")
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + pageSize - 1);
@@ -231,7 +231,7 @@ function renderTests() {
     allTests.filter(
       test => {
 
-        if (Boolean(test.is_archived) !== showArchivedTests) return false;
+        if (Boolean(test.deleted_at) !== showDeletedTests) return false;\n        if (!showDeletedTests && Boolean(test.is_archived) !== showArchivedTests) return false;
         if (selectedAcademicYearId && test.academic_year_id !== selectedAcademicYearId) return false;
 
         const target =
@@ -334,7 +334,7 @@ function renderTests() {
       selectedTestId = ""; await loadTests();
     } catch (error) { alert(error.message || "アーカイブに失敗しました。"); button.disabled = false; }
   }));
-  tbody.querySelectorAll("[data-restore-test]").forEach(button => button.addEventListener("click", async () => {
+  tbody.querySelectorAll("[data-delete-test]").forEach(button => button.addEventListener("click", async () => {\n    if (!confirm("このテストを削除扱いにします。実データは消去せず、削除済み一覧から復元できます。続行しますか？")) return;\n    button.disabled = true;\n    try { const {data:userData}=await DB.auth.getUser(); const {error}=await DB.from("tests").update({deleted_at:new Date().toISOString(),deleted_by:userData.user?.id||null}).eq("id",button.dataset.deleteTest); if(error)throw error; selectedTestId=""; await loadTests(); } catch(error){alert(error.message||"削除に失敗しました。");button.disabled=false;}\n  }));\n  tbody.querySelectorAll("[data-restore-deleted]").forEach(button => button.addEventListener("click", async () => {\n    if (!confirm("削除を取り消してテストを復元しますか？")) return; button.disabled=true;\n    try { const {error}=await DB.from("tests").update({deleted_at:null,deleted_by:null,is_archived:false,archived_at:null,archived_by:null}).eq("id",button.dataset.restoreDeleted); if(error)throw error; selectedTestId=""; await loadTests(); } catch(error){alert(error.message||"復元に失敗しました。");button.disabled=false;}\n  }));\n  tbody.querySelectorAll("[data-restore-test]").forEach(button => button.addEventListener("click", async () => {
     if (!confirm("このテストを通常一覧に復元しますか？")) return;
     button.disabled = true;
     try {
@@ -394,7 +394,7 @@ function renderSelectedTestPanel(test) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <a href="/teacher/tests/edit?id=${id}" class="btn btn-primary">編集</a>
         <button type="button" class="btn" data-clone-test="${escapeHtml(test.id)}">テストを複製</button>
-        ${test.is_archived ? `<button type="button" class="btn btn-primary" data-restore-test="${escapeHtml(test.id)}">復元</button>` : `<button type="button" class="btn" data-archive-test="${escapeHtml(test.id)}">アーカイブ</button>`}
+        ${test.deleted_at ? `<button type="button" class="btn btn-primary" data-restore-deleted="${escapeHtml(test.id)}">削除取消・復元</button>` : test.is_archived ? `<button type="button" class="btn btn-primary" data-restore-test="${escapeHtml(test.id)}">復元</button>` : `<button type="button" class="btn" data-archive-test="${escapeHtml(test.id)}">アーカイブ</button><button type="button" class="btn" data-delete-test="${escapeHtml(test.id)}">削除</button>`}
         <a href="/teacher/tests/pages?test=${id}" class="btn">解答用紙</a>
         <a href="/teacher/tests/layout?test=${id}" class="btn">枠設定</a>
         <a href="/teacher/tests/points?test=${id}" class="btn">配点</a>

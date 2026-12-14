@@ -22,6 +22,7 @@ async function createTest(event) {
   const subjects = [...document.querySelectorAll(".subject-input")].map(input => input.value.trim()).filter(Boolean);
   const grade = document.getElementById("grade").value.trim();
   const testDate = document.getElementById("testDate").value;
+  const sharedMarkingEnabled = document.getElementById("sharedMarkingEnabled")?.checked === true;
   const button = document.getElementById("saveButton");
   const subjectCodes = { "国語": 1, "数学": 2, "英語": 3, "理科": 4, "社会": 5 };
   if (!name) return showMessage("テスト名を入力してください。", true);
@@ -46,7 +47,8 @@ async function createTest(event) {
     if (!testCode) throw new Error("重複しないテストIDを発行できませんでした。もう一度お試しください。");
     const { data, error } = await DB.from("tests").insert({
       created_by: currentUser.id, name, subject: subjects[0], grade: grade || null,
-      test_date: testDate || null, max_score: 0, status: "draft", test_code: testCode
+      test_date: testDate || null, max_score: 0, status: "draft", test_code: testCode,
+      shared_marking_enabled: sharedMarkingEnabled
     }).select("id,name").single();
     if (error) throw error;
     if (!data?.id) throw new Error("テストIDを取得できませんでした。");

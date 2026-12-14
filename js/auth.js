@@ -1,5 +1,8 @@
 "use strict";
 
+// Apply the supplied SVG favicon across authenticated and public app pages.
+(function(){const link=document.createElement("link");link.rel="icon";link.type="image/svg+xml";link.href="/favicon.svg?v=20261214";document.head.appendChild(link);})();
+
 /* Shared authentication state and pre-render access gate. */
 const APP_AUTH_CACHE={userPromise:null,profilePromise:null,studentPromises:new Map(),context:null};
 const APP_IS_ADMIN_PATH=/^\/admin(?:\/|$)/.test(location.pathname);

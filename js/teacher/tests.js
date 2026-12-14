@@ -421,8 +421,8 @@ function renderSelectedTestPanel(test) {
         <button type="button" class="btn" data-close-selection>選択解除</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <a href="/teacher/tests/edit?id=${id}" class="btn btn-primary">編集</a>
-        <button type="button" class="btn" data-clone-test="${escapeHtml(test.id)}">テストを複製</button>
+        ${!test.deleted_at && !test.is_archived ? `<a href="/teacher/tests/edit?id=${id}" class="btn btn-primary">編集</a>` : ""}
+        ${!test.deleted_at && !test.is_archived ? `<button type="button" class="btn" data-clone-test="${escapeHtml(test.id)}">テストを複製</button>` : ""}
         ${test.deleted_at ? `<button type="button" class="btn btn-primary" data-restore-deleted="${escapeHtml(test.id)}">削除取消・復元</button>` : test.is_archived ? `<button type="button" class="btn btn-primary" data-restore-test="${escapeHtml(test.id)}">復元</button>` : `<button type="button" class="btn" data-archive-test="${escapeHtml(test.id)}">アーカイブ</button><button type="button" class="btn" data-delete-test="${escapeHtml(test.id)}">削除</button>`}
         <a href="/teacher/tests/pages?test=${id}" class="btn">解答用紙</a>
         <a href="/teacher/tests/layout?test=${id}" class="btn">枠設定</a>

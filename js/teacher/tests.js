@@ -9,6 +9,7 @@ let DB = null;
 
 let allTests = [];
 let qrValuesByTest = {};
+let answerStatusByTest = {};
 let academicYears = [];
 let selectedAcademicYearId = "";
 let selectedTestId = "";
@@ -187,6 +188,21 @@ async function loadTests() {
     const qrResult = await DB.from('test_subjects').select('test_id,subject_name,qr_value,sort_order').in('test_id', testIds).order('sort_order', {ascending:true});
     if (qrResult.error) throw qrResult.error;
     (qrResult.data || []).forEach(row => { if (!qrValuesByTest[row.test_id]) qrValuesByTest[row.test_id] = []; qrValuesByTest[row.test_id].push(row); });
+  }
+  answerStatusByTest = {};
+  if (testIds.length) {
+    const answerResult = await DB.from("answer_sheets")
+      .select("test_id,subject_id,status")
+      .in("test_id", testIds);
+    if (answerResult.error) throw answerResult.error;
+    (answerResult.data || []).forEach(row => {
+      if (!answerStatusByTest[row.test_id]) answerStatusByTest[row.test_id] = {};
+      const key = row.subject_id || "none";
+      if (!answerStatusByTest[row.test_id][key]) answerStatusByTest[row.test_id][key] = { total: 0, matched: 0, marking: 0, marked: 0, published: 0 };
+      const item = answerStatusByTest[row.test_id][key];
+      item.total++;
+      if (item[row.status] !== undefined) item[row.status]++;
+    });
   }
   renderTests();
 }
@@ -397,6 +413,7 @@ function renderSelectedTestPanel(test) {
   if (!test) return "";
   const id = encodeURIComponent(test.id);
   const qrRows = qrValuesByTest[test.id] || [];
+  const answerGroups = answerStatusByTest[test.id] || {};
   return `
     <tr class="selected-test-panel"><td colspan="7" style="padding:16px;background:#f8fafc;border:1px solid #bfdbfe">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
@@ -413,8 +430,10 @@ function renderSelectedTestPanel(test) {
         <a href="/teacher/tests/model-answer?test=${id}" class="btn">模範解答</a>
       </div>
       <div style="padding:12px;background:#fff;border:1px solid #dbe3ec;border-radius:6px">
-        <strong>テストQR</strong>
-        ${qrRows.length ? qrRows.map(qr => '<div style="display:flex;gap:12px;flex-wrap:wrap;padding:7px 0;border-top:1px solid #e2e8f0"><strong>' + escapeHtml(qr.subject_name) + '</strong><code>' + escapeHtml(qr.qr_value) + '</code></div>').join("") : '<div style="padding-top:8px;color:#64748b">QR値が登録されていません。</div>'}
+        <strong>教科・答案登録状況</strong>
+        <div style="font-size:12px;color:#64748b;margin:5px 0 9px">${qrRows.length}教科登録</div>
+        ${qrRows.map(qr => { const stats = answerGroups[qr.id] || {total:0,matched:0,marking:0,marked:0,published:0}; return '<div style="display:flex;gap:12px;flex-wrap:wrap;padding:7px 0;border-top:1px solid #e2e8f0"><strong>' + escapeHtml(qr.subject_name) + '</strong><span>答案 ' + stats.total + '件</span><span>採点中 ' + stats.marking + '件</span><span>採点済み ' + stats.marked + '件</span><span>公開済み ' + stats.published + '件</span><code>' + escapeHtml(qr.qr_value || "QR未発行") + '</code></div>'; }).join("")}
+        ${qrRows.length ? "" : '<div style="padding-top:8px;color:#64748b">教科が登録されていません。</div>'}
       </div>
     </td></tr>`;
 }

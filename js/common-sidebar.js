@@ -45,22 +45,15 @@
  const menus={
   teacher:[
    ["ホーム","/teacher","dashboard"],
-   {group:"テスト",icon:"assignment",items:[
-    ["テスト登録","/teacher/tests/new","assignment_add"],
-    ["枠設定","/teacher/tests","crop"]
-   ]},
-   {group:"答案",icon:"description",items:[
-    ["答案を登録","/teacher/answers/upload","upload_file"],
-    ["答案確認","/teacher/answers/processing","fact_check"]
-   ]},
-   {group:"採点",icon:"edit_note",items:[
-    ["デジタル採点","/teacher/marking","edit_note"]
-   ]},
-   {group:"成績",icon:"analytics",items:[
-    ["成績一覧","/teacher/results/summary","assessment"],
-    ["成績公開","/teacher/tests/publish","publish"],
-    ["答案返却","/teacher/results/return","assignment_return"]
-   ]}
+   ["テスト登録","/teacher/tests/new","assignment_add"],
+   ["枠設定","/teacher/tests","crop"],
+   ["答案を登録","/teacher/answers/upload","upload_file"],
+   ["答案確認","/teacher/answers/processing","fact_check"],
+   ["デジタル採点","/teacher/marking","edit_note"],
+   ["採点変更履歴","/teacher/answers/score-history","history"],
+   ["成績一覧","/teacher/results/summary","assessment"],
+   ["成績公開","/teacher/tests/publish","publish"],
+   ["答案返却","/teacher/results/return","assignment_return"]
   ],
   management:[
    {group:"生徒管理",icon:"groups",items:[["生徒アカウント管理","/admin/accounts","manage_accounts"],["生徒情報管理","/admin/students","person"],["生徒登録","/admin/students/new","person_add"],["生徒CSV一括登録","/admin/students/import","drive_folder_upload"],["生徒QR管理","/admin/students/qr","qr_code_2"]]},

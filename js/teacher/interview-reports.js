@@ -13,11 +13,11 @@ async function init(){
  }catch(e){console.error(e);$("selectionCount").textContent=e.message||"読み込みに失敗しました。";}
 }
 function bind(){
- ["gradeFilter","classFilter","studentSearch"].forEach(id=>$(id).addEventListener(id==="studentSearch"?"input":"change",renderStudents));
- $("selectVisible").addEventListener("click",()=>visibleStudents().forEach(s=>selectedStudentIds.add(s.id))||renderStudents());
- $("clearSelection").addEventListener("click",()=>{selectedStudentIds.clear();renderStudents();});
- $("generateReports").addEventListener("click",renderReports);
- $("printReports").addEventListener("click",()=>window.print());
+ ["gradeFilter","classFilter","studentSearch"].forEach(id=>$(id).addEventListener(id==="studentSearch"?"input":"change",()=>{renderStudents();renderReports();}));
+ $("selectVisible").addEventListener("click",()=>{visibleStudents().forEach(s=>selectedStudentIds.add(s.id));renderStudents();renderReports();});
+ $("clearSelection").addEventListener("click",()=>{selectedStudentIds.clear();renderStudents();renderReports();});
+ $("printReports").addEventListener("click",()=>{renderReports();window.setTimeout(()=>window.print(),300);});
+ ["dateFrom","dateTo"].forEach(id=>$(id).addEventListener("change",renderReports));
 }
 async function allRows(query){let out=[];for(let from=0;;from+=1000){const {data,error}=await query(from,from+999);if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;}return out;}
 async function loadData(){
@@ -53,15 +53,16 @@ function visibleStudents(){
 function renderStudents(){
  const rows=visibleStudents();
  $("studentList").innerHTML=rows.map(s=>'<label class="student-option"><input type="checkbox" data-student="'+esc(s.id)+'" '+(selectedStudentIds.has(s.id)?"checked":"")+'><span>'+esc(s.name)+'<small style="display:block;color:#64748b">'+esc(s.grade||"")+' '+esc(s.class_name||"")+' / '+esc(s.student_no||"")+'</small></span></label>').join("")||'<div class="empty">該当する生徒がいません。</div>';
- $("studentList").querySelectorAll("[data-student]").forEach(el=>el.addEventListener("change",()=>{el.checked?selectedStudentIds.add(el.dataset.student):selectedStudentIds.delete(el.dataset.student);updateCount();}));
+ $("studentList").querySelectorAll("[data-student]").forEach(el=>el.addEventListener("change",()=>{el.checked?selectedStudentIds.add(el.dataset.student):selectedStudentIds.delete(el.dataset.student);updateCount();renderReports();}));
  updateCount();
+ renderReports();
 }
 function updateCount(){$("selectionCount").textContent=selectedStudentIds.size+"人選択中";}
 function renderReports(){
  charts.forEach(c=>c.destroy());charts=[];
  const from=$("dateFrom").value,to=$("dateTo").value;
  const selected=students.filter(s=>selectedStudentIds.has(s.id));
- if(!selected.length){$("reportList").innerHTML='<div class="empty">生徒を選択してください。</div>';return;}
+ if(!selected.length){$("reportList").innerHTML='<div class="empty">生徒を選択すると資料が自動作成されます。</div>';$("printReports").disabled=true;return;}
  $("reportList").innerHTML=selected.map((s,i)=>buildReport(s,i,from,to)).join("");
  selected.forEach((s,i)=>drawCharts(s,i,from,to));
  $("printReports").disabled=false;

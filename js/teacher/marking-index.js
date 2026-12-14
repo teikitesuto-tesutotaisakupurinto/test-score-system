@@ -157,7 +157,7 @@ async function loadTests() {
       .order("created_at", { ascending: false })
       .range(from, from + pageSize - 1);
     if (error) throw error;
-    allTests.push(...(data || []));
+    allTests.push(...(data || []).filter(test => !(test.status === 'completed' && test.results_published === true)));
     if (!data || data.length < pageSize) break;
   }
   // 採点中・完了・公開済みを含む全テストを表示する。

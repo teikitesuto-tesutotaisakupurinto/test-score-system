@@ -46,10 +46,9 @@ const testList = document.getElementById("testList");
    INIT
 ========================================================= */
 
-document.addEventListener(
-  "DOMContentLoaded",
-  initializeMarkingIndex
-);
+document.addEventListener("DOMContentLoaded", initializeMarkingIndex);
+window.addEventListener("online", () => loadTests().catch(error => showError(error.message)));
+window.addEventListener("offline", () => renderTestList());
 
 
 async function initializeMarkingIndex() {
@@ -240,7 +239,7 @@ function renderTestList() {
   }
   const own = tests.filter(test => test.created_by === currentTeacherId && test.shared_marking_enabled !== true);
   const shared = tests.filter(test => test.shared_marking_enabled === true);
-  const sharedModeAvailable = false; // 閉鎖環境では共同採点を利用しない。
+  const sharedModeAvailable = navigator.onLine; // オフライン時のみ共同採点を停止する。
   const renderGroup = (title, items, sharedMode) => {
     if (!items.length) return "";
     return `<section style="margin-top:18px">
@@ -256,7 +255,7 @@ function renderTestList() {
       }).join("")}</div>
     </section>`;
   };
-  testList.innerHTML = renderGroup("自分が作成したテスト", own, false) +
+  testList.innerHTML = (navigator.onLine ? "" : '<div role="status" style="padding:10px 12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412">オフラインです。共同採点は接続が戻るまで利用できません。</div>') + renderGroup("自分が作成したテスト", own, false) +
     renderGroup("みんなで採点モード", shared, true);
   testList.querySelectorAll("[data-open-test]:not(:disabled)").forEach(button => {
     button.addEventListener("click", () => {

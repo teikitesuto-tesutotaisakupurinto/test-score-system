@@ -53,7 +53,8 @@
     ["デジタル採点","/teacher/marking","grading"],
     ["答案を登録","/teacher/answers/upload","upload_file"],
     ["答案確認・検索","/teacher/answers/processing","fact_check"],
-    ["採点進捗","/teacher/operations/progress","monitoring"]
+    ["採点進捗","/teacher/operations/progress","monitoring"],
+    ["採点品質・保持管理","/teacher/operations/quality","verified_user"]
    ]},
    {group:"成績・返却",icon:"school",items:[
     ["成績一覧","/teacher/results/summary","assessment"],

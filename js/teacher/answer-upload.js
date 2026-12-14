@@ -755,6 +755,12 @@ async function prepareAnswerCrops(answerId, testId, subjectId, parsed, uploadedP
   return { completed, expected: jobs.reduce((sum, job) => sum + job.boxes.length, 0) };
 }
 
+async function sha256File(file) {
+  if (!window.crypto?.subtle) throw new Error("原本のSHA-256検証に必要な暗号機能を利用できません。");
+  const digest = await window.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function processStudentAnswer(file, testId, parsed, qrValues, student, preuploadedOriginalPath = null, subjectId = null) {
   if (!parsed?.length) throw new Error("答案ページを取得できませんでした。");
   if (!subjectId) throw new Error("教科が選択されていません。");
@@ -773,6 +779,15 @@ async function processStudentAnswer(file, testId, parsed, qrValues, student, pre
 
   const uploadedPaths = [originalPath];
   try {
+    const originalHash = await sha256File(file);
+    const { error: integrityError } = await DB.from("answer_original_integrity").insert({
+      answer_sheet_id: answer.id,
+      original_file_path: originalPath,
+      sha256_hex: originalHash,
+      byte_size: Number(file.size) || null,
+      recorded_by: authUserId
+    });
+    if (integrityError) throw integrityError;
     const pageRows = new Array(parsed.length);
     // Chromebookのメモリ負荷を抑えながら、ページ画像を最大3件ずつ並列保存する。
     // 同時アップロード数を固定し、ページ数に比例して通信を増やさない。

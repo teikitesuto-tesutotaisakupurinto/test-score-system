@@ -2334,6 +2334,15 @@ async function quickScore(
    SAVE CARD SCORE
 ========================================================= */
 
+const OFFLINE_MARK_DB="test-score-offline-v1";
+function openOfflineMarkDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(OFFLINE_MARK_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("pending"))req.result.createObjectStore("pending",{keyPath:"key"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function enqueueOfflineMark(row){const db=await openOfflineMarkDb();await new Promise((resolve,reject)=>{const tx=db.transaction("pending","readwrite");tx.objectStore("pending").put({...row,key:row.answer_sheet_id+"_"+row.layout_box_id,queued_at:new Date().toISOString()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}
+async function getOfflineMarks(){const db=await openOfflineMarkDb();const rows=await new Promise((resolve,reject)=>{const tx=db.transaction("pending","readonly"),req=tx.objectStore("pending").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});db.close();return rows;}
+async function deleteOfflineMark(key){const db=await openOfflineMarkDb();await new Promise((resolve,reject)=>{const tx=db.transaction("pending","readwrite");tx.objectStore("pending").delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}
+async function syncOfflineMarks(){if(!navigator.onLine||!DB)return;const rows=await getOfflineMarks();let count=0;for(const row of rows){try{const {error}=await DB.rpc("save_answer_marking",{p_answer_sheet_id:row.answer_sheet_id,p_layout_box_id:row.layout_box_id,p_question_id:row.question_id,p_score:row.score,p_marks:row.marks});if(error)throw error;await deleteOfflineMark(row.key);count++;const existing=findScore(row.answer_sheet_id,row.layout_box_id);if(existing)Object.assign(existing,{score:row.score,status:"marked",marked_by:teacherUserId,marked_at:new Date().toISOString()});}catch(e){console.error("オフライン採点同期を保留:",e);break;}}if(count){updateProgress();updateAllCardTotals();setStatus("オフライン採点 "+count+"件を同期しました。");if(!sharedMarkingEnabled&&isAllMarked()&&!finalized)await finalizeAnswerStatuses();}}
+window.addEventListener("online",()=>setTimeout(()=>syncOfflineMarks().catch(console.error),500));
+window.addEventListener("offline",()=>setStatus("オフラインです。採点内容はこの端末に保存され、接続回復後に自動同期します。",true));
+
 async function saveCardScore(
   answer,
   question,
@@ -2431,6 +2440,18 @@ async function saveCardScore(
   }
 
 
+  if(!navigator.onLine){
+    const pendingMarks=buildMarksForAnswerQuestion(answer,question);
+    await enqueueOfflineMark({answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,score:value,marks:pendingMarks});
+    const existing=findScore(answer.id,question.id);
+    if(existing)Object.assign(existing,{score:value,status:"marked",offline_pending:true});
+    else scores.push({answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,score:value,status:"marked",offline_pending:true});
+    if(state){state.textContent="端末に保存（未同期）";state.className="score-status pending";}
+    numericBuffer="";updateProgress();updateAllCardTotals();
+    if(autoNext)await moveToNextAnswer();
+    setStatus("オフライン保存しました。接続回復時に自動同期します。");
+    return;
+  }
   try {
 
     saving =

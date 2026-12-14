@@ -45,26 +45,21 @@
  const menus={
   teacher:[
    ["ホーム","/teacher","dashboard"],
-   {group:"テスト管理",icon:"assignment",items:[
+   {group:"テスト",icon:"assignment",items:[
     ["テスト登録","/teacher/tests/new","assignment_add"],
     ["枠設定","/teacher/tests","crop"]
    ]},
-   {group:"答案管理",icon:"description",items:[
+   {group:"答案",icon:"description",items:[
     ["答案を登録","/teacher/answers/upload","upload_file"],
-    ["答案確認","/teacher/answers/processing","fact_check"],
-    ["答案登録状況","/teacher/answers/registration","assignment_turned_in"],
-    ["QRエラー管理","/teacher/answers/qr-errors","qr_code_scanner"]
+    ["答案確認","/teacher/answers/processing","fact_check"]
    ]},
    {group:"採点",icon:"edit_note",items:[
-    ["デジタル採点","/teacher/marking","edit_note"],
-    ["採点変更履歴","/teacher/answers/score-history","history"]
+    ["デジタル採点","/teacher/marking","edit_note"]
    ]},
-   {group:"成績管理・分析",icon:"analytics",items:[
+   {group:"成績",icon:"analytics",items:[
     ["成績一覧","/teacher/results/summary","assessment"],
     ["成績公開","/teacher/tests/publish","publish"],
-    ["答案返却","/teacher/results/return","assignment_return"],
-    ["問題別正答率","/teacher/analysis/question-accuracy","query_stats"],
-    ["クラス成績分布","/teacher/analysis/class-distribution","bar_chart"]
+    ["答案返却","/teacher/results/return","assignment_return"]
    ]}
   ],
   management:[

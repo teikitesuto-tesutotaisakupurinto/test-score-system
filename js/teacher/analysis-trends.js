@@ -26,6 +26,7 @@ async function trInit(){
    trTests.forEach(t=>el.add(new Option(trTestLabel(t),t.id)));
   });
   if(trTests.length){tr$("trendStart").value=trTests[0].id;tr$("trendEnd").value=trTests[trTests.length-1].id;tr$("compareTestA").value=trTests[0].id;tr$("compareTestB").value=trTests[trTests.length-1].id;await trLoadTrendSubjects();await trLoadCompareSubjects();await trLoadTrendStudents();}
+  trSetMode(document.body.dataset.analysisMode==="compare"?"compare":"trend");
  }catch(e){trMessage(e.message,true);}
 }
 function trTestLabel(t){return [t.test_date,t.name].filter(Boolean).join(" / ")||"名称未設定";}

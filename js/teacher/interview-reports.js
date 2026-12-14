@@ -168,13 +168,48 @@ function fmt(v){return Number(v||0).toLocaleString("ja-JP",{maximumFractionDigit
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function exportReportsPdf(){
  const button=$("printReports");if(!selectedStudentIds.size)return;
- const original=button.textContent;button.disabled=true;button.textContent="PDF出力の準備中…";
+ const old=button.textContent;button.disabled=true;button.textContent="PDFを作成中…";
  try{
-  renderReports();
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  if(document.fonts?.ready)await document.fonts.ready;
-  document.body.classList.add("pdf-exporting");
-  window.addEventListener("afterprint",()=>{document.body.classList.remove("pdf-exporting");button.textContent=original;button.disabled=selectedStudentIds.size===0;updateCount();},{once:true});
-  window.print();
- }catch(error){console.error("PDF出力エラー",error);document.body.classList.remove("pdf-exporting");button.textContent=original;button.disabled=selectedStudentIds.size===0;alert("PDF出力に失敗しました。");}
+  if(!window.PDFLib||!window.fontkit)throw new Error("PDF生成ライブラリを読み込めません。");
+  const PDFLib=window.PDFLib,doc=await PDFLib.PDFDocument.create();
+  doc.setTitle("生徒別面談資料");doc.setAuthor("テスト成績システム");doc.registerFontkit(window.fontkit);
+  const fontResponse=await fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf",{mode:"cors",cache:"force-cache"});
+  if(!fontResponse.ok)throw new Error("日本語フォントを取得できません。通信を確認してください。");
+  const font=await doc.embedFont(new Uint8Array(await fontResponse.arrayBuffer()),{subset:true});
+  const rgb=PDFLib.rgb,W=842,H=595,ink=rgb(.09,.15,.21),muted=rgb(.38,.45,.53),blue=rgb(.09,.35,.58),teal=rgb(.05,.46,.43),grid=rgb(.82,.87,.91),pale=rgb(.94,.96,.98);
+  const txt=(p,s,x,y,z,c)=>{if(s!==null&&s!==undefined&&String(s)!=="")p.drawText(String(s),{x,y,size:z||9,font,color:c||ink,maxWidth:W-x-28,lineHeight:(z||9)*1.25});};
+  const line=(p,x1,y1,x2,y2,c,t)=>p.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},color:c||grid,thickness:t||1});
+  const circle=(p,x,y,r,c)=>p.drawCircle({x,y,size:r,color:c});
+  const polygon=(p,pts,c,t)=>{for(let k=0;k<pts.length;k++)line(p,pts[k][0],pts[k][1],pts[(k+1)%pts.length][0],pts[(k+1)%pts.length][1],c,t);};
+  const selected=students.filter(s=>selectedStudentIds.has(s.id)),from=$("dateFrom").value,to=$("dateTo").value;
+  for(const student of selected){
+   const rows=getStudentData(student,from,to),summary=subjectSummary(rows).filter(x=>x.studentRate!==null),p=doc.addPage([W,H]);
+   txt(p,"保護者面談用 成績レポート",32,558,10,blue);txt(p,"学習状況・成績推移",32,529,22,ink);txt(p,"作成日 "+new Date().toLocaleDateString("ja-JP"),690,558,8,muted);line(p,32,516,810,516,blue,2);
+   p.drawRectangle({x:32,y:477,width:778,height:27,color:pale});txt(p,student.name,44,486,14,ink);txt(p,(student.grade||"学年未設定")+"　"+(student.class_name||"クラス未設定")+"　生徒番号 "+(student.student_no||"—"),180,487,9,muted);
+   txt(p,"教科別バランス（得点率）",42,451,11,blue);
+   const cx=218,cy=344,r=92,n=summary.length,ang=k=>-Math.PI/2+2*Math.PI*k/n;
+   if(n>=3){
+    for(let lv=20;lv<=100;lv+=20){const rr=r*lv/100;polygon(p,summary.map((_,k)=>[cx+Math.cos(ang(k))*rr,cy+Math.sin(ang(k))*rr]),grid,.7);}
+    summary.forEach((it,k)=>{const a=ang(k),x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;line(p,cx,cy,x,y,grid,.7);txt(p,it.name,x+Math.cos(a)*14-10,y+Math.sin(a)*14-3,7,muted);});
+    [{key:"studentRate",color:blue},{key:"cohortRate",color:teal}].forEach(s=>{const pts=summary.map((it,k)=>{const v=Math.max(0,Math.min(100,Number(it[s.key]||0))),a=ang(k);return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];});polygon(p,pts,s.color,2);pts.forEach(q=>circle(p,q[0],q[1],2.8,s.color));});
+    txt(p,"● 本人",132,228,8,blue);txt(p,"● 受験者平均",224,228,8,teal);
+   }else txt(p,"3教科以上の採点済みデータが必要です。",75,340,9,muted);
+   txt(p,"成績推移（得点率）",410,451,11,blue);const trend=rows.slice(-12),tx=418,ty=264,tw=370,th=164;
+   for(let v=0;v<=100;v+=20){const yy=ty+th*v/100;line(p,tx,yy,tx+tw,yy,grid,.6);txt(p,v+"%",tx-28,yy-3,7,muted);}
+   const point=(k,v)=>[tx+(trend.length<=1?tw/2:tw*k/(trend.length-1)),ty+th*Math.max(0,Math.min(100,v))/100];
+   trend.forEach((row,k)=>{if(row.rate!==null){const q=point(k,row.rate);circle(p,q[0],q[1],2.5,blue);if(k>0&&trend[k-1].rate!==null){const prev=point(k-1,trend[k-1].rate);line(p,prev[0],prev[1],q[0],q[1],blue,1.8);}}});
+   txt(p,"学年・年度比較",42,207,10,blue);
+   const groups=new Map();rows.forEach(row=>{const key=row.test.academic_year_id||"none";if(!groups.has(key))groups.set(key,{name:academicYears.find(y=>y.id===key)?.name||"年度未設定",grade:row.test.grade||student.grade||"",rates:new Map()});const g=groups.get(key);if(row.rate!==null){if(!g.rates.has(row.subject))g.rates.set(row.subject,[]);g.rates.get(row.subject).push(row.rate);}});
+   const yearText=[...groups.values()].map(g=>g.name+"（"+g.grade+"） "+[...g.rates.entries()].map(e=>e[0]+" "+(e[1].reduce((a,b)=>a+b,0)/e[1].length).toFixed(1)+"%").join(" / ")).join(" → ")||"比較できる成績データがありません。";
+   txt(p,yearText.slice(0,155),42,190,8,ink);
+   const best=summary.slice().sort((a,b)=>b.studentRate-a.studentRate)[0],focus=summary.slice().sort((a,b)=>a.studentRate-b.studentRate)[0],latest=rows.slice(-1)[0],prev=rows.slice(-2,-1)[0];
+   p.drawRectangle({x:32,y:150,width:778,height:28,color:pale});txt(p,"得意 "+(best?best.name+" "+best.studentRate.toFixed(1)+"%":"データ不足"),42,160,8,blue);txt(p,"重点 "+(focus?focus.name+" "+focus.studentRate.toFixed(1)+"%":"データ不足"),240,160,8,blue);txt(p,"直近 "+(latest?(prev?(latest.rate>=prev.rate?"前回より上昇":"前回より低下"):"比較対象なし"):"データなし"),480,160,8,blue);
+   txt(p,"成績記録（直近8件）",42,132,10,blue);const heads=["実施日","テスト","教科","得点","満点","得点率"],xs=[42,125,390,510,590,670];
+   p.drawRectangle({x:32,y:110,width:778,height:18,color:pale});heads.forEach((v,k)=>txt(p,v,xs[k],116,7,ink));
+   rows.slice(-8).reverse().forEach((row,k)=>{const yy=96-k*13;line(p,32,yy-4,810,yy-4,grid,.45);[row.test.test_date||"",row.test.name,row.subject,fmt(row.score),fmt(row.max),row.rate===null?"—":row.rate.toFixed(1)+"%"].forEach((v,i)=>txt(p,String(v).slice(0,i===1?42:18),xs[i],yy,7,i>=3?ink:muted));});
+   txt(p,"採点・公開済みの成績データをもとに作成しています。",32,22,7,muted);txt(p,"テスト成績システム",700,22,7,muted);
+  }
+  const blob=new Blob([await doc.save()],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="面談資料_"+new Date().toISOString().slice(0,10)+".pdf";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(e){console.error(e);alert(e.message||"PDF出力に失敗しました。");}
+ finally{button.textContent=old;button.disabled=selectedStudentIds.size===0;}
 }

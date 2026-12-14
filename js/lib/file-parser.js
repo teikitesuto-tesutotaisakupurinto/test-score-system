@@ -47,14 +47,75 @@
 
   async function parseImage(file) {
     const image = await loadImage(file);
-    // 画像は再エンコードせず原本Blobを使用し、CPU・メモリ・転送量を削減する。
-    return [{ type: "image", name: file.name, pageNo: 1, blob: file, image, mimeType: file.type || mimeTypeForName(file.name), width: image.naturalWidth, height: image.naturalHeight }];
+    const corrected = await autoDeskew(image);
+    const outputBlob = corrected.blob || file;
+    const outputImage = corrected.blob ? await loadImage(outputBlob) : image;
+    return [{ type: "image", name: file.name, pageNo: 1, blob: outputBlob, image: outputImage, mimeType: outputBlob.type || file.type || mimeTypeForName(file.name), width: outputImage.naturalWidth, height: outputImage.naturalHeight, correction: corrected.angle || 0 }];
   }
 
   async function parsePdf(file) {
     if (!window.TEST_SCORE_PDF) throw new Error("PDF処理エンジンが読み込まれていません。");
     const pages = await window.TEST_SCORE_PDF.pdfToPages(file, 2);
-    return pages.map(page => ({ type: "pdf", name: file.name, pageNo: page.pageNo, blob: page.blob, width: page.width, height: page.height }));
+    const correctedPages = [];
+    for (const page of pages) {
+      const image = await loadImage(page.blob);
+      const corrected = await autoDeskew(image);
+      const blob = corrected.blob || page.blob;
+      correctedPages.push({ type: "pdf", name: file.name, pageNo: page.pageNo, blob, width: corrected.width || page.width, height: corrected.height || page.height, correction: corrected.angle || 0 });
+    }
+    return correctedPages;
+  }
+
+  async function autoDeskew(image) {
+    const sourceWidth = image.naturalWidth || image.width;
+    const sourceHeight = image.naturalHeight || image.height;
+    if (!sourceWidth || !sourceHeight) return { angle: 0 };
+    const sampleScale = Math.min(1, 720 / Math.max(sourceWidth, sourceHeight));
+    const sw = Math.max(160, Math.round(sourceWidth * sampleScale));
+    const sh = Math.max(160, Math.round(sourceHeight * sampleScale));
+    const sample = document.createElement("canvas");
+    sample.width = sw; sample.height = sh;
+    const sampleContext = sample.getContext("2d", { willReadFrequently: true });
+    if (!sampleContext) return { angle: 0 };
+    sampleContext.fillStyle = "#fff"; sampleContext.fillRect(0, 0, sw, sh);
+    sampleContext.drawImage(image, 0, 0, sw, sh);
+    const pixels = sampleContext.getImageData(0, 0, sw, sh).data;
+    const cx = (sw - 1) / 2, cy = (sh - 1) / 2;
+    const candidates = [];
+    for (let angle = -4; angle <= 4.001; angle += 0.25) candidates.push(Number(angle.toFixed(2)));
+    const scores = candidates.map(angle => {
+      const rad = angle * Math.PI / 180, sin = Math.sin(rad), cos = Math.cos(rad);
+      const rows = new Float32Array(sh + 80);
+      for (let y = 8; y < sh - 8; y += 3) for (let x = 8; x < sw - 8; x += 3) {
+        const offset = (y * sw + x) * 4;
+        const gray = (pixels[offset] * 299 + pixels[offset + 1] * 587 + pixels[offset + 2] * 114) / 1000;
+        if (gray < 165) {
+          const rotatedY = Math.round(cy + (y - cy) * cos - (x - cx) * sin) + 40;
+          if (rotatedY >= 0 && rotatedY < rows.length) rows[rotatedY]++;
+        }
+      }
+      let mean = 0; for (const value of rows) mean += value; mean /= rows.length;
+      let variance = 0; for (const value of rows) variance += (value - mean) ** 2;
+      return variance / rows.length;
+    });
+    let bestIndex = 0;
+    for (let i = 1; i < scores.length; i++) if (scores[i] > scores[bestIndex]) bestIndex = i;
+    const angle = candidates[bestIndex];
+    const zeroIndex = candidates.indexOf(0);
+    if (Math.abs(angle) < 0.35 || scores[bestIndex] < scores[zeroIndex] * 1.035) return { angle: 0 };
+    const rad = angle * Math.PI / 180, cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+    const outWidth = Math.ceil(sourceWidth * cos + sourceHeight * sin);
+    const outHeight = Math.ceil(sourceHeight * cos + sourceWidth * sin);
+    const canvas = document.createElement("canvas");
+    canvas.width = outWidth; canvas.height = outHeight;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return { angle: 0 };
+    context.fillStyle = "#fff"; context.fillRect(0, 0, outWidth, outHeight);
+    context.translate(outWidth / 2, outHeight / 2);
+    context.rotate(-rad);
+    context.drawImage(image, -sourceWidth / 2, -sourceHeight / 2, sourceWidth, sourceHeight);
+    const blob = await canvasToPng(canvas);
+    return { angle, blob, width: outWidth, height: outHeight };
   }
 
   async function parseOffice(file) {

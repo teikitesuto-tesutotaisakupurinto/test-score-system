@@ -232,7 +232,7 @@ async function initialize() {
 
     setupEvents();
     const reviewButton=$("sharedReviewButton");
-    if(reviewButton){reviewButton.hidden=!sharedMarkingEnabled;reviewButton.addEventListener("click",()=>location.href="/teacher/marking/review?test="+encodeURIComponent(testId));}
+    if(reviewButton)reviewButton.addEventListener("click",()=>location.href="/teacher/marking/review?test="+encodeURIComponent(testId));
 
     setupMarkToolbar();
 
@@ -240,6 +240,7 @@ async function initialize() {
 
 
     await loadEverything();
+    if($("sharedReviewButton"))$("sharedReviewButton").hidden=!sharedMarkingEnabled;
     await syncOfflineMarks();
 
 

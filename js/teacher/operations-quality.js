@@ -14,6 +14,7 @@ async function init(){
   if(error)throw error;TESTS=data||[];
   $("qualityTest").innerHTML=TESTS.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+' ('+esc(t.test_date||"日付未設定")+')</option>').join("");
   $("qualityTest").addEventListener("change",loadSelected);
+  $("createReviewBtn").onclick=createReviewCase;
   $("fullCreditBtn").onclick=()=>applyAdjustment("full_credit");
   $("excludeBtn").onclick=()=>applyAdjustment("exclude");
   $("retentionPreview").onclick=previewRetention;
@@ -65,23 +66,27 @@ function reviewControls(r){
  if(r.status==="third_review")return '<div class="quality-muted">二次採点 '+esc(r.secondary_score)+'点（一次と不一致）</div><label>第三者の確定点</label><input id="third-score-'+r.id+'" type="number" step="0.1" style="width:100px;padding:6px"><button class="quality-btn" id="third-'+r.id+'">第三者判定を確定</button>';
  return "";
 }
+async function createReviewCase(){
+ const answerId=$("reviewAnswerId").value.trim(),layoutId=$("reviewLayoutBoxId").value.trim();
+ if(!answerId||!layoutId)return alert("答案IDと解答欄IDを入力してください。");
+ const {data,error}=await DB.rpc("create_marking_review_case",{p_answer_sheet_id:answerId,p_layout_box_id:layoutId});
+ if(error)throw error;
+ $("reviewAnswerId").value="";$("reviewLayoutBoxId").value="";
+ await loadReviews($("qualityTest").value);
+}
 async function saveSecond(id){
- const val=Number($("second-score-"+id).value);if(!Number.isFinite(val)||val<0)return alert("二次採点の点数を入力してください。");
- const {data:row,error}=await DB.from("marking_review_cases").select("*").eq("id",id).single();if(error)throw error;
- if(row.primary_grader_id===USER)return alert("一次採点者とは別の先生が確認してください。");
- const same=Math.abs(Number(row.primary_score)-val)<0.0001;
- const {error:saveError}=await DB.from("marking_review_cases").update({secondary_score:val,secondary_grader_id:USER,status:same?"resolved":"third_review",updated_at:new Date().toISOString(),resolution_note:same?"一次・二次採点一致":null}).eq("id",id);
- if(saveError)throw saveError;
- if(same){const {error:updateError}=await DB.from("scores").update({score:val,marked_by:USER,marked_at:new Date().toISOString()}).eq("answer_sheet_id",row.answer_sheet_id).eq("question_id",row.question_id);if(updateError)throw updateError;}
- await loadReviews(row.test_id);
+ const val=Number($("second-score-"+id).value);
+ if(!Number.isFinite(val)||val<0)return alert("二次採点の点数を入力してください。");
+ const {data,error}=await DB.rpc("submit_marking_review_score",{p_review_id:id,p_stage:"second",p_score:val});
+ if(error)throw error;
+ await loadReviews($("qualityTest").value);
 }
 async function saveThird(id){
- const val=Number($("third-score-"+id).value);if(!Number.isFinite(val)||val<0)return alert("第三者の確定点を入力してください。");
- const {data:row,error}=await DB.from("marking_review_cases").select("*").eq("id",id).single();if(error)throw error;
- if([row.primary_grader_id,row.secondary_grader_id].includes(USER))return alert("一次・二次採点者とは別の先生が第三者確認してください。");
- const {error:updateError}=await DB.from("scores").update({score:val,marked_by:USER,marked_at:new Date().toISOString()}).eq("answer_sheet_id",row.answer_sheet_id).eq("question_id",row.question_id);if(updateError)throw updateError;
- const {error:caseError}=await DB.from("marking_review_cases").update({third_score:val,third_reviewer_id:USER,status:"resolved",resolution_note:"第三者判定で確定",updated_at:new Date().toISOString()}).eq("id",id);if(caseError)throw caseError;
- await loadReviews(row.test_id);
+ const val=Number($("third-score-"+id).value);
+ if(!Number.isFinite(val)||val<0)return alert("第三者の確定点を入力してください。");
+ const {data,error}=await DB.rpc("submit_marking_review_score",{p_review_id:id,p_stage:"third",p_score:val});
+ if(error)throw error;
+ await loadReviews($("qualityTest").value);
 }
 async function applyAdjustment(type){
  const testId=$("qualityTest").value,questionId=$("qualityQuestion").value,reason=$("adjustReason").value.trim();

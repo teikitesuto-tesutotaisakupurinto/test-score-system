@@ -30,6 +30,24 @@
 .empty{padding:28px;text-align:center;color:#64748b}
 @media(max-width:800px){.interview-wrap{padding:12px}}
 .pdf-exporting .report-list{position:fixed;left:-12000px;top:0;width:1060px;display:flex}
+
+@page{size:A4 landscape;margin:8mm}
+@media print{
+ html,body{margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .topbar,.page-header,.interview-controls{display:none!important}
+ .interview-wrap{max-width:none!important;margin:0!important;padding:0!important}
+ .report-list,.pdf-exporting .report-list{position:static!important;left:auto!important;top:auto!important;width:auto!important;display:block!important;gap:0!important;pointer-events:auto!important}
+ .report-page{width:281mm!important;height:194mm!important;min-height:194mm!important;box-sizing:border-box!important;overflow:hidden!important;padding:5mm 6mm 4mm!important;break-after:page;page-break-after:always;background:#fff!important}
+ .report-page:last-child{break-after:auto;page-break-after:auto}
+ .chart-grid{height:76mm!important;min-height:76mm!important;grid-template-columns:112mm 1fr!important;gap:4mm!important}
+ .chart-panel{padding:2.5mm!important}
+ .chart-panel canvas{height:61mm!important;max-height:61mm!important}
+ .comment-grid{margin:3mm 0!important;min-height:15mm!important}
+ .history{overflow:hidden!important;min-height:0!important}
+ .report-table{font-size:8pt!important}
+ .report-table th,.report-table td{padding:1.2mm 1.5mm!important}
+ .report-foot{margin-top:2mm!important}
+}
 </style>
 </head>
 <body>

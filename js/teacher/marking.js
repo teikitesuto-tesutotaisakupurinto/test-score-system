@@ -494,11 +494,15 @@ function setupMarkToolbar() {
 
 
 function renderNoQuestionsState() {
+  const status = $("status");
   const progress = $("progress");
   const markingToolbar = $("markToolbar");
+  const topToolbar = document.querySelector(".toolbar");
   const questionHeader = document.querySelector(".question-header");
+  if (status) status.hidden = true;
   if (progress) progress.hidden = true;
   if (markingToolbar) markingToolbar.hidden = true;
+  if (topToolbar) topToolbar.hidden = true;
   if (questionHeader) questionHeader.hidden = true;
   if (answerTableWrap) {
     answerTableWrap.style.cssText = "flex:1 1 auto;min-height:0;height:auto;display:flex;align-items:center;justify-content:center;overflow:auto;background:#fff;border:0;padding:0";

@@ -133,12 +133,18 @@ function svgNode(tag,attrs={},label=""){
 }
 function drawRadarVector(svg,items){
  const cx=220,cy=112,r=82,n=items.length;svg.replaceChildren();
- if(n<3){svg.append(svgNode("text",{x:220,y:118,"text-anchor":"middle",fill:"#64748b","font-size":13},"3教科以上の採点済みデータが必要です"));return;}
- const angle=k=>-Math.PI/2+2*Math.PI*k/n;
+ if(n<2){svg.append(svgNode("text",{x:220,y:118,"text-anchor":"middle",fill:"#64748b","font-size":13},"教科別データが2教科以上あると表示できます"));return;}
+ const angle=k=>n===2?[-Math.PI/2,0][k]:-Math.PI/2+2*Math.PI*k/n;
  for(let level=20;level<=100;level+=20){
-  const points=items.map((_,k)=>[cx+Math.cos(angle(k))*r*level/100,cy+Math.sin(angle(k))*r*level/100].join(",")).join(" ");
-  svg.append(svgNode("polygon",{points,fill:"none",stroke:"#dbe3ec"}));
-  svg.append(svgNode("text",{x:cx+4,y:cy-r*level/100+3,fill:"#94a3b8","font-size":9},level+"%"));
+  const rr=r*level/100;
+  if(n===2){
+   svg.append(svgNode("line",{x1:cx-rr,y1:cy,x2:cx+rr,y2:cy,stroke:"#dbe3ec"}));
+   svg.append(svgNode("line",{x1:cx,y1:cy-rr,x2:cx,y2:cy+rr,stroke:"#dbe3ec"}));
+  }else{
+   const points=items.map((_,k)=>[cx+Math.cos(angle(k))*rr,cy+Math.sin(angle(k))*rr].join(",")).join(" ");
+   svg.append(svgNode("polygon",{points,fill:"none",stroke:"#dbe3ec"}));
+  }
+  svg.append(svgNode("text",{x:cx+4,y:cy-rr+3,fill:"#94a3b8","font-size":9},level+"%"));
  }
  items.forEach((item,k)=>{
   const a=angle(k),x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
@@ -147,9 +153,18 @@ function drawRadarVector(svg,items){
   svg.append(svgNode("text",{x:lx,y:ly+3,"text-anchor":Math.abs(Math.cos(a))<.25?"middle":Math.cos(a)>0?"start":"end",fill:"#334155","font-size":10},item.name));
  });
  [{key:"studentRate",color:"#1769aa",fill:"rgba(23,105,170,.18)"},{key:"cohortRate",color:"#0f766e",fill:"rgba(15,118,110,.12)"}].forEach(series=>{
-  const pts=items.map((item,k)=>{const v=Math.max(0,Math.min(100,Number(item[series.key]||0))),a=angle(k);return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];});
-  svg.append(svgNode("polygon",{points:pts.map(p=>p.join(",")).join(" "),fill:series.fill,stroke:series.color,"stroke-width":2}));
-  pts.forEach(([x,y])=>svg.append(svgNode("circle",{cx:x,cy:y,r:3.5,fill:series.color})));
+  const pts=items.map((item,k)=>{
+   const raw=item[series.key];
+   if(raw===null||raw===undefined||!Number.isFinite(Number(raw)))return null;
+   const v=Math.max(0,Math.min(100,Number(raw))),a=angle(k);
+   return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];
+  });
+  const valid=pts.filter(Boolean);
+  if(valid.length>1){
+   if(n>=3&&valid.length===n)svg.append(svgNode("polygon",{points:pts.map(p=>p.join(",")).join(" "),fill:series.fill,stroke:series.color,"stroke-width":2}));
+   else svg.append(svgNode("polyline",{points:valid.map(p=>p.join(",")).join(" "),fill:"none",stroke:series.color,"stroke-width":2}));
+  }
+  valid.forEach(([x,y])=>svg.append(svgNode("circle",{cx:x,cy:y,r:3.5,fill:series.color})));
  });
  svg.append(svgNode("text",{x:145,y:238,fill:"#1769aa","font-size":11},"● 本人"));
  svg.append(svgNode("text",{x:255,y:238,fill:"#0f766e","font-size":11},"● 受験者平均"));

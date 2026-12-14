@@ -12,7 +12,8 @@ let qrValuesByTest = {};
 let academicYears = [];
 let selectedAcademicYearId = "";
 let selectedTestId = "";
-let showArchivedTests = false;\nlet showDeletedTests = false;
+let showArchivedTests = false;
+let showDeletedTests = false;
 
 
 /* =========================================================
@@ -110,6 +111,7 @@ function setupEvents() {
 
   document.getElementById("archiveFilter")?.addEventListener("change", event => {
     showArchivedTests = event.target.value === "archived";
+    showDeletedTests = event.target.value === "deleted";
     selectedTestId = "";
     renderTests();
   });
@@ -231,7 +233,8 @@ function renderTests() {
     allTests.filter(
       test => {
 
-        if (Boolean(test.deleted_at) !== showDeletedTests) return false;\n        if (!showDeletedTests && Boolean(test.is_archived) !== showArchivedTests) return false;
+        if (Boolean(test.deleted_at) !== showDeletedTests) return false;
+        if (!showDeletedTests && Boolean(test.is_archived) !== showArchivedTests) return false;
         if (selectedAcademicYearId && test.academic_year_id !== selectedAcademicYearId) return false;
 
         const target =
@@ -334,7 +337,16 @@ function renderTests() {
       selectedTestId = ""; await loadTests();
     } catch (error) { alert(error.message || "アーカイブに失敗しました。"); button.disabled = false; }
   }));
-  tbody.querySelectorAll("[data-delete-test]").forEach(button => button.addEventListener("click", async () => {\n    if (!confirm("このテストを削除扱いにします。実データは消去せず、削除済み一覧から復元できます。続行しますか？")) return;\n    button.disabled = true;\n    try { const {data:userData}=await DB.auth.getUser(); const {error}=await DB.from("tests").update({deleted_at:new Date().toISOString(),deleted_by:userData.user?.id||null}).eq("id",button.dataset.deleteTest); if(error)throw error; selectedTestId=""; await loadTests(); } catch(error){alert(error.message||"削除に失敗しました。");button.disabled=false;}\n  }));\n  tbody.querySelectorAll("[data-restore-deleted]").forEach(button => button.addEventListener("click", async () => {\n    if (!confirm("削除を取り消してテストを復元しますか？")) return; button.disabled=true;\n    try { const {error}=await DB.from("tests").update({deleted_at:null,deleted_by:null,is_archived:false,archived_at:null,archived_by:null}).eq("id",button.dataset.restoreDeleted); if(error)throw error; selectedTestId=""; await loadTests(); } catch(error){alert(error.message||"復元に失敗しました。");button.disabled=false;}\n  }));\n  tbody.querySelectorAll("[data-restore-test]").forEach(button => button.addEventListener("click", async () => {
+  tbody.querySelectorAll("[data-delete-test]").forEach(button => button.addEventListener("click", async () => {
+    if (!confirm("このテストを削除扱いにします。実データは消去せず、削除済み一覧から復元できます。続行しますか？")) return;
+    button.disabled = true;
+    try { const {data:userData}=await DB.auth.getUser(); const {error}=await DB.from("tests").update({deleted_at:new Date().toISOString(),deleted_by:userData.user?.id||null}).eq("id",button.dataset.deleteTest); if(error)throw error; selectedTestId=""; await loadTests(); } catch(error){alert(error.message||"削除に失敗しました。");button.disabled=false;}
+  }));
+  tbody.querySelectorAll("[data-restore-deleted]").forEach(button => button.addEventListener("click", async () => {
+    if (!confirm("削除を取り消してテストを復元しますか？")) return; button.disabled=true;
+    try { const {error}=await DB.from("tests").update({deleted_at:null,deleted_by:null,is_archived:false,archived_at:null,archived_by:null}).eq("id",button.dataset.restoreDeleted); if(error)throw error; selectedTestId=""; await loadTests(); } catch(error){alert(error.message||"復元に失敗しました。");button.disabled=false;}
+  }));
+  tbody.querySelectorAll("[data-restore-test]").forEach(button => button.addEventListener("click", async () => {
     if (!confirm("このテストを通常一覧に復元しますか？")) return;
     button.disabled = true;
     try {

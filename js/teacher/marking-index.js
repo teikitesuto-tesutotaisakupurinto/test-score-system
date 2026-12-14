@@ -160,8 +160,27 @@ async function loadTests() {
     allTests.push(...(data || []).filter(test => !(test.results_published === true && ['completed', 'published'].includes(String(test.status || '').toLowerCase()))));
     if (!data || data.length < pageSize) break;
   }
-  // 採点完了かつ公開済みのテストは採点対象一覧から除外する。
-  tests = allTests;
+  // 答案が1件も登録されていないテストはデジタル採点一覧に表示しない。
+  // answer_sheets.test_id が tests.id に対応する。
+  const registeredTestIds = new Set();
+  const testIds = allTests.map(test => test.id);
+  const chunkSize = 100;
+  for (let i = 0; i < testIds.length; i += chunkSize) {
+    const chunk = testIds.slice(i, i + chunkSize);
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await DB
+        .from("answer_sheets")
+        .select("test_id")
+        .in("test_id", chunk)
+        .range(from, from + pageSize - 1);
+      if (error) throw error;
+      (data || []).forEach(sheet => {
+        if (sheet.test_id) registeredTestIds.add(sheet.test_id);
+      });
+      if (!data || data.length < pageSize) break;
+    }
+  }
+  tests = allTests.filter(test => registeredTestIds.has(test.id));
   renderTestList();
 }
 

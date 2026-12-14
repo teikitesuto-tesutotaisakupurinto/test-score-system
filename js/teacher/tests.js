@@ -185,7 +185,7 @@ async function loadTests() {
   const testIds = allTests.map(test => test.id);
   qrValuesByTest = {};
   if (testIds.length) {
-    const qrResult = await DB.from('test_subjects').select('test_id,subject_name,qr_value,sort_order').in('test_id', testIds).order('sort_order', {ascending:true});
+    const qrResult = await DB.from('test_subjects').select('id,test_id,subject_name,qr_value,sort_order').in('test_id', testIds).order('sort_order', {ascending:true});
     if (qrResult.error) throw qrResult.error;
     (qrResult.data || []).forEach(row => { if (!qrValuesByTest[row.test_id]) qrValuesByTest[row.test_id] = []; qrValuesByTest[row.test_id].push(row); });
   }

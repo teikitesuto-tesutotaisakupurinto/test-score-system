@@ -301,3 +301,34 @@ if (failures.length) {
 }
 
 console.log(`Validation passed: ${jsFiles.length} JavaScript files parsed; local script references and Render destinations checked; workflow invariants verified.`);
+
+
+const browserSdkVersion = "@supabase/supabase-js@2.120.0";
+for (const file of checked.filter(file => file.endsWith(".html"))) {
+  const html = fs.readFileSync(file, "utf8");
+  for (const match of html.matchAll(/<script\\b[^>]*\\bsrc\\s*=\\s*["']([^"']*supabase-js[^"']*)["'][^>]*>/gi)) {
+    if (!match[1].includes(browserSdkVersion)) {
+      failures.push(`Supabase browser SDK must be pinned to ${browserSdkVersion}: ${path.relative(root, file)} -> ${match[1]}`);
+    }
+  }
+}
+const edgeRoot = path.join(root, "supabase", "functions");
+if (fs.existsSync(edgeRoot)) {
+  for (const file of checked.filter(file => file.startsWith(edgeRoot) && file.endsWith(".ts"))) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/(?:https:\\/\\/[^"']+|jsr:|npm:)[^"']*supabase-js@([^"'\\s]+)/g)) {
+      if (!/^2\\.120\\.0$/.test(match[1]) && !/^2\\.49\\.1$/.test(match[1])) {
+        failures.push(`Supabase Edge SDK import must use an approved exact version: ${path.relative(root, file)} -> ${match[0]}`);
+      }
+    }
+  }
+  for (const entry of fs.readdirSync(edgeRoot, { withFileTypes: true }).filter(x => x.isDirectory())) {
+    const config = path.join(edgeRoot, entry.name, "deno.json");
+    if (fs.existsSync(path.join(edgeRoot, entry.name, "index.ts")) && !fs.existsSync(config)) {
+      failures.push(`Edge Function must enable Deno dependency locking with deno.json: supabase/functions/${entry.name}`);
+    } else if (fs.existsSync(config)) {
+      const parsed = JSON.parse(fs.readFileSync(config, "utf8"));
+      if (parsed.lock !== true) failures.push(`Deno lockfile generation must be enabled: ${path.relative(root, config)}`);
+    }
+  }
+}

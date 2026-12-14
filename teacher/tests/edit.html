@@ -246,6 +246,27 @@ step="0.1"
 </div>
 
 
+<div class="field" style="padding:14px;border:1px solid #d5dbe0;border-radius:8px;background:#f7f9fb">
+
+<label for="sharedMarkingEnabled" style="display:flex;align-items:center;gap:10px;margin:0;cursor:pointer">
+
+<input
+id="sharedMarkingEnabled"
+type="checkbox"
+style="width:18px;height:18px;margin:0"
+>
+
+みんなで採点モードを有効にする
+
+</label>
+
+<div style="margin:8px 0 0 28px;color:#64748b;font-size:13px;line-height:1.6">
+有効にすると、他の先生のテスト一覧にも表示され、複数の先生で採点できます。
+</div>
+
+</div>
+
+
 <div class="actions">
 
 
@@ -487,7 +508,8 @@ async function loadTest() {
         grade,
         class_name,
         test_date,
-        max_score
+        max_score,
+        shared_marking_enabled
         `
       )
       .eq(
@@ -553,6 +575,11 @@ async function loadTest() {
   ).value =
     data.max_score ??
     "";
+
+  document.getElementById(
+    "sharedMarkingEnabled"
+  ).checked =
+    data.shared_marking_enabled === true;
 
 }
 
@@ -674,7 +701,10 @@ async function saveTest() {
             null,
 
           max_score:
-            maxScore
+            maxScore,
+
+          shared_marking_enabled:
+            document.getElementById("sharedMarkingEnabled").checked
 
         })
         .eq(

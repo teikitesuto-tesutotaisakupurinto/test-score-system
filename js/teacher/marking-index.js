@@ -231,7 +231,7 @@ function renderTestList() {
         return `<button type="button" class="test-row" data-open-test="${escapeHtml(test.id)}" style="width:100%;text-align:left;cursor:pointer;font:inherit">
           <span class="test-row-info"><span class="test-row-name" style="display:block">${escapeHtml(test.name)}</span>
           <span class="test-row-meta">${meta || "詳細情報なし"}${sharedMode ? " ・ みんなで採点" : ""}</span></span>
-          <span style="color:#2563eb;font-weight:700;white-space:nowrap">選択 →</span>
+          <span style="color:#2563eb;font-weight:700;white-space:nowrap">採点する</span>
         </button>`;
       }).join("")}</div>
     </section>`;

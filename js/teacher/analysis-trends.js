@@ -60,25 +60,24 @@ async function trLoadTrendStudents(){
 }
 async function trGetStats(testId,subjectName){
  const test=trTests.find(t=>t.id===testId);if(!test)throw new Error("テストが見つかりません。");
- const subjects=await trSubjectsFor(testId),subject=subjects.find(s=>s.subject_name===subjectName);
- if(!subject)return {test,subject:null,values:[],avg:0,sd:0,max:0,count:0,rate:null,students:new Map()};
- const {data:answers,error:ae}=await trDb.from("answer_sheets").select("id,test_id,student_id,subject_id,status,created_at").eq("test_id",testId).eq("subject_id",subject.id).not("student_id","is",null).in("status",["marked","published"]);
- if(ae)throw ae;
- const latest=new Map();
- (answers||[]).sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))).forEach(a=>latest.set(a.student_id,a));
+ const subjects=await trSubjectsFor(testId),targetSubjects=subjectName?subjects.filter(s=>s.subject_name===subjectName):subjects;
+ if(!targetSubjects.length)return {test,subject:null,values:[],avg:0,sd:0,max:0,count:0,rate:0,students:new Map(),classRates:new Map()};
+ const subjectIds=targetSubjects.map(s=>s.id);
+ const {data:answers,error:ae}=await trDb.from("answer_sheets").select("id,test_id,student_id,subject_id,status,created_at").eq("test_id",testId).in("subject_id",subjectIds).not("student_id","is",null).in("status",["marked","published"]);if(ae)throw ae;
+ const latest=new Map();(answers||[]).sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))).forEach(a=>latest.set(a.student_id+"|"+a.subject_id,a));
  const selected=[...latest.values()],answerIds=selected.map(a=>a.id);let scores=[];
  for(let i=0;i<answerIds.length;i+=150){const {data,error}=await trDb.from("scores").select("answer_sheet_id,score,status").in("answer_sheet_id",answerIds.slice(i,i+150));if(error)throw error;scores.push(...(data||[]));}
- const {data:boxes,error:be}=await trDb.from("layout_boxes").select("points,box_role,box_type,label,subject_id").eq("test_id",testId).eq("subject_id",subject.id).eq("box_type","answer");
- if(be)throw be;
- const max=(boxes||[]).filter(b=>(b.box_role||"answer")==="answer"&&!["QR","氏名","生徒番号","小計","合計"].includes(b.label||"")).reduce((n,b)=>n+Number(b.points||0),0)||Number(test.max_score||0);
- const values=selected.map(a=>({studentId:a.student_id,score:scores.filter(s=>s.answer_sheet_id===a.id&&s.status!=="unmarked").reduce((n,s)=>n+Number(s.score||0),0)}));
- const raw=values.map(x=>x.score),avg=raw.length?raw.reduce((a,b)=>a+b,0)/raw.length:0,sd=raw.length?Math.sqrt(raw.reduce((n,v)=>n+(v-avg)**2,0)/raw.length):0;
- let studentRows=[];
- if(values.length){const ids=values.map(x=>x.studentId);for(let i=0;i<ids.length;i+=150){const {data,error}=await trDb.from("students").select("id,grade,class_name").in("id",ids.slice(i,i+150));if(error)throw error;studentRows.push(...(data||[]));}}
- const studentInfo=new Map(studentRows.map(s=>[s.id,s]));
- const classRates=new Map();
- values.forEach(v=>{const s=studentInfo.get(v.studentId)||{},key=(s.grade||"学年未設定")+" / "+(s.class_name||"クラス未設定");if(!classRates.has(key))classRates.set(key,[]);classRates.get(key).push(max?v.score/max*100:0);});
- return {test,subject,values,avg,sd,max,count:values.length,rate:max?avg/max*100:0,students:new Map(values.map(x=>[x.studentId,x.score])),classRates};
+ const {data:boxes,error:be}=await trDb.from("layout_boxes").select("points,box_role,box_type,label,subject_id").eq("test_id",testId).in("subject_id",subjectIds).eq("box_type","answer");if(be)throw be;
+ const maxBySubject=new Map(targetSubjects.map(sub=>[sub.id,(boxes||[]).filter(b=>b.subject_id===sub.id&&(b.box_role||"answer")==="answer"&&!["QR","氏名","生徒番号","小計","合計"].includes(b.label||"")).reduce((n,b)=>n+Number(b.points||0),0)]));
+ const byStudent=new Map();
+ selected.forEach(a=>{const score=scores.filter(sc=>sc.answer_sheet_id===a.id&&sc.status!=="unmarked").reduce((n,sc)=>n+Number(sc.score||0),0);const v=byStudent.get(a.student_id)||{studentId:a.student_id,score:0,max:0};v.score+=score;v.max+=maxBySubject.get(a.subject_id)||0;byStudent.set(a.student_id,v);});
+ const values=[...byStudent.values()];values.forEach(v=>{if(!v.max)v.max=Number(test.max_score||0);});
+ const raw=values.map(v=>v.score),avg=raw.length?raw.reduce((a,b)=>a+b,0)/raw.length:0,sd=raw.length?Math.sqrt(raw.reduce((n,v)=>n+(v-avg)**2,0)/raw.length):0;
+ let studentRows=[];if(values.length){const ids=values.map(v=>v.studentId);for(let i=0;i<ids.length;i+=150){const {data,error}=await trDb.from("students").select("id,grade,class_name").in("id",ids.slice(i,i+150));if(error)throw error;studentRows.push(...(data||[]));}}
+ const studentInfo=new Map(studentRows.map(v=>[v.id,v])),classRates=new Map();
+ values.forEach(v=>{const st=studentInfo.get(v.studentId)||{},key=(st.grade||"学年未設定")+" / "+(st.class_name||"クラス未設定");if(!classRates.has(key))classRates.set(key,[]);classRates.get(key).push(v.max?v.score/v.max*100:0);});
+ const rate=values.length?values.reduce((n,v)=>n+(v.max?v.score/v.max*100:0),0)/values.length:0,totalMax=values.length?values.reduce((n,v)=>n+v.max,0)/values.length:0;
+ return {test,subject:subjectName?targetSubjects[0]:null,values,avg,sd,max:totalMax,count:values.length,rate,students:new Map(values.map(v=>[v.studentId,v.score])),classRates};
 }
 async function trRunTrend(){
  const start=tr$("trendStart").value,end=tr$("trendEnd").value,student=tr$("trendStudent").value;

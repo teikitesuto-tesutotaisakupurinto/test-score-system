@@ -494,9 +494,18 @@ function setupMarkToolbar() {
 
 
 function renderNoQuestionsState() {
-  return '<div class="no-marking-questions" role="status" aria-live="polite">' +
-    '<img src="/empty-no-questions.svg?v=20261214-asset" alt="" width="260" height="137" decoding="async">' +
-    '<div>もう採点する問題はありません</div>' +
+  const progress = $("progress");
+  const markingToolbar = $("markToolbar");
+  const questionHeader = document.querySelector(".question-header");
+  if (progress) progress.hidden = true;
+  if (markingToolbar) markingToolbar.hidden = true;
+  if (questionHeader) questionHeader.hidden = true;
+  if (answerTableWrap) {
+    answerTableWrap.style.cssText = "flex:1 1 auto;min-height:0;height:auto;display:flex;align-items:center;justify-content:center;overflow:auto;background:#fff;border:0;padding:0";
+  }
+  return '<div class="no-marking-questions" role="status" aria-live="polite" style="width:100%;height:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center">' +
+    '<img src="/empty-no-questions.svg?v=20261214-asset" alt="" width="320" height="168" decoding="async" style="display:block;width:min(320px,65vw);height:auto;max-height:170px;object-fit:contain">' +
+    '<div style="font-size:22px;font-weight:700;color:#263746">もう採点する問題はありません</div>' +
   '</div>';
 }
 /* =========================================================

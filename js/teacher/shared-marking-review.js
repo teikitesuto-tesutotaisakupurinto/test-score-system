@@ -10,7 +10,7 @@ async function init(){
   $("logoutButton").addEventListener("click",async()=>{ $("logoutButton").disabled=true;await (window.signOut||window.logout)();});
   TEST_ID=new URLSearchParams(location.search).get("test");
   if(!TEST_ID)throw new Error("テストIDが指定されていません。");
-  $("backToMarking").href="/teacher/marking/mark?test="+encodeURIComponent(TEST_ID);
+  const subjectId=new URLSearchParams(location.search).get("subject");\n  $("backToMarking").href="/teacher/marking/mark?test="+encodeURIComponent(TEST_ID)+(subjectId?"&subject="+encodeURIComponent(subjectId):"");
   const {data:test,error}=await DB.from("tests").select("id,name,shared_marking_enabled").eq("id",TEST_ID).maybeSingle();
   if(error)throw error;if(!test||test.shared_marking_enabled!==true)throw new Error("このテストでは二重確認を利用できません。");
   await claimNext();

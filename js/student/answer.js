@@ -2,7 +2,7 @@
 "use strict";
 
 /* =========================================================
-   生徒用 未採点答案表示
+   生徒用 原本答案表示
 
    仕様
    ---------------------------------------------------------
@@ -11,9 +11,8 @@
    ・採点済み記号を表示しない
    ・scoresを表示しない
    ・mark_objectsを表示しない
-   ・元答案のみ表示
-   ・results_published=trueになった後は
-     「採点済み答案を見る」側へ誘導可能
+   ・アップロード時の原本ファイルを表示
+   ・採点状態・成績公開状態に関係なく原本を表示
 
    注意
    ---------------------------------------------------------
@@ -179,12 +178,7 @@
     if (subjectTab) subjectTab.textContent = data.subject || "科目";
 
 
-    // アップロード直後から原本答案を本人に表示する。
-    // 成績公開後は採点済み答案・成績画面へ移動する。
-    if (data.results_published) {
-      location.replace("/student/tests/result.html?test=" + encodeURIComponent(testId));
-      return false;
-    }
+    // 公開済みでも採点済み答案へ遷移させず、アップロード時の原本を表示する。
     return true;
 
   }
@@ -208,6 +202,7 @@
           id,
           student_id,
           status,
+          original_file_path,
           created_at
           `
         )
@@ -317,226 +312,49 @@
   ======================================================= */
 
   async function renderPages() {
-
-    const container =
-      document.getElementById(
-        "answerPages"
-      );
-
-
-    if (!container) {
-
-      return;
-
-    }
-
-
-    container.innerHTML =
-      "";
-
-
-    if (!pages.length) {
-
-      renderNoAnswer();
-
-      return;
-
-    }
-
-
-    for (
-      const page
-      of pages
-    ) {
-
-      const element =
-        await createPageElement(
-          page
-        );
-
-
-      container.appendChild(
-        element
-      );
-
-    }
-
+    const container = document.getElementById("answerPages");
+    if (!container) return;
+    container.innerHTML = "";
+    if (!answer?.original_file_path) { renderNoAnswer(); return; }
+    container.appendChild(await createOriginalElement(answer.original_file_path));
   }
 
-
-  /* =======================================================
-     PAGE
-  ======================================================= */
-
-  async function createPageElement(
-    page
-  ) {
-
-    const wrapper =
-      document.createElement(
-        "section"
-      );
-
-
-    wrapper.className =
-      "student-answer-page";
-
-
-    const title =
-      document.createElement(
-        "div"
-      );
-
-
-    title.className =
-      "student-answer-page-title";
-
-
-    title.textContent =
-      `答案 ${page.page_no}ページ`;
-
-
-    wrapper.appendChild(
-      title
-    );
-
-
-    if (
-      !page.file_path
-    ) {
-
-      return wrapper;
-
-    }
-
-
+  async function createOriginalElement(path) {
+    const wrapper = document.createElement("section");
+    wrapper.className = "student-answer-page original-answer-page";
+    const title = document.createElement("div");
+    title.className = "student-answer-page-title";
+    title.textContent = "アップロード時の原本答案";
+    wrapper.appendChild(title);
     try {
-
-      const {
-        data,
-        error
-      } =
-        await supabaseClient
-          .storage
-          .from(
-            "test-files"
-          )
-          .createSignedUrl(
-            page.file_path,
-            3600
-          );
-
-
-      if (
-        error ||
-        !data?.signedUrl
-      ) {
-
-        throw new Error(
-          "答案ファイルを取得できませんでした。"
-        );
-
+      const { data, error } = await supabaseClient.storage.from("test-files").createSignedUrl(path, 3600);
+      if (error || !data?.signedUrl) throw new Error("原本答案を取得できませんでした。");
+      const extension = String(path).split("?")[0].split(".").pop().toLowerCase();
+      if (extension === "pdf") {
+        const frame = document.createElement("iframe");
+        frame.src = data.signedUrl + "#toolbar=1&navpanes=0&view=FitH";
+        frame.title = "原本答案PDF";
+        frame.loading = "lazy";
+        frame.style.cssText = "display:block;width:100%;height:min(82vh,1100px);min-height:620px;border:1px solid #dbe3ec;border-radius:6px;background:#fff";
+        wrapper.appendChild(frame);
+      } else {
+        const image = document.createElement("img");
+        image.className = "student-answer-image";
+        image.src = data.signedUrl;
+        image.alt = "アップロード時の原本答案";
+        image.loading = "lazy";
+        image.decoding = "async";
+        wrapper.appendChild(image);
       }
-
-
-      const image =
-        document.createElement(
-          "img"
-        );
-
-
-      image.className =
-        "student-answer-image";
-
-
-      image.src =
-        data.signedUrl;
-
-
-      image.alt =
-        `答案 ${page.page_no}ページ`;
-
-
-      image.loading =
-        "lazy";
-
-
-      image.decoding =
-        "async";
-
-
-      image.addEventListener(
-        "error",
-        () => {
-
-          image.remove();
-
-
-          const errorElement =
-            document.createElement(
-              "div"
-            );
-
-
-          errorElement.className =
-            "empty-state";
-
-
-          errorElement.style.color =
-            "#b42318";
-
-
-          errorElement.textContent =
-            "答案画像を表示できませんでした。";
-
-
-          wrapper.appendChild(
-            errorElement
-          );
-
-        }
-      );
-      wrapper.appendChild(
-        image
-      );
-
-
     } catch (error) {
-
-      const errorElement =
-        document.createElement(
-          "div"
-        );
-
-
-      errorElement.className =
-        "empty-state";
-
-
-      errorElement.style.color =
-        "#b42318";
-
-
-      errorElement.textContent =
-        error.message ||
-        "答案を取得できませんでした。";
-
-
-      wrapper.appendChild(
-        errorElement
-      );
-
+      const message = document.createElement("div");
+      message.className = "empty-state";
+      message.style.color = "#b42318";
+      message.textContent = error.message || "原本答案を表示できませんでした。";
+      wrapper.appendChild(message);
     }
-
-
     return wrapper;
-
   }
-
-
-  /* =======================================================
-     EMPTY
-  ======================================================= */
 
   function renderNoAnswer() {
 

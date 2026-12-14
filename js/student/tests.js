@@ -285,14 +285,13 @@
         ${scoreHtml}
 
         <div class="student-test-actions">
+          ${(test.has_uploaded_answer || test.results_published)
+            ? '<a href="/student/tests/answer.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">答案を見る</a>'
+            : ''}
           ${test.results_published
-            ? '<a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">成績・答案を見る</a>'
-            : test.has_uploaded_answer
-              ? '<a href="/student/tests/answer.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">アップロード答案を確認</a>'
-              : ''}
-        </div>
-
-      </article>
+            ? '<a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn">成績を見る</a>'
+            : ''}
+        </div>      </article>
 
     `;
 

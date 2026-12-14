@@ -28,7 +28,7 @@
 <div id="qualityStatus" class="quality-status">読み込み中...</div>
 <section class="quality-grid">
 <div class="quality-card"><h2>採点分担・進捗</h2><div id="progressSummary" class="quality-muted">テストを選択してください。</div><div id="progressRows"></div></div>
-<div class="quality-card"><h2>オフライン状態</h2><div id="networkState"></div><p>オフライン中は共同採点とサーバーへの採点保存を停止します。接続回復後に再読み込みしてください。</p><div id="offlineQueue" class="quality-muted">未同期データはありません。</div></div>
+<div class="quality-card"><h2>オフライン状態</h2><div id="networkState"></div><p>オフライン中は共同採点を停止し、採点内容は端末内に保存します。接続回復時に自動同期します。</p><div id="offlineQueue" class="quality-muted">未同期データはありません。</div></div>
 </section>
 <section class="quality-grid">
 <div class="quality-card"><h2>二重採点・第三者確認</h2><p>採点結果を再確認キューへ登録します。二次採点が一致しない場合は第三者確認に進みます。</p><label for="reviewAnswerId">答案ID</label><input id="reviewAnswerId" placeholder="答案ID（UUID）"><label for="reviewLayoutBoxId">解答欄ID</label><input id="reviewLayoutBoxId" placeholder="解答欄ID（UUID）"><button id="createReviewBtn" class="quality-btn">二重採点へ登録</button><div id="reviewQueue"></div></div>

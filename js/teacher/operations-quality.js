@@ -23,7 +23,15 @@ async function init(){
 }
 function status(message,error=false){$("qualityStatus").textContent=message;$("qualityStatus").classList.toggle("error",error);}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function renderNetwork(){$("networkState").textContent=navigator.onLine?"オンライン：共同採点・サーバー保存を利用できます。":"オフライン：共同採点・サーバー保存を停止しています。";$("offlineQueue").textContent="この端末の未同期採点キューはまだ有効化されていません。";}
+async function renderNetwork(){
+ $("networkState").textContent=navigator.onLine?"オンライン：接続回復時に未同期データを自動送信します。":"オフライン：採点データはこの端末に保存され、共同採点は停止します。";
+ try{
+  const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("test-score-offline-v1",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  if(!db.objectStoreNames.contains("pending")){$("offlineQueue").textContent="未同期データはありません。";db.close();return;}
+  const rows=await new Promise((resolve,reject)=>{const tx=db.transaction("pending","readonly"),req=tx.objectStore("pending").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
+  db.close();$("offlineQueue").textContent=rows.length?"未同期："+rows.length+"件（この端末に保存済み）":"未同期データはありません。";
+ }catch(e){$("offlineQueue").textContent="このブラウザーではオフライン保存状況を確認できません。";}
+}
 async function loadSelected(){
  const testId=$("qualityTest").value;if(!testId)return;
  try{status("選択したテストの進捗と確認対象を取得しています…");

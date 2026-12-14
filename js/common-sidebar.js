@@ -50,7 +50,6 @@
    ["答案を登録","/teacher/answers/upload","upload_file"],
    ["答案確認","/teacher/answers/processing","fact_check"],
    ["デジタル採点","/teacher/marking","edit_note"],
-   ["採点変更履歴","/teacher/answers/score-history","history"],
    ["成績一覧","/teacher/results/summary","assessment"],
    ["成績公開","/teacher/tests/publish","publish"],
    ["答案返却","/teacher/results/return","assignment_return"]

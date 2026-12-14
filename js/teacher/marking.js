@@ -365,6 +365,17 @@ function setupEvents() {
 
 
   answerTableWrap?.addEventListener("click", async event => {
+    if (event.target.closest("#retrySharedQuestions")) {
+      const button = event.target.closest("#retrySharedQuestions");
+      button.disabled = true;
+      button.textContent = "確認中...";
+      try {
+        await loadEverything();
+      } catch (error) {
+        showFatal(error.message || "問題を再確認できませんでした。");
+      }
+      return;
+    }
     const answerStep=event.target.closest("[data-answer-step]");
     if(answerStep){
       const nextIndex=activeAnswerIndex+Number(answerStep.dataset.answerStep);
@@ -499,7 +510,6 @@ function renderNoQuestionsState() {
     const element = document.querySelector(selector);
     if (element) element.hidden = true;
   };
-  hide("#status");
   hide("#progress");
   hide("#markToolbar");
   hide(".toolbar");
@@ -510,8 +520,10 @@ function renderNoQuestionsState() {
     answerTableWrap.style.cssText = "flex:1 1 auto;min-height:0;height:auto;display:flex;align-items:center;justify-content:center;overflow:auto;background:#fff;border:0;padding:0";
   }
   return '<div class="no-marking-questions" role="status" aria-live="polite" style="width:100%;height:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center">' +
-    '<span class="material-symbols-rounded" aria-hidden="true" style="font-size:104px;color:#16a34a;line-height:1">check_circle</span>' +
-    '<div style="font-size:22px;font-weight:700;color:#263746">もう採点する問題はありません</div>' +
+    '<span class="material-symbols-rounded" aria-hidden="true" style="font-size:72px;color:#64748b;line-height:1">hourglass_top</span>' +
+    '<div style="font-size:22px;font-weight:700;color:#263746">現在、あなたに割り当て可能な問題はありません</div>' +
+    '<div style="font-size:14px;line-height:1.8;color:#64748b;max-width:520px">問題が存在しないという意味ではありません。他の先生が採点中、またはすべての問題が採点完了している可能性があります。しばらくしてから更新してください。</div>' +
+    '<button type="button" id="retrySharedQuestions" style="border:0;border-radius:8px;padding:11px 20px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">問題を再確認</button>' +
   '</div>';
 }
 /* =========================================================
@@ -535,7 +547,7 @@ async function loadEverything() {
 
   // 取得済み答案IDを使う後続データも並列化し、待ち時間を短縮する。
   if (!questions.length && sharedMarkingEnabled) {
-    setStatus("もう採点する問題はありません。");
+    setStatus("現在、あなたに割り当て可能な問題はありません。問題が存在しないとは限りません。");
     answerTableWrap.innerHTML = renderNoQuestionsState();
     return;
   }

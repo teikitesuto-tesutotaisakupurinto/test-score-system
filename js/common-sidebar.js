@@ -64,7 +64,8 @@
    {group:"分析・履歴",icon:"analytics",items:[
     ["問題別正答率","/teacher/analysis/question-accuracy",""],
     ["クラス成績分布","/teacher/analysis/class-distribution",""],
-    ["成績推移・比較","/teacher/analysis/trends",""],
+    ["成績推移","/teacher/analysis/trend/",""],
+    ["比較分析","/teacher/analysis/compare/",""],
    ]}
   ],
   management:[

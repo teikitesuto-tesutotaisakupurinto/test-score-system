@@ -619,7 +619,9 @@ async function advanceSharedMarkingQuestion() {
   if (!completed) return false;
   await loadQuestions();
   if (!questions.length) {
-    setStatus("もう採点する問題はありません。");
+    // 共有採点では自分の担当が一時的に空になっても、テスト全体の完了とは扱わない。
+    setStatus("現在、担当できる問題を確認しています。");
+    completeElement?.classList.remove("show");
     answerTableWrap.innerHTML = renderNoQuestionsState();
     return true;
   }
@@ -2842,14 +2844,18 @@ function updateProgress() {
       : completed + " / " + total + "件";
   }
 
-  const ready = total > 0 && completed === total && missingPoints === 0;
+  const ready = !sharedMarkingEnabled && total > 0 && completed === total && missingPoints === 0;
   completeElement?.classList.toggle("show", ready);
   const finalizeButton = $("finalizeButton");
   if (finalizeButton) {
+    // 共有採点中は個々の先生の担当完了をテスト全体の完了と誤認させない。
+    finalizeButton.hidden = sharedMarkingEnabled;
     finalizeButton.disabled = !ready || finalizing || finalized;
     finalizeButton.textContent = finalized ? "成績処理済み" : "成績処理を確認";
   }
-  if (missingPoints) setStatus("配点が未設定の解答欄があります。配点を登録してから採点してください。", true);
+  if (sharedMarkingEnabled) {
+    completeElement?.classList.remove("show");
+  } else if (missingPoints) setStatus("配点が未設定の解答欄があります。配点を登録してから採点してください。", true);
   else if (ready && !finalized && !finalizing) setStatus("全答案の採点が完了しました。成績処理を開始します。");
 }
 

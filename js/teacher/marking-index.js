@@ -240,9 +240,172 @@ function renderTestList() {
     renderGroup("みんなで採点モード", shared, true);
   testList.querySelectorAll("[data-open-test]").forEach(button => {
     button.addEventListener("click", () => {
-      const id = button.dataset.openTest;
-      location.href = "/teacher/marking/mark?test=" + encodeURIComponent(id) + "&subject=all";
+      location.href = "/teacher/marking/mark?test=" + encodeURIComponent(button.dataset.openTest) + "&subject=all";
     });
   });
 }
 
+
+/* =========================================================
+   START
+========================================================= */
+
+function startMarking() {
+  if (!selectedTestId) return;
+  location.href = "/teacher/marking/mark?test=" + encodeURIComponent(selectedTestId) + "&subject=all";
+}
+
+
+/* =========================================================
+   BUTTON
+========================================================= */
+
+function updateTestDetailsButton() {
+  if (!testDetailsButton) return;
+  const enabled = Boolean(selectedTestId);
+  testDetailsButton.href = enabled ? "/teacher/tests/edit?test=" + encodeURIComponent(selectedTestId) : "/teacher/tests/edit";
+  testDetailsButton.setAttribute("aria-disabled", String(!enabled));
+  testDetailsButton.style.pointerEvents = enabled ? "auto" : "none";
+  testDetailsButton.style.opacity = enabled ? "1" : ".5";
+}
+
+function updateStartButton() {
+
+  if (!startButton) {
+
+    return;
+
+  }
+
+
+  startButton.disabled = !selectedTestId;
+
+}
+
+
+/* =========================================================
+   STATUS
+========================================================= */
+
+function renderStatus() {
+
+  if (!statusElement) {
+
+    return;
+
+  }
+
+
+  if (!selectedTestId) {
+
+    statusElement.textContent =
+      "テストを選択してください。";
+
+    statusElement.className =
+      "marking-status";
+
+    return;
+
+  }
+
+
+  const test =
+    tests.find(
+      item =>
+        item.id ===
+        selectedTestId
+    );
+
+
+  if (!test) {
+
+    return;
+
+  }
+
+
+  statusElement.textContent =
+    [
+      test.name,
+      test.subject,
+      test.grade
+    ]
+      .filter(
+        value =>
+          value !== null &&
+          value !== undefined &&
+          String(
+            value
+          ).trim() !== ""
+      )
+      .join(
+        " / "
+      ) +
+      " を採点します。";
+
+
+  statusElement.className =
+    "marking-status";
+
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+function showError(
+  text
+) {
+
+  if (!statusElement) {
+
+    return;
+
+  }
+
+
+  statusElement.textContent =
+    text;
+
+
+  statusElement.className =
+    "marking-status error";
+
+}
+
+
+/* =========================================================
+   ESCAPE
+========================================================= */
+
+function escapeHtml(
+  value
+) {
+
+  return String(
+    value ??
+    ""
+  )
+    .replaceAll(
+      "&",
+      "&amp;"
+    )
+    .replaceAll(
+      "<",
+      "&lt;"
+    )
+    .replaceAll(
+      ">",
+      "&gt;"
+    )
+    .replaceAll(
+      '"',
+      "&quot;"
+    )
+    .replaceAll(
+      "'",
+      "&#039;"
+    );
+
+}

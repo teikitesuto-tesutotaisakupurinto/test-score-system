@@ -231,7 +231,7 @@ async function exportReportsPdf(){
     const yid=row.test.academic_year_id||"__none__";
     const grade=row.test.grade||"学年未設定";
     const key=yid+"|"+grade;
-    if(!map.has(key))map.set(key,{year:academicYears.find(y=>y.id===yid)?.name||"年度未設定",grade,count:new Set(),subjects:new Map()});
+    if(!map.has(key))map.set(key,{yearId:yid,year:academicYears.find(y=>y.id===yid)?.name||"年度未設定",grade,count:new Set(),subjects:new Map()});
     const g=map.get(key);g.count.add(row.test.id);
     if(row.rate!==null){if(!g.subjects.has(row.subject))g.subjects.set(row.subject,[]);g.subjects.get(row.subject).push(row.rate);}
    });
@@ -291,8 +291,8 @@ async function exportReportsPdf(){
    rect(first,sx,407,sw,15,C.pale);
    ["教科","本人平均","受験者平均","差","記録数"].forEach((v,i)=>text(first,v,col[i]+5,412,6.5,C.ink));
    summary.forEach((it,k)=>{
-    const y=391-k*17;
-    if(y<260)return;
+    const y=391-k*13;
+    if(y<275)return;
     rule(first,sx,y-4,sx+sw,y-4,C.grid,.45);
     const diff=it.cohortRate===null?null:it.studentRate-it.cohortRate;
     [fit(it.name,118,7),it.studentRate.toFixed(1)+"%",it.cohortRate===null?"—":it.cohortRate.toFixed(1)+"%",diff===null?"—":(diff>=0?"+":"")+diff.toFixed(1)+"pt",String(it.count)].forEach((v,i)=>text(first,v,col[i]+5,y,7,i===3&&diff!==null?(diff>=0?C.teal:C.red):C.ink, i===0?118:70));
@@ -316,37 +316,36 @@ async function exportReportsPdf(){
     rect(first,620,180,9,3,C.blue);text(first,"本人",633,178,6.5,C.blue);rect(first,674,180,9,3,C.teal);text(first,"受験者平均",687,178,6.5,C.teal);
    }else{text(first,"比較できる成績データがありません。",M+10,112,8,C.muted);}
    footer(first,student,1,1);
-   // Page 2: academic-year / grade comparison matrix.
-   const p2=doc.addPage([W,H]);pages.push(p2);header(p2,student,"年度・学年比較",from,to);
-   text(p2,"年度・学年別の教科比較",M,463,12,C.blue);
-   text(p2,"各行は該当年度・学年で実施したテストの採点済み得点率平均です。",M,448,7,C.muted);
-   const ax=M,top=425,aw=W-2*M,cols=[ax,ax+125,ax+195,ax+265,ax+345,ax+425,ax+aw];
-   rect(p2,ax,top-5,aw,18,C.pale);
-   ["年度","学年","テスト数","教科","本人平均","受験者平均","差"].forEach((v,i)=>text(p2,v,cols[i]+5,top,7,C.ink));
-   let rowY=top-24;
-   for(const group of academic){
-    const subjectsInGroup=[...new Set(rows.filter(r=>(r.test.academic_year_id||"__none__")+"|"+(r.test.grade||"学年未設定")===(academicYears.find(y=>y.name===group.year)?.id||"__none__")+"|"+group.grade).map(r=>r.subject))];
-    const list=group.subjects.size?[...group.subjects.entries()]:[];
-    for(const [subject,values] of list){
-     if(rowY<250)break;
-     const own=values.reduce((a,b)=>a+b,0)/values.length;
-     const matching=rows.filter(r=>r.subject===subject&&(r.test.grade||student.grade||"学年未設定")===group.grade&&((academicYears.find(y=>y.id===r.test.academic_year_id)?.name||"年度未設定")===group.year));
-     const cohortValues=matching.map(r=>getCohortAverage(r.test.id,r.subjectId)).filter(v=>v!==null);
-     const cohort=cohortValues.length?cohortValues.reduce((a,b)=>a+b,0)/cohortValues.length:null;
-     const valuesOut=[group.year,group.grade,String(group.count.size),subject,own.toFixed(1)+"%",cohort===null?"—":cohort.toFixed(1)+"%",cohort===null?"—":((own-cohort>=0?"+":"")+(own-cohort).toFixed(1)+"pt")];
-     valuesOut.forEach((v,i)=>text(p2,fit(v,cols[i+1]-cols[i]-10,7),cols[i]+5,rowY,7,i===6&&cohort!==null?(own>=cohort?C.teal:C.red):C.ink,cols[i+1]-cols[i]-10));
-     rule(p2,ax,rowY-5,ax+aw,rowY-5,C.grid,.45);rowY-=18;
-    }
+   // Academic-year and grade comparison: paginate every subject row, never clip the tail.
+   const academicRows=academic.flatMap(group=>[...group.subjects.entries()].map(([subject,values])=>{
+    const own=values.reduce((a,b)=>a+b,0)/values.length;
+    const matching=rows.filter(r=>(r.test.academic_year_id||"__none__")===group.yearId&&(r.test.grade||student.grade||"学年未設定")===group.grade&&r.subject===subject);
+    const cohortValues=matching.map(r=>getCohortAverage(r.test.id,r.subjectId)).filter(v=>v!==null);
+    const cohort=cohortValues.length?cohortValues.reduce((a,b)=>a+b,0)/cohortValues.length:null;
+    return {year:group.year,grade:group.grade,count:group.count.size,subject,own,cohort,diff:cohort===null?null:own-cohort};
+   }));
+   const academicPerPage=18,academicPageCount=Math.max(1,Math.ceil(academicRows.length/academicPerPage));
+   for(let pageIndex=0;pageIndex<academicPageCount;pageIndex++){
+    const p=doc.addPage([W,H]);pages.push(p);
+    header(p,student,"年度・学年比較 "+(pageIndex+1)+"/"+academicPageCount,from,to);
+    text(p,"年度・学年別の教科比較",M,463,12,C.blue);
+    text(p,"各行は該当年度・学年で実施したテストの採点済み得点率平均です。",M,448,7,C.muted);
+    const x=[M,M+120,M+195,M+270,M+345,M+445,M+550,M+680],tableW=W-2*M;
+    rect(p,M,423,tableW,18,C.pale);
+    ["年度","学年","テスト数","教科","本人平均","受験者平均","差"].forEach((v,i)=>text(p,v,x[i]+4,429,7,C.ink));
+    const batch=academicRows.slice(pageIndex*academicPerPage,(pageIndex+1)*academicPerPage);
+    if(!batch.length)text(p,"比較できる年度・学年データがありません。",M+8,395,9,C.muted);
+    batch.forEach((row,k)=>{
+     const y=400-k*17;
+     if(k%2===1)rect(p,M,y-4,tableW,15,L.rgb(.975,.982,.988));
+     const values=[row.year,row.grade,String(row.count),row.subject,row.own.toFixed(1)+"%",row.cohort===null?"—":row.cohort.toFixed(1)+"%",row.diff===null?"—":(row.diff>=0?"+":"")+row.diff.toFixed(1)+"pt"];
+     const widths=[112,67,67,67,95,100,90];
+     values.forEach((v,i)=>text(p,fit(v,widths[i],7),x[i]+4,y,7,i===6&&row.diff!==null?(row.diff>=0?C.teal:C.red):C.ink,widths[i]));
+     rule(p,M,y-5,M+tableW,y-5,C.grid,.4);
+    });
+    text(p,"比較対象がない項目は「—」で表示しています。",M,72,7,C.muted);
+    footer(p,student,2+pageIndex,2+academicPageCount);
    }
-   if(!academic.length)text(p2,"年度・学年を比較できる成績データがありません。",M,395,9,C.muted);
-   text(p2,"年度別の実施記録",M,225,10,C.blue);
-   let yy=205;
-   academic.forEach(g=>{
-    const summaryText=[...g.subjects.entries()].map(([s,v])=>s+" "+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)+"%").join("　");
-    const lines=wrap(g.year+" / "+g.grade+" / "+g.count.size+"テスト　"+summaryText,760,7);
-    for(const ln of lines){if(yy<50)break;text(p2,ln,M+5,yy,7,C.ink);yy-=11;}
-   });
-   footer(p2,student,2,2);
    // Page 3+: complete test history, split across pages instead of truncating at 8 rows.
    const historyRows=rows.slice().sort((a,b)=>String(b.test.test_date||"").localeCompare(String(a.test.test_date||"")));
    const perPage=23,totalHistoryPages=Math.max(1,Math.ceil(historyRows.length/perPage));

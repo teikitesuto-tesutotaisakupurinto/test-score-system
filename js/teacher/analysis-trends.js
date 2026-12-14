@@ -78,7 +78,7 @@ async function trGetStats(testId,subjectName){
  const {data:boxes,error:be}=await trDb.from("layout_boxes").select("points,box_role,box_type,label,subject_id").eq("test_id",testId).eq("subject_id",subject.id).eq("box_type","answer");
  if(be)throw be;
  const max=(boxes||[]).filter(b=>(b.box_role||"answer")==="answer"&&!["QR","氏名","生徒番号","小計","合計"].includes(b.label||"")).reduce((n,b)=>n+Number(b.points||0),0)||Number(test.max_score||0);
- const values=selected.map(a=>({studentId:a.student_id,score:scores.filter(s=>s.answer_sheet_id===a.id&&s.status==="marked").reduce((n,s)=>n+Number(s.score||0),0)}));
+ const values=selected.map(a=>({studentId:a.student_id,score:scores.filter(s=>s.answer_sheet_id===a.id&&s.status!=="unmarked").reduce((n,s)=>n+Number(s.score||0),0)}));
  const raw=values.map(x=>x.score),avg=raw.length?raw.reduce((a,b)=>a+b,0)/raw.length:0,sd=raw.length?Math.sqrt(raw.reduce((n,v)=>n+(v-avg)**2,0)/raw.length):0;
  let studentRows=[];
  if(values.length){const ids=values.map(x=>x.studentId);for(let i=0;i<ids.length;i+=150){const {data,error}=await trDb.from("students").select("id,grade,class_name").in("id",ids.slice(i,i+150));if(error)throw error;studentRows.push(...(data||[]));}}

@@ -509,7 +509,7 @@ function renderNoQuestionsState() {
     answerTableWrap.style.cssText = "flex:1 1 auto;min-height:0;height:auto;display:flex;align-items:center;justify-content:center;overflow:auto;background:#fff;border:0;padding:0";
   }
   return '<div class="no-marking-questions" role="status" aria-live="polite" style="width:100%;height:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center">' +
-    '<img src="/empty-no-questions.svg" alt="" style="display:block;width:min(260px,55vw);max-height:220px;object-fit:contain">' +
+    '<span class="material-symbols-rounded" aria-hidden="true" style="font-size:104px;color:#16a34a;line-height:1">check_circle</span>' +
     '<div style="font-size:22px;font-weight:700;color:#263746">もう採点する問題はありません</div>' +
   '</div>';
 }

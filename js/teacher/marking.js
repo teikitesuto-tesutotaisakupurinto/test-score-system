@@ -2528,17 +2528,32 @@ async function saveCardScore(
 
   } catch (error) {
 
-    console.error(
-      "save score:",
-      error
-    );
-
-
-    setStatus(
-      error.message ||
-      "採点を保存できませんでした。",
-      true
-    );
+    console.error("save score:", error);
+    const networkFailure = !navigator.onLine || error instanceof TypeError ||
+      /network|fetch|connection|timeout|通信|接続/i.test(String(error?.message || ""));
+    if (networkFailure) {
+      try {
+        const pendingMarks = buildMarksForAnswerQuestion(answer, question);
+        await enqueueOfflineMark({
+          answer_sheet_id: answer.id,
+          layout_box_id: question.id,
+          question_id: question.questionId || null,
+          score: value,
+          marks: pendingMarks
+        });
+        const existing = findScore(answer.id, question.id);
+        if (existing) Object.assign(existing, { score:value, status:"marked", offline_pending:true });
+        else scores.push({ answer_sheet_id:answer.id, layout_box_id:question.id, question_id:question.questionId||null, score:value, status:"marked", offline_pending:true });
+        if (state) { state.textContent = "端末に保存（未同期）"; state.className = "score-status pending"; }
+        updateProgress(); updateAllCardTotals();
+        setStatus("通信が切れたため採点内容を端末に保存しました。接続回復時に同期します。");
+        if (autoNext) await moveToNextAnswer();
+      } catch (queueError) {
+        setStatus("通信に失敗し、端末保存もできませんでした。採点内容を控えて再試行してください。", true);
+      }
+    } else {
+      setStatus(error.message || "採点を保存できませんでした。", true);
+    }
 
   } finally {
 
@@ -2757,6 +2772,15 @@ function updateProgress() {
 async function finalizeAnswerStatuses() {
 
   if (finalizing) return;
+  if (!navigator.onLine) {
+    setStatus("オフライン中は答案を確定できません。未同期データの同期完了後に実行してください。", true);
+    return;
+  }
+  const pendingOffline = await getOfflineMarks();
+  if (pendingOffline.length) {
+    setStatus("未同期の採点が " + pendingOffline.length + " 件あります。同期完了まで答案の確定はできません。", true);
+    return;
+  }
   finalizing = true;
 
   try {

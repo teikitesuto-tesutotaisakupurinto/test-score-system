@@ -660,9 +660,9 @@ function mapCropRect(box, template, imageWidth, imageHeight) {
 async function makeAnswerCropBlob(cropSource, rect) {
   const sx = Math.max(0, Math.floor(rect.x));
   const sy = Math.max(0, Math.floor(rect.y));
-  const sw = Math.max(1, Math.min(source.width - sx, Math.ceil(rect.width)));
-  const sh = Math.max(1, Math.min(source.height - sy, Math.ceil(rect.height)));
-  if (sx >= source.width || sy >= source.height || sw < 2 || sh < 2) {
+  const sw = Math.max(1, Math.min(cropSource.width - sx, Math.ceil(rect.width)));
+  const sh = Math.max(1, Math.min(cropSource.height - sy, Math.ceil(rect.height)));
+  if (sx >= cropSource.width || sy >= cropSource.height || sw < 2 || sh < 2) {
     throw new Error("答案枠が画像範囲外です。枠設定を確認してください。");
   }
   const canvas = document.createElement("canvas");
@@ -672,7 +672,7 @@ async function makeAnswerCropBlob(cropSource, rect) {
   if (!context) throw new Error("クロップ画像を作成できません。");
   context.fillStyle = "#fff";
   context.fillRect(0, 0, sw, sh);
-  context.drawImage(source.source, sx, sy, sw, sh, 0, 0, sw, sh);
+  context.drawImage(cropSource.source, sx, sy, sw, sh, 0, 0, sw, sh);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.88));
   if (blob && blob.size) return blob;
   const fallback = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
@@ -714,7 +714,7 @@ async function prepareAnswerCrops(answerId, testId, subjectId, parsed, uploadedP
           const box = tasks.shift();
           try {
             const rect = mapCropRect(box, template, cropSource.width, cropSource.height);
-            const cropBlob = await makeAnswerCropBlob(source, rect);
+            const cropBlob = await makeAnswerCropBlob(cropSource, rect);
             const extension = cropBlob.type === "image/webp" ? "webp" : "png";
             const path = [testId, answerId, "crops", box.id + "." + extension].join("/");
             await uploadStorageWithRetry(path, cropBlob, {

@@ -301,6 +301,12 @@ function renderTests() {
       )
       .join("");
 
+  const createdId = new URLSearchParams(location.search).get("created");
+  if (createdId) {
+    const createdRow = [...tbody.querySelectorAll("tr")].find(row => row.querySelector('a[href*="id="]')?.href.includes(encodeURIComponent(createdId)));
+    createdRow?.querySelector("details")?.setAttribute("open", "");
+  }
+
 }
 
 
@@ -432,7 +438,7 @@ function renderTestRow(
           </a>
 
 
-          <details class="btn" style="position:relative"><summary style="cursor:pointer">テストQR</summary><div style="position:absolute;z-index:5;right:0;top:100%;min-width:240px;padding:12px;background:#fff;border:1px solid #cbd5e1;box-shadow:0 6px 20px #0002">${(qrValuesByTest[test.id] || []).map(qr => '<div style="padding:5px 0;border-bottom:1px solid #e2e8f0"><strong>' + escapeHtml(qr.subject_name) + '</strong><br><code>' + escapeHtml(qr.qr_value) + '</code></div>').join('') || 'QR値がありません'}</div></details>
+          <details class="btn" style="position:relative" ${new URLSearchParams(location.search).get("created") === test.id ? "open" : ""}><summary style="cursor:pointer">テストQR</summary><div style="position:absolute;z-index:5;right:0;top:100%;min-width:240px;padding:12px;background:#fff;border:1px solid #cbd5e1;box-shadow:0 6px 20px #0002">${(qrValuesByTest[test.id] || []).map(qr => '<div style="padding:5px 0;border-bottom:1px solid #e2e8f0"><strong>' + escapeHtml(qr.subject_name) + '</strong><br><code>' + escapeHtml(qr.qr_value) + '</code></div>').join('') || 'QR値がありません'}</div></details>
 
         </div>
 

@@ -11,6 +11,7 @@ let allTests = [];
 let qrValuesByTest = {};
 let academicYears = [];
 let selectedAcademicYearId = "";
+let selectedTestId = "";
 
 
 /* =========================================================
@@ -294,18 +295,26 @@ function renderTests() {
   }
 
 
-  tbody.innerHTML =
-    filtered
-      .map(
-        renderTestRow
-      )
-      .join("");
-
   const createdId = new URLSearchParams(location.search).get("created");
-  if (createdId) {
-    const createdRow = [...tbody.querySelectorAll("tr")].find(row => row.querySelector('a[href*="id="]')?.href.includes(encodeURIComponent(createdId)));
-    createdRow?.querySelector("details")?.setAttribute("open", "");
-  }
+  if (createdId && filtered.some(test => test.id === createdId)) selectedTestId = createdId;
+  if (selectedTestId && !filtered.some(test => test.id === selectedTestId)) selectedTestId = "";
+  tbody.innerHTML = filtered.map(renderTestRow).join("") +
+    (selectedTestId ? renderSelectedTestPanel(allTests.find(test => test.id === selectedTestId)) : "");
+  tbody.querySelector("[data-close-selection]")?.addEventListener("click", () => { selectedTestId = ""; renderTests(); });
+  tbody.querySelectorAll("[data-select-test]").forEach(row => {
+    row.addEventListener("click", event => {
+      if (event.target.closest("a,button,details,summary")) return;
+      selectedTestId = row.dataset.selectTest;
+      renderTests();
+    });
+    row.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectedTestId = row.dataset.selectTest;
+        renderTests();
+      }
+    });
+  });
 
 }
 
@@ -314,142 +323,45 @@ function renderTests() {
    ROW
 ========================================================= */
 
-function renderTestRow(
-  test
-) {
-
-  const id =
-    encodeURIComponent(
-      test.id
-    );
-
-
-  const status =
-    test.results_published
-      ? "published"
-      : (
-          test.status ||
-          "draft"
-        );
-
-
+function renderTestRow(test) {
+  const selected = selectedTestId === test.id;
+  const status = test.results_published ? "published" : (test.status || "draft");
   return `
-
-    <tr>
-
-      <td>
-
-        <strong>
-          ${escapeHtml(
-            test.name
-          )}
-        </strong>
-
-      </td>
-
-
-      <td>
-        ${escapeHtml(
-          test.subject ||
-          ""
-        )}
-      </td>
-
-
-      <td>
-        ${escapeHtml(
-          test.grade ||
-          ""
-        )}
-      </td>
-
-
-      <td>
-        ${escapeHtml(
-          test.test_date ||
-          ""
-        )}
-      </td>
-
-
-      <td>
-        ${formatNumber(
-          test.max_score
-        )}
-      </td>
-
-
-      <td>
-        ${escapeHtml(
-          getStatusLabel(
-            status
-          )
-        )}
-      </td>
-
-
-      <td>
-
-        <div
-          style="
-            display:flex;
-            flex-wrap:wrap;
-            gap:6px;
-          "
-        >
-
-          <a
-            href="/teacher/tests/edit?id=${id}"
-            class="btn"
-          >
-            編集
-          </a>
-
-
-          <a
-            href="/teacher/tests/pages?test=${id}"
-            class="btn"
-          >
-            解答用紙
-          </a>
-
-
-          <a
-            href="/teacher/tests/layout?test=${id}"
-            class="btn"
-          >
-            枠設定
-          </a>
-
-
-          <a
-            href="/teacher/tests/points?test=${id}"
-            class="btn"
-          >
-            配点
-          </a>
-
-
-          <a
-            href="/teacher/tests/model-answer?test=${id}"
-            class="btn"
-          >
-            模範解答
-          </a>
-
-
-          <details class="btn" style="position:relative" ${new URLSearchParams(location.search).get("created") === test.id ? "open" : ""}><summary style="cursor:pointer">テストQR</summary><div style="position:absolute;z-index:5;right:0;top:100%;min-width:240px;padding:12px;background:#fff;border:1px solid #cbd5e1;box-shadow:0 6px 20px #0002">${(qrValuesByTest[test.id] || []).map(qr => '<div style="padding:5px 0;border-bottom:1px solid #e2e8f0"><strong>' + escapeHtml(qr.subject_name) + '</strong><br><code>' + escapeHtml(qr.qr_value) + '</code></div>').join('') || 'QR値がありません'}</div></details>
-
-        </div>
-
-      </td>
-
-    </tr>
-
-  `;
-
+    <tr data-select-test="${escapeHtml(test.id)}" tabindex="0" role="button"
+        aria-selected="${selected}" style="cursor:pointer;background:${selected ? "#eff6ff" : "#fff"}">
+      <td><strong>${escapeHtml(test.name)}</strong></td>
+      <td>${escapeHtml(test.subject || "")}</td>
+      <td>${escapeHtml(test.grade || "")}</td>
+      <td>${escapeHtml(test.test_date || "")}</td>
+      <td>${formatNumber(test.max_score)}</td>
+      <td>${escapeHtml(getStatusLabel(status))}</td>
+      <td><span style="color:#2563eb;font-weight:700">${selected ? "選択中" : "選択"}</span></td>
+    </tr>`;
 }
 
+function renderSelectedTestPanel(test) {
+  if (!test) return "";
+  const id = encodeURIComponent(test.id);
+  const qrRows = qrValuesByTest[test.id] || [];
+  return `
+    <tr class="selected-test-panel"><td colspan="7" style="padding:16px;background:#f8fafc;border:1px solid #bfdbfe">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <strong style="font-size:16px">${escapeHtml(test.name)}</strong>
+        <button type="button" class="btn" data-close-selection>選択解除</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <a href="/teacher/tests/edit?id=${id}" class="btn btn-primary">編集</a>
+        <a href="/teacher/tests/pages?test=${id}" class="btn">解答用紙</a>
+        <a href="/teacher/tests/layout?test=${id}" class="btn">枠設定</a>
+        <a href="/teacher/tests/points?test=${id}" class="btn">配点</a>
+        <a href="/teacher/tests/model-answer?test=${id}" class="btn">模範解答</a>
+      </div>
+      <div style="padding:12px;background:#fff;border:1px solid #dbe3ec;border-radius:6px">
+        <strong>テストQR</strong>
+        ${qrRows.length ? qrRows.map(qr => '<div style="display:flex;gap:12px;flex-wrap:wrap;padding:7px 0;border-top:1px solid #e2e8f0"><strong>' + escapeHtml(qr.subject_name) + '</strong><code>' + escapeHtml(qr.qr_value) + '</code></div>').join("") : '<div style="padding-top:8px;color:#64748b">QR値が登録されていません。</div>'}
+      </div>
+    </td></tr>`;
+}
 
 /* =========================================================
    STATUS

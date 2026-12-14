@@ -231,6 +231,8 @@ async function initialize() {
 
 
     setupEvents();
+    const reviewButton=$("sharedReviewButton");
+    if(reviewButton){reviewButton.hidden=!sharedMarkingEnabled;reviewButton.addEventListener("click",()=>location.href="/teacher/marking/review?test="+encodeURIComponent(testId));}
 
     setupMarkToolbar();
 
@@ -615,7 +617,7 @@ async function advanceSharedMarkingQuestion() {
     { p_test_id: testId, p_layout_box_id: current.id }
   );
   if (completeError) throw completeError;
-  if (!completed) return false;
+  if (!completed) { setStatus("一次採点は終了しています。二重確認が終わるまで次の担当問題には進めません。"); return false; }
   await loadQuestions();
   if (!questions.length) {
     // 共有採点では自分の担当が一時的に空になっても、テスト全体の完了とは扱わない。

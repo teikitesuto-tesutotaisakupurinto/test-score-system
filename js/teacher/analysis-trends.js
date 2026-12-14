@@ -10,11 +10,10 @@ async function trInit(){
   tr$("logoutButton").addEventListener("click",async()=>logout());
   tr$("trendTab").addEventListener("click",()=>trSetMode("trend"));
   tr$("compareTab").addEventListener("click",()=>trSetMode("compare"));
-  tr$("trendStart").addEventListener("change",trLoadTrendSubjects);
   tr$("compareTestA").addEventListener("change",trLoadCompareSubjects);
   tr$("compareTestB").addEventListener("change",trLoadCompareSubjects);
   tr$("trendStart").addEventListener("change",trLoadTrendStudents);
-  tr$("trendEnd").addEventListener("change",trLoadTrendSubjects);tr$("trendEnd").addEventListener("change",trLoadTrendStudents);
+  tr$("trendEnd").addEventListener("change",trLoadTrendStudents);
   tr$("runTrend").addEventListener("click",trRunTrend);
   tr$("runCompare").addEventListener("click",trRunCompare);
   const {data,error}=await trDb.from("tests").select("id,name,test_date,grade,class_name,max_score").is("deleted_at",null).order("test_date",{ascending:true,nullsFirst:false});
@@ -25,7 +24,7 @@ async function trInit(){
    el.replaceChildren(new Option(placeholder,""));
    trTests.forEach(t=>el.add(new Option(trTestLabel(t),t.id)));
   });
-  if(trTests.length){tr$("trendStart").value=trTests[0].id;tr$("trendEnd").value=trTests[trTests.length-1].id;tr$("compareTestA").value=trTests[0].id;tr$("compareTestB").value=trTests[trTests.length-1].id;await trLoadTrendSubjects();await trLoadCompareSubjects();await trLoadTrendStudents();}
+  if(trTests.length){tr$("trendStart").value=trTests[0].id;tr$("trendEnd").value=trTests[trTests.length-1].id;tr$("compareTestA").value=trTests[0].id;tr$("compareTestB").value=trTests[trTests.length-1].id;await trLoadCompareSubjects();await trLoadTrendStudents();}
   trSetMode(document.body.dataset.analysisMode==="compare"?"compare":"trend");
  }catch(e){trMessage(e.message,true);}
 }
@@ -40,13 +39,6 @@ async function trSubjectsFor(testId){
  if(!testId)return [];
  const {data,error}=await trDb.from("test_subjects").select("id,subject_name,sort_order").eq("test_id",testId).order("sort_order");
  if(error)throw error;return data||[];
-}
-async function trLoadTrendSubjects(){
- const start=tr$("trendStart").value,rows=await trSubjectsFor(start),endId=tr$("trendEnd").value,endRows=endId?await trSubjectsFor(endId):rows;
- const endNames=new Set(endRows.map(x=>x.subject_name));
- const list=rows.filter(x=>endNames.has(x.subject_name));
- const el=tr$("trendSubject"),prev=el.value;el.replaceChildren(new Option("教科を選択",""));
- list.forEach(s=>el.add(new Option(s.subject_name,s.subject_name)));if(list.some(s=>s.subject_name===prev))el.value=prev;
 }
 async function trLoadCompareSubjects(){
  const a=tr$("compareTestA").value,b=tr$("compareTestB").value;
@@ -89,18 +81,18 @@ async function trGetStats(testId,subjectName){
  return {test,subject,values,avg,sd,max,count:values.length,rate:max?avg/max*100:0,students:new Map(values.map(x=>[x.studentId,x.score])),classRates};
 }
 async function trRunTrend(){
- const start=tr$("trendStart").value,end=tr$("trendEnd").value,subject=tr$("trendSubject").value,student=tr$("trendStudent").value;
- if(!start||!end||!subject||!student){trMessage("開始・終了テスト、教科、生徒をすべて選択してください。",true);return;}
+ const start=tr$("trendStart").value,end=tr$("trendEnd").value,student=tr$("trendStudent").value;
+ if(!start||!end||!student){trMessage("開始・終了テストと生徒を選択してください。",true);return;}
  tr$("runTrend").disabled=true;trMessage("指定期間の成績を集計しています...");
  try{
   const a=trTests.findIndex(t=>t.id===start),b=trTests.findIndex(t=>t.id===end);if(a<0||b<0)throw new Error("テストを選択してください。");if(a>b)throw new Error("開始テストは終了テストより前に指定してください。");
   const tests=trTests.slice(a,b+1),points=[];
-  for(const test of tests){const stats=await trGetStats(test.id,subject);points.push({test,stats,score:stats.students.has(student)?stats.students.get(student):null,rate:stats.students.has(student)&&stats.max?stats.students.get(student)/stats.max*100:null});}
+  for(const test of tests){const stats=await trGetStats(test.id,null);const value=stats.values.find(v=>v.studentId===student);points.push({test,stats,score:value?.score??null,rate:value&&value.max?value.score/value.max*100:null});}
   const valid=points.filter(p=>p.rate!==null),first=valid[0]?.rate,last=valid[valid.length-1]?.rate,change=first==null||last==null?null:last-first;
   tr$("trendTestCount").textContent=String(valid.length)+" / "+tests.length;
   tr$("trendAverage").textContent=valid.length?(valid.reduce((n,p)=>n+p.rate,0)/valid.length).toFixed(1)+"%":"—";
   tr$("trendChange").textContent=change==null?"—":(change>0?"+":"")+change.toFixed(1)+" pt";
-  tr$("trendChartTitle").textContent=(tr$("trendStudent").selectedOptions[0]?.textContent||"生徒")+" の"+subject+"成績推移";
+  tr$("trendChartTitle").textContent=(tr$("trendStudent").selectedOptions[0]?.textContent||"生徒")+" の総合成績推移";
   trDraw("trendChart","line",points.map(p=>trTestLabel(p.test)),[
    {label:"選択した生徒",data:points.map(p=>p.rate),borderWidth:3,tension:.25,spanGaps:true},
    {label:"受験者平均",data:points.map(p=>p.stats.rate),borderWidth:2,borderDash:[6,4],tension:.25,spanGaps:true}

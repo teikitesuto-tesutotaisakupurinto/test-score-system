@@ -141,3 +141,6 @@ body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
 /* 通常画面では答案アップシステムのロゴを表示しない。404.htmlのみ個別に表示する。 */
 .app-topbar-brand{display:none!important}
 body.has-app-sidebar .topbar .system-name{display:block!important}
+
+/* Highlight the currently selected destination inside grouped teacher navigation. */
+.app-sidebar-sub-link.active{background:#e3eef8;color:#1265a3;font-weight:700}

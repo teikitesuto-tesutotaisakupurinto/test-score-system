@@ -32,6 +32,7 @@ let tests =
   [];
 
 let selectedTestId = null;
+let currentTeacherId = null;
 
 
 /* =========================================================
@@ -112,6 +113,8 @@ async function initializeMarkingIndex() {
       "先生";
 
 
+    currentTeacherId = auth.user?.id || auth.profile?.id || null;
+    if (!currentTeacherId) throw new Error("先生のユーザーIDを取得できません。再ログインしてください。");
     setupEvents();
 
 
@@ -196,7 +199,8 @@ async function loadTests() {
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await DB
       .from("tests")
-      .select("id,name,subject,grade,class_name,results_published,status,created_at")
+      .select("id,name,subject,grade,class_name,results_published,status,created_at,created_by,shared_marking_enabled")
+      .or(`created_by.eq.${currentTeacherId},shared_marking_enabled.eq.true`)
       .order("created_at", { ascending: false })
       .range(from, from + pageSize - 1);
     if (error) throw error;

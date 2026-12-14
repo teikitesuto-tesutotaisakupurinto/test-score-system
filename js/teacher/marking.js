@@ -50,6 +50,7 @@ let teacherUserId = null;
 let testId = null;
 let subjectId = null;
 let subjectQueue = [];
+let sharedMarkingEnabled = false;
 
 
 let test = null;
@@ -512,6 +513,11 @@ async function loadEverything() {
   ]);
 
   // 取得済み答案IDを使う後続データも並列化し、待ち時間を短縮する。
+  if (!questions.length && sharedMarkingEnabled) {
+    setStatus("現在割り当て可能な問題はありません。ほかの先生の採点完了後、「更新」を押してください。");
+    answerTableWrap.innerHTML = '<div style="padding:36px;text-align:center;background:#fff;border:1px solid #d0d6dc">現在、担当できる問題はありません。<br>ほかの先生の採点完了後に「更新」を押してください。</div>';
+    return;
+  }
   await Promise.all([
     loadScores(),
     loadMarks(),
@@ -563,10 +569,34 @@ async function loadEverything() {
   );
 
   // 前回の採点完了後に画面を開き直した場合も、成績処理を自動で再確認する。
-  if (isAllMarked() && !finalized) await finalizeAnswerStatuses();
+  if (!sharedMarkingEnabled && isAllMarked() && !finalized) await finalizeAnswerStatuses();
 
 }
 
+
+async function advanceSharedMarkingQuestion() {
+  if (!sharedMarkingEnabled || !questions.length) return false;
+  const current = questions[questionIndex];
+  if (!current || !isQuestionMarked(current)) return false;
+  const { data: completed, error: completeError } = await DB.rpc(
+    "complete_shared_marking_question",
+    { p_test_id: testId, p_layout_box_id: current.id }
+  );
+  if (completeError) throw completeError;
+  if (!completed) return false;
+  await loadQuestions();
+  if (!questions.length) {
+    setStatus("担当問題の採点が完了しました。現在、次に割り当て可能な問題はありません。ほかの先生の採点完了後に「更新」を押してください。");
+    answerTableWrap.innerHTML = '<div style="padding:36px;text-align:center;background:#fff;border:1px solid #d0d6dc">担当問題の採点が完了しました。<br>次の問題は現在割り当て可能になるのを待っています。<br>「更新」で確認できます。</div>';
+    return true;
+  }
+  questionIndex = 0;
+  activeAnswerIndex = 0;
+  answerPageIndex = 0;
+  await renderQuestion();
+  setStatus("次の担当問題「" + questions[0].label + "」が自動で割り当てられました。");
+  return true;
+}
 
 /* =========================================================
    TEST
@@ -588,7 +618,8 @@ async function loadTest() {
         name,
         subject,
         grade,
-        class_name
+        class_name,
+        shared_marking_enabled
         `
       )
       .eq(
@@ -614,9 +645,8 @@ async function loadTest() {
   }
 
 
-  test =
-    data;
-
+  test = data;
+  sharedMarkingEnabled = data.shared_marking_enabled === true;
 }
 
 
@@ -788,14 +818,15 @@ async function loadQuestions() {
       );
 
 
-  if (!questions.length) {
-
-    throw new Error(
-      "採点対象のanswer枠がありません。"
+  if (sharedMarkingEnabled) {
+    const { data: assignedId, error: assignError } = await DB.rpc(
+      "claim_shared_marking_question",
+      { p_test_id: testId, p_subject_id: subjectId }
     );
-
+    if (assignError) throw assignError;
+    questions = assignedId ? questions.filter(question => question.id === assignedId) : [];
   }
-
+  if (!questions.length) return;
 }
 
 
@@ -2439,21 +2470,13 @@ async function saveCardScore(
     updateProgress();
     updateAllCardTotals();
 
-    // 最後の採点が保存された時点で、成績処理を自動実行する。
-    if (isAllMarked() && !finalized) {
-      await finalizeAnswerStatuses();
-    }
-
-    /*
-     * 同じ設問の次の答案へ。
-     */
-
-    if (
-      autoNext
-    ) {
-
-      await moveToNextAnswer();
-
+    if (sharedMarkingEnabled && isQuestionMarked(question)) {
+      await advanceSharedMarkingQuestion();
+    } else {
+      if (!sharedMarkingEnabled && isAllMarked() && !finalized) {
+        await finalizeAnswerStatuses();
+      }
+      if (autoNext) await moveToNextAnswer();
     }
 
 
@@ -2574,7 +2597,12 @@ async function applyBulkMark(type) {
       saved++;
     }
     updateProgress(); updateAllCardTotals(); setStatus(saved + "件を一括採点しました。");
-    activeAnswerIndex = Math.max(...selected.map(card => Number(card.dataset.index))); await moveToNextAnswer();
+    if (sharedMarkingEnabled && isQuestionMarked(question)) {
+      await advanceSharedMarkingQuestion();
+    } else {
+      activeAnswerIndex = Math.max(...selected.map(card => Number(card.dataset.index)));
+      await moveToNextAnswer();
+    }
   } catch (error) { console.error("bulk marking:", error); setStatus("一括採点を保存できませんでした: " + (error.message || "エラー") + "（" + saved + "件保存済み）", true); }
   finally { saving = false; }
 }

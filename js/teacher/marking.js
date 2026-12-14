@@ -546,7 +546,7 @@ async function loadEverything() {
 
   // 取得済み答案IDを使う後続データも並列化し、待ち時間を短縮する。
   if (!questions.length && sharedMarkingEnabled) {
-    setStatus("現在、あなたに割り当て可能な問題はありません。問題が存在しないとは限りません。");
+    setStatus("");
     answerTableWrap.innerHTML = renderNoQuestionsState();
     return;
   }

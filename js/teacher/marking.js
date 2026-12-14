@@ -514,8 +514,8 @@ async function loadEverything() {
 
   // 取得済み答案IDを使う後続データも並列化し、待ち時間を短縮する。
   if (!questions.length && sharedMarkingEnabled) {
-    setStatus("現在割り当て可能な問題はありません。ほかの先生の採点完了後、「更新」を押してください。");
-    answerTableWrap.innerHTML = '<div style="padding:36px;text-align:center;background:#fff;border:1px solid #d0d6dc">現在、担当できる問題はありません。<br>ほかの先生の採点完了後に「更新」を押してください。</div>';
+    setStatus("もう採点する問題はありません。");
+    answerTableWrap.innerHTML = '<div style="min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fff;border:1px solid #d0d6dc;padding:30px;text-align:center"><div style="font-size:22px;font-weight:700;color:#263746">もう採点する問題はありません</div><div style="color:#64748b;font-size:13px">割り当て可能な問題がありません。</div></div>';
     return;
   }
   await Promise.all([
@@ -586,8 +586,8 @@ async function advanceSharedMarkingQuestion() {
   if (!completed) return false;
   await loadQuestions();
   if (!questions.length) {
-    setStatus("担当問題の採点が完了しました。現在、次に割り当て可能な問題はありません。ほかの先生の採点完了後に「更新」を押してください。");
-    answerTableWrap.innerHTML = '<div style="padding:36px;text-align:center;background:#fff;border:1px solid #d0d6dc">担当問題の採点が完了しました。<br>次の問題は現在割り当て可能になるのを待っています。<br>「更新」で確認できます。</div>';
+    setStatus("もう採点する問題はありません。");
+    answerTableWrap.innerHTML = '<div style="min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fff;border:1px solid #d0d6dc;padding:30px;text-align:center"><div style="font-size:22px;font-weight:700;color:#263746">もう採点する問題はありません</div><div style="color:#64748b;font-size:13px">割り当て可能な問題がありません。</div></div>';
     return true;
   }
   questionIndex = 0;

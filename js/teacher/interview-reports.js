@@ -13,6 +13,7 @@ async function init(){
  }catch(e){console.error(e);$("selectionCount").textContent=e.message||"読み込みに失敗しました。";}
 }
 function bind(){
+ const logoutButton=$("logoutButton");if(logoutButton)logoutButton.addEventListener("click",async()=>{logoutButton.disabled=true;logoutButton.textContent="ログアウト中...";await (window.signOut||window.logout)();});
  ["gradeFilter","classFilter","studentSearch"].forEach(id=>$(id).addEventListener(id==="studentSearch"?"input":"change",()=>{renderStudents();renderReports();}));
  $("selectVisible").addEventListener("click",()=>{visibleStudents().forEach(s=>selectedStudentIds.add(s.id));renderStudents();renderReports();});
  $("clearSelection").addEventListener("click",()=>{selectedStudentIds.clear();renderStudents();renderReports();});

@@ -120,105 +120,61 @@ function buildReport(s,i,from,to){
 function drawCharts(s,i,from,to){
  const rows=getStudentData(s,from,to),radar=document.getElementById("radar-"+i),trend=document.getElementById("trend-"+i);
  if(!radar||!trend)return;
- const summary=subjectSummary(rows).filter(x=>x.studentRate!==null);
- drawRadarVector(radar,summary,i);
+ drawRadarVector(radar,subjectSummary(rows).filter(x=>x.studentRate!==null));
  drawTrendVector(trend,rows);
 }
-function svgEl(tag,attrs={},textValue=""){
- const ns="http://www.w3.org/2000/svg",el=document.createElementNS(ns,tag);
- Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));
- if(textValue!==null&&textValue!=="")el.textContent=textValue;
- return el;
+function svgNode(tag,attrs={},label=""){
+ const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+ Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,String(value)));
+ if(label)node.textContent=label;
+ return node;
 }
-function drawRadarVector(svg,summary,i){
- const W=440,H=250,cx=220,cy=112,r=82,n=summary.length;
- svg.innerHTML="";
- if(n<3){
-  svg.append(svgEl("text",{x:220,y:112,"text-anchor":"middle",fill:"#64748b","font-size":13},"レーダーチャートには3教科以上の採点済みデータが必要です"));
-  return;
- }
+function drawRadarVector(svg,items){
+ const cx=220,cy=112,r=82,n=items.length;svg.replaceChildren();
+ if(n<3){svg.append(svgNode("text",{x:220,y:118,"text-anchor":"middle",fill:"#64748b","font-size":13},"3教科以上の採点済みデータが必要です"));return;}
  const angle=k=>-Math.PI/2+2*Math.PI*k/n;
  for(let level=20;level<=100;level+=20){
-  const pts=summary.map((_,k)=>[cx+Math.cos(angle(k))*r*level/100,cy+Math.sin(angle(k))*r*level/100].join(",")).join(" ");
-  svg.append(svgEl("polygon",{points:pts,fill:"none",stroke:"#dbe3ec","stroke-width":1}));
-  svg.append(svgEl("text",{x:cx+4,y:cy-r*level/100+3,fill:"#94a3b8","font-size":9},String(level)));
+  const points=items.map((_,k)=>[cx+Math.cos(angle(k))*r*level/100,cy+Math.sin(angle(k))*r*level/100].join(",")).join(" ");
+  svg.append(svgNode("polygon",{points,fill:"none",stroke:"#dbe3ec"}));
+  svg.append(svgNode("text",{x:cx+4,y:cy-r*level/100+3,fill:"#94a3b8","font-size":9},level+"%"));
  }
- summary.forEach((item,k)=>{
+ items.forEach((item,k)=>{
   const a=angle(k),x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
-  svg.append(svgEl("line",{x1:cx,y1:cy,x2:x,y2:y,stroke:"#cbd5e1","stroke-width":1}));
-  const lx=cx+Math.cos(a)*(r+19),ly=cy+Math.sin(a)*(r+19);
-  svg.append(svgEl("text",{x:lx,y:ly+3,"text-anchor":Math.abs(Math.cos(a))<.25?"middle":Math.cos(a)>0?"start":"end",fill:"#334155","font-size":10,"font-weight":600},item.name));
+  svg.append(svgNode("line",{x1:cx,y1:cy,x2:x,y2:y,stroke:"#cbd5e1"}));
+  const lx=cx+Math.cos(a)*(r+20),ly=cy+Math.sin(a)*(r+20);
+  svg.append(svgNode("text",{x:lx,y:ly+3,"text-anchor":Math.abs(Math.cos(a))<.25?"middle":Math.cos(a)>0?"start":"end",fill:"#334155","font-size":10},item.name));
  });
- const series=[{key:"studentRate",color:"#1769aa",fill:"rgba(23,105,170,.18)",label:"本人"},{key:"cohortRate",color:"#0f766e",fill:"rgba(15,118,110,.12)",label:"受験者平均"}];
- series.forEach((s,si)=>{
-  const pts=summary.filter(x=>x[s.key]!==null).map(x=>{const k=summary.indexOf(x),a=angle(k),v=Math.max(0,Math.min(100,x[s.key]));return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];});
-  if(pts.length<3)return;
-  svg.append(svgEl("polygon",{points:pts.map(p=>p.join(",")).join(" "),fill:s.fill,stroke:s.color,"stroke-width":2}));
-  pts.forEach(([x,y])=>svg.append(svgEl("circle",{cx:x,cy:y,r:3.5,fill:s.color})));
+ [{key:"studentRate",color:"#1769aa",fill:"rgba(23,105,170,.18)"},{key:"cohortRate",color:"#0f766e",fill:"rgba(15,118,110,.12)"}].forEach(series=>{
+  const pts=items.map((item,k)=>{const v=Math.max(0,Math.min(100,Number(item[series.key]||0))),a=angle(k);return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];});
+  svg.append(svgNode("polygon",{points:pts.map(p=>p.join(",")).join(" "),fill:series.fill,stroke:series.color,"stroke-width":2}));
+  pts.forEach(([x,y])=>svg.append(svgNode("circle",{cx:x,cy:y,r:3.5,fill:series.color})));
  });
- svg.append(svgEl("line",{x1:130,y1:230,x2:150,y2:230,stroke:"#1769aa","stroke-width":3}));
- svg.append(svgEl("text",{x:155,y:234,fill:"#334155","font-size":10},"本人"));
- svg.append(svgEl("line",{x1:230,y1:230,x2:250,y2:230,stroke:"#0f766e","stroke-width":3}));
- svg.append(svgEl("text",{x:255,y:234,fill:"#334155","font-size":10},"受験者平均"));
+ svg.append(svgNode("text",{x:145,y:238,fill:"#1769aa","font-size":11},"● 本人"));
+ svg.append(svgNode("text",{x:255,y:238,fill:"#0f766e","font-size":11},"● 受験者平均"));
 }
 function drawTrendVector(svg,rows){
- const W=600,H=250,L=42,R=12,T=12,B=48,iw=W-L-R,ih=H-T-B;
- svg.innerHTML="";
- for(let v=0;v<=100;v+=20){
-  const y=T+ih*(1-v/100);
-  svg.append(svgEl("line",{x1:L,y1:y,x2:W-R,y2:y,stroke:"#e2e8f0"}));
-  svg.append(svgEl("text",{x:L-7,y:y+3,"text-anchor":"end",fill:"#64748b","font-size":9},v+"%"));
- }
- if(!rows.length){svg.append(svgEl("text",{x:W/2,y:H/2,"text-anchor":"middle",fill:"#64748b","font-size":12},"成績データがありません"));return;}
+ const W=600,H=250,L=42,R=12,T=12,B=48,iw=W-L-R,ih=H-T-B;svg.replaceChildren();
+ for(let v=0;v<=100;v+=20){const y=T+ih*(1-v/100);svg.append(svgNode("line",{x1:L,y1:y,x2:W-R,y2:y,stroke:"#e2e8f0"}));svg.append(svgNode("text",{x:L-7,y:y+3,"text-anchor":"end",fill:"#64748b","font-size":9},v+"%"));}
+ if(!rows.length){svg.append(svgNode("text",{x:W/2,y:H/2,"text-anchor":"middle",fill:"#64748b"},"成績データがありません"));return;}
  const x=k=>L+(rows.length===1?iw/2:iw*k/(rows.length-1)),y=v=>T+ih*(1-v/100);
- rows.forEach((row,k)=>{
-  const xx=x(k);svg.append(svgEl("line",{x1:xx,y1:T,x2:xx,y2:T+ih,stroke:"#f1f5f9"}));
-  if(rows.length<=8)svg.append(svgEl("text",{x:xx,y:H-28,"text-anchor":"middle",fill:"#64748b","font-size":8},String(row.test.test_date||"").slice(5)));
- });
- const draw=(vals,color,dash)=>{
-  let segment=[];
-  const flush=()=>{if(segment.length>1)svg.append(svgEl("polyline",{points:segment.map(p=>p.join(",")).join(" "),fill:"none",stroke:color,"stroke-width":2,"stroke-dasharray":dash||""}));segment=[];};
-  vals.forEach((v,k)=>{if(v===null||!Number.isFinite(v)){flush();return;}segment.push([x(k),y(v)]);svg.append(svgEl("circle",{cx:x(k),cy:y(v),r:2.8,fill:color}));});flush();
- };
+ const draw=(values,color,dash)=>{let segment=[];const flush=()=>{if(segment.length>1)svg.append(svgNode("polyline",{points:segment.map(p=>p.join(",")).join(" "),fill:"none",stroke:color,"stroke-width":2,"stroke-dasharray":dash||""}));segment=[];};values.forEach((v,k)=>{if(v===null||!Number.isFinite(v)){flush();return;}segment.push([x(k),y(v)]);svg.append(svgNode("circle",{cx:x(k),cy:y(v),r:2.8,fill:color}));});flush();};
  draw(rows.map(r=>r.rate),"#1769aa","");
  draw(rows.map(r=>getCohortAverage(r.test.id,r.subjectId)),"#0f766e","5 4");
- svg.append(svgEl("line",{x1:175,y1:232,x2:195,y2:232,stroke:"#1769aa","stroke-width":3}));
- svg.append(svgEl("text",{x:200,y:236,fill:"#334155","font-size":10},"本人"));
- svg.append(svgEl("line",{x1:260,y1:232,x2:280,y2:232,stroke:"#0f766e","stroke-width":3,"stroke-dasharray":"5 4"}));
- svg.append(svgEl("text",{x:285,y:236,fill:"#334155","font-size":10},"受験者平均"));
+ rows.forEach((row,k)=>{if(rows.length<=8)svg.append(svgNode("text",{x:x(k),y:H-27,"text-anchor":"middle",fill:"#64748b","font-size":8},String(row.test.test_date||"").slice(5)));});
+ svg.append(svgNode("text",{x:200,y:238,fill:"#1769aa","font-size":11},"● 本人"));
+ svg.append(svgNode("text",{x:300,y:238,fill:"#0f766e","font-size":11},"● 受験者平均"));
 }
 function fmt(v){return Number(v||0).toLocaleString("ja-JP",{maximumFractionDigits:1});}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function exportReportsPdf(){
- const button=$("printReports");
- if(!selectedStudentIds.size)return;
- button.disabled=true;
- const originalText=button.textContent;
- button.textContent="PDF出力の準備中…";
- $("selectionCount").textContent="資料を整えています…";
+ const button=$("printReports");if(!selectedStudentIds.size)return;
+ const original=button.textContent;button.disabled=true;button.textContent="PDF出力の準備中…";
  try{
   renderReports();
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(document.fonts?.ready)await document.fonts.ready;
-  await new Promise(resolve=>setTimeout(resolve,500));
-  const pages=[...$("reportList").querySelectorAll(".report-page")];
-  if(!pages.length)throw new Error("出力対象の資料がありません。");
-  // Use the browser's PDF print engine: HTML text/table remain selectable vector text.
   document.body.classList.add("pdf-exporting");
-  window.addEventListener("afterprint",()=>{
-   document.body.classList.remove("pdf-exporting");
-   button.textContent=originalText;
-   button.disabled=selectedStudentIds.size===0;
-   updateCount();
-  },{once:true});
-  button.textContent="印刷画面を開いています…";
+  window.addEventListener("afterprint",()=>{document.body.classList.remove("pdf-exporting");button.textContent=original;button.disabled=selectedStudentIds.size===0;updateCount();},{once:true});
   window.print();
- }catch(error){
-  console.error("面談資料PDF出力エラー",error);
-  document.body.classList.remove("pdf-exporting");
-  alert(error.message||"PDFの作成に失敗しました。");
-  button.textContent=originalText;
-  button.disabled=selectedStudentIds.size===0;
-  updateCount();
- }
+ }catch(error){console.error("PDF出力エラー",error);document.body.classList.remove("pdf-exporting");button.textContent=original;button.disabled=selectedStudentIds.size===0;alert("PDF出力に失敗しました。");}
 }

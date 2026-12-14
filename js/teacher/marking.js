@@ -2336,7 +2336,7 @@ async function quickScore(
 ========================================================= */
 
 const OFFLINE_MARK_DB="test-score-offline-v1";
-const OFFLINE_MARK_DB_VERSION=2;
+const OFFLINE_MARK_DB_VERSION=3;
 const OFFLINE_MARK_STORE="pending";
 
 function openOfflineMarkDb(){

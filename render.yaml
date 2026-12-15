@@ -12,6 +12,12 @@ services:
         name: X-Content-Type-Options
         value: nosniff
       - path: /*
+        name: Cross-Origin-Resource-Policy
+        value: same-origin
+      - path: /*
+        name: X-Permitted-Cross-Domain-Policies
+        value: none
+      - path: /*
         name: X-Frame-Options
         value: DENY
       - path: /*
@@ -22,7 +28,7 @@ services:
         value: strict-origin-when-cross-origin
       - path: /*
         name: Permissions-Policy
-        value: camera=(self), microphone=(), geolocation=()
+        value: camera=(), microphone=(), geolocation=()
       - path: /*
         name: Cross-Origin-Opener-Policy
         value: same-origin-allow-popups

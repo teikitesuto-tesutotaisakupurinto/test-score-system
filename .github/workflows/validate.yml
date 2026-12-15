@@ -62,6 +62,21 @@ jobs:
         run: node scripts/validate-project.mjs
       - name: Build self-hosted assets, SRI, and CSP
         run: npm run build:security
+      - name: Generate strict CSP response header from page hashes
+        run: npm run sync:render-csp
+      - name: Commit generated CSP header
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add render.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate strict CSP response header hashes"
+            git push
+          fi
+      - name: Verify production security response headers
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: npm run verify:production-headers
       - name: Scan repository and history for secrets
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
         env:

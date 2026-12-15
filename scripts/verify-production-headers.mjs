@@ -9,12 +9,15 @@ for (let attempt = 0; attempt < 72; attempt++) {
     const csp = response.headers.get("content-security-policy") || "";
     const script = csp.match(/(?:^|;\s*)script-src\s+([^;]+)/i)?.[1] || "";
     const attrs = csp.match(/(?:^|;\s*)script-src-attr\s+([^;]+)/i)?.[1] || "";
-    const unsafe = /'unsafe-inline'/.test(script) || /'unsafe-inline'/.test(attrs);
+    const style = csp.match(/(?:^|;\s*)style-src\s+([^;]+)/i)?.[1] || "";
+    const styleAttrs = csp.match(/(?:^|;\s*)style-src-attr\s+([^;]+)/i)?.[1] || "";
+    const unsafe = /'unsafe-inline'/.test(script) || /'unsafe-inline'/.test(attrs) || /'unsafe-inline'/.test(style) || /'unsafe-inline'/.test(styleAttrs);
     const attrValid = /'unsafe-hashes'/.test(attrs) || /script-src-attr\s+'none'/.test(csp);
-    if (response.ok && !missing.length && !unsafe && /'sha256-/.test(script) && attrValid) {
+    const styleAttrValid = /'unsafe-hashes'/.test(styleAttrs) || /style-src-attr\s+'none'/.test(csp);
+    if (response.ok && !missing.length && !unsafe && /'sha256-/.test(script) && attrValid && /'sha256-/.test(style) && styleAttrValid) {
       const html = await response.text();
       if (!/http-equiv=["']Content-Security-Policy["']/.test(html)) throw new Error("HTML meta CSP is missing.");
-      if (!/script-src[^;]*'sha256-/.test(html) || /script-src[^;]*'unsafe-inline'/.test(html)) throw new Error("HTML page CSP is not strict.");
+      if (!/script-src[^;]*'sha256-/.test(html) || /script-src[^;]*'unsafe-inline'/.test(html) || /style-src[^;]*'unsafe-inline'/.test(html) || /style-src-attr[^;]*'unsafe-inline'/.test(html)) throw new Error("HTML page CSP is not strict.");
       console.log("Production security headers verified. Status=" + response.status + ", CSP bytes=" + Buffer.byteLength(csp));
       process.exit(0);
     }

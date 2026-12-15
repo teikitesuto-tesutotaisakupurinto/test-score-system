@@ -1,0 +1,56 @@
+name: Generate and verify Deno dependency locks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/**/index.ts"
+      - "supabase/functions/**/deno.json"
+      - ".github/workflows/deno-locks.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/functions/**/index.ts"
+      - "supabase/functions/**/deno.json"
+      - ".github/workflows/deno-locks.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
+        with:
+          deno-version: v2.1.4
+      - name: Generate exact dependency locks
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
+            (cd "$dir" && deno cache --lock=deno.lock --lock-write index.ts)
+          done
+      - name: Commit generated lockfiles on main
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supabase/functions/*/deno.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate pinned Supabase Edge Function lockfiles"
+            git push
+          fi
+      - name: Verify lockfiles on pull requests
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
+            (cd "$dir" && deno cache --frozen --lock=deno.lock index.ts)
+          done

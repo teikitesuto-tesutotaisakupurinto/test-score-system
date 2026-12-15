@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ページが見つかりません。</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Arial,"Noto Sans JP",sans-serif}
+body{min-height:100vh;background:linear-gradient(112deg,#063bbd 0%,#0879df 48%,#08b9ee 100%);color:#17334f}
+header{height:105px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 38px 0 28px;position:relative;z-index:2}
+.brand-slot{width:200px;height:105px;flex:0 0 200px;display:flex;align-items:center;justify-content:flex-start}
+.system-brand{display:block;width:190px;height:auto;max-width:45vw;object-fit:contain}
+main{min-height:calc(100vh - 105px);display:flex;align-items:center;justify-content:center;padding:140px 24px 56px;text-align:center}
+.error-card{position:relative;width:min(500px,calc(100vw - 40px));min-height:168px;background:#fff;border-radius:7px;box-shadow:0 3px 5px rgba(0,0,0,.24);display:flex;align-items:center;justify-content:center;padding:48px 34px 38px}
+.illustration{position:absolute;width:min(340px,78vw);height:auto;left:50%;bottom:calc(100% - 7px);transform:translateX(-50%);object-fit:contain}
+.message{font-size:clamp(22px,3.2vw,30px);font-weight:500;line-height:1.22;letter-spacing:.015em;color:#17334f}
+@media(max-width:600px){
+ header{height:86px;padding:0 16px}
+ .brand-slot{width:150px;height:79px;flex-basis:150px}
+.system-brand{width:145px}
+ main{min-height:calc(100vh - 86px);padding:130px 16px 36px}
+ .error-card{min-height:150px;padding:42px 20px 30px}
+ .illustration{width:min(290px,82vw)}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-slot"><img class="system-brand" src="/test-score-system-logo.svg" alt="テスト成績システム"></div>
+  <img class="system-brand" src="/test-score-system-header-logo.svg" alt="答案アップロードシステム">
+</header>
+<main>
+  <section class="error-card" aria-labelledby="error-message">
+    <img class="illustration" src="/test-score-system-404-illustration.svg" alt="">
+    <div class="message" id="error-message">ページが見つかりません。<br>URLを確認してください。</div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+.password-settings-card{max-width:760px;margin-top:0}
+.password-settings-form{display:grid;grid-template-columns:1fr;gap:10px;max-width:520px}
+.password-settings-form label{font-size:13px;font-weight:700;color:#344054}
+.password-settings-form input{width:100%;min-height:46px;padding:10px 12px;border:1px solid #c5d0da;border-radius:7px;background:#fff}
+.password-settings-form input:focus{outline:2px solid rgba(23,105,170,.18);border-color:#1769aa}
+.password-settings-form #passwordMessage{min-height:20px;margin:4px 0;font-size:13px}
+.password-settings-form #passwordMessage.error{color:#b42318}
+.password-settings-form #passwordMessage.success{color:#087443}
+.password-settings-form button{justify-self:start;min-width:190px;min-height:42px}
+@media(max-width:700px){.password-settings-card{padding:16px}.password-settings-form button{width:100%}}

@@ -1,0 +1,114 @@
+body:has(.student-main){background:#f3f6fa;color:#1d2939}
+body:has(.student-main) .topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;min-height:64px;padding:0 max(18px,calc((100vw - 1180px)/2));background:#fff;border-bottom:1px solid #e4e9f0;box-shadow:0 2px 8px rgba(16,24,40,.04)}
+body:has(.student-main) .system-name{font-size:16px;font-weight:750;color:#174ea6}
+body:has(.student-main) #studentName{color:#475467;font-size:13px;white-space:nowrap}
+body:has(.student-main) .logout-button{margin-left:0;border-radius:7px;background:#174ea6;border-color:#174ea6}
+.student-main{width:min(1180px,100%);max-width:1180px;margin:0 auto;padding:26px 24px 56px;box-sizing:border-box}
+.student-main .page-header{display:block;min-height:0;margin:0 0 16px;padding:21px 25px;border:1px solid #dce5f0;border-radius:11px;background:linear-gradient(120deg,#123f82,#1769aa);color:#fff;box-shadow:0 5px 18px rgba(19,61,116,.12)}
+.student-main .page-header h1{margin:0;font-size:24px;line-height:1.4;font-weight:750}
+.student-main .test-meta{margin-top:8px;color:#eaf2ff;font-size:12px;line-height:1.7}
+.student-result-actions{display:flex;justify-content:flex-end;gap:8px;margin:0 0 14px}
+.student-result-actions .btn{min-height:40px;padding:8px 16px;border-radius:7px}
+.student-result-summary{margin:0 0 14px}
+.result-score-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.result-score-card{min-width:0;padding:15px;border:1px solid #e0e7ef;border-radius:10px;background:#fff;box-shadow:0 2px 7px rgba(16,24,40,.04)}
+.result-score-label{color:#667085;font-size:11px;line-height:1.5}
+.result-score-value{margin-top:6px;color:#173f72;font-size:25px;line-height:1.25;font-weight:750;overflow-wrap:anywhere}
+.result-score-sub{margin-top:4px;color:#667085;font-size:11px}
+.student-result-card{margin:0 0 16px;padding:17px;border:1px solid #e0e7ef;border-radius:11px;background:#fff;box-shadow:0 2px 7px rgba(16,24,40,.04);min-width:0}
+.student-result-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.student-result-card-title{margin:0;color:#243b53;font-size:16px;font-weight:750}
+.previous-comparison-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.previous-comparison-item{min-width:0;padding:13px;border:1px solid #e3eaf2;border-radius:8px;background:#f7f9fc}
+.previous-comparison-label{color:#667085;font-size:12px}
+.previous-comparison-value{margin-top:5px;color:#173f72;font-size:22px;font-weight:750}
+.student-answer-pages{display:flex;flex-direction:column;gap:14px;overflow:auto;padding:12px;border:1px solid #e2e8f0;border-radius:9px;background:#edf1f6}
+.student-answer-page{width:100%;max-width:none;margin:0 auto;padding:10px;border:1px solid #dce3eb;border-radius:8px;background:#fff;box-shadow:0 2px 8px rgba(16,24,40,.05);overflow:auto}
+.student-answer-page-title{position:sticky;left:0;margin:0 0 8px;padding:8px 10px;border-radius:5px;background:#f4f7fb;color:#344054;font-size:12px;font-weight:700}
+.student-answer-canvas{display:block;width:100%;max-width:none;height:auto;margin:0 auto}
+.hidden-before-publish{display:none}
+@media(max-width:950px){.result-score-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){body:has(.student-main) .topbar{min-height:58px;padding:0 12px;gap:8px}body:has(.student-main) .system-name{font-size:13px}.student-main{padding:15px 12px 34px}.student-main .page-header{padding:17px;border-radius:9px}.student-main .page-header h1{font-size:20px}.result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.result-score-card{padding:12px}.result-score-value{font-size:21px}.student-result-card{padding:12px}.student-result-card-heading{align-items:flex-start}.previous-comparison-grid{grid-template-columns:1fr}.student-answer-pages{padding:7px}.student-answer-page{padding:7px}.student-result-actions{justify-content:stretch}.student-result-actions .btn{width:100%}}
+@media print{body:has(.student-main){background:#fff!important}body:has(.student-main) .topbar,.student-result-actions,#appSidebarRoot{display:none!important}.student-main{max-width:none;padding:0}.student-result-card{box-shadow:none;border:1px solid #bbb;break-inside:avoid}.student-answer-pages{padding:0;background:#fff;border:0}.student-answer-page{max-width:none;box-shadow:none;border:0;break-inside:avoid}}
+
+/* Keep the fixed hamburger control clear of the student header content. */
+body.has-app-sidebar .topbar{padding-left:64px!important}
+
+.student-result-actions .download-disabled,.student-result-actions .btn:disabled{background:#e5e7eb!important;border-color:#d1d5db!important;color:#9ca3af!important;cursor:not-allowed!important;opacity:1!important;box-shadow:none!important;}
+.student-result-actions .download-disabled:hover,.student-result-actions .btn:disabled:hover{background:#e5e7eb!important;color:#9ca3af!important;}
+.student-full-page-frame{width:100%;max-width:920px;margin:0 auto;}
+.student-full-page-frame img{width:100%;height:100%;object-fit:fill;}
+@media(max-width:700px){.result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+
+/* Responsive report layout: use the available viewport width on every device. */
+.student-main{width:100%;max-width:100%;padding-left:clamp(10px,2.4vw,28px);padding-right:clamp(10px,2.4vw,28px)}
+.student-result-card,.student-result-summary,.student-answer-pages{width:100%;max-width:100%;min-width:0}
+.result-score-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.student-answer-page{width:100%;max-width:100%;min-width:0}
+.student-answer-canvas{width:100%;max-width:100%;height:auto;object-fit:contain}
+@media(max-width:700px){
+ .student-main{padding-left:10px;padding-right:10px}
+ .student-result-card{padding:10px}
+ .result-score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .student-result-actions{display:grid;grid-template-columns:1fr 1fr}
+ .student-result-actions .btn{min-width:0;width:100%;white-space:normal}
+}
+
+
+/* Subject tabs and report tables below the marked answer images. */
+.answer-subject-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #d8e1eb}
+.answer-subject-tabs[hidden]{display:none!important}
+.answer-subject-tabs .student-subject-tab{appearance:none;border:1px solid #cbd8e8;border-radius:7px;background:#f3f7fc;color:#24466e;padding:9px 18px;font:inherit;cursor:pointer}
+.answer-subject-tabs .student-subject-tab.active{background:#1769aa;border-color:#1769aa;color:#fff;font-weight:700}
+#questionResultsCard{margin-top:16px}
+#questionResultsCard .student-result-card{margin:0 0 14px;padding:16px}
+.student-result-table-wrap{width:100%;overflow-x:auto}
+.student-result-table{width:100%;border-collapse:collapse;min-width:560px}
+.student-result-table th,.student-result-table td{padding:10px 12px;border-bottom:1px solid #e4e7ec;text-align:center;white-space:nowrap}
+.student-result-table th{background:#e8efff;color:#243b53;font-size:13px}
+.student-result-table tbody tr:nth-child(even){background:#f8fafc}
+@media(max-width:700px){.answer-subject-tabs .student-subject-tab{padding:8px 12px;font-size:13px}#questionResultsCard .student-result-card{padding:10px}}
+
+/* Final result-page overrides: full viewport width and readable metadata. */
+body:has(#resultSummary) .student-main{
+  width:100%!important;max-width:none!important;margin:0!important;
+  padding-left:clamp(10px,2.2vw,30px)!important;
+  padding-right:clamp(10px,2.2vw,30px)!important;
+}
+body:has(#resultSummary) .student-main .page-header{
+  width:100%;max-width:none;padding:20px 24px;margin:0 0 18px;
+  background:#fff!important;color:#173b79!important;
+}
+body:has(#resultSummary) .student-main .page-header h1{color:#173b79!important}
+body:has(#resultSummary) #testMeta{
+  display:block!important;margin-top:10px!important;
+  color:#344054!important;font-size:14px!important;font-weight:600!important;
+  line-height:1.8!important;white-space:normal!important;overflow-wrap:anywhere;
+}
+body:has(#resultSummary) .student-subject-tabs{
+  width:100%;max-width:none;margin:0 0 16px;padding:0 0 8px;
+  display:flex;gap:8px;flex-wrap:wrap;
+}
+body:has(#resultSummary) .student-subject-tabs .student-subject-tab{
+  flex:1 1 140px;min-width:0;max-width:none;
+}
+.question-rate-track{position:relative;width:100%;height:24px;background:#f1f2f3;overflow:visible}
+.question-rate-average{position:absolute;left:0;top:0;height:100%;background:#ffd5bd;display:block}
+.question-rate-own{position:absolute;top:50%;transform:translate(-50%,-50%);color:#ff8a00;font-size:18px;line-height:1;z-index:2}
+.question-rate-cell{min-width:150px}
+.major-result-table{min-width:780px}
+.minor-result-table{min-width:920px}
+@media(max-width:700px){
+  body:has(#resultSummary) .student-main{padding-left:8px!important;padding-right:8px!important}
+  body:has(#resultSummary) .student-main .page-header{padding:14px!important}
+  body:has(#resultSummary) #testMeta{font-size:12px!important}
+  body:has(#resultSummary) .student-subject-tabs .student-subject-tab{flex:1 1 28%;padding:11px 8px;font-size:13px}
+  #questionResultsCard .student-result-card{padding:10px}
+}
+
+/* 採点済み答案は画像のみを表示。見出しを追加しない。 */
+#markedAnswerCard .student-result-card-heading{display:none!important}
+#markedAnswerCard{padding-top:0!important}
+#markedPages .student-answer-full-page{margin:0 0 12px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;max-width:none!important}
+#markedPages .student-full-page-frame{max-width:none!important}

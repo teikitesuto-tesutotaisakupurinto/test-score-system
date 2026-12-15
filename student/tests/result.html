@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1.0"
+>
+
+<title>
+  テスト結果 - テスト成績システム
+</title>
+
+<link
+  rel="stylesheet"
+  href="/css/common.css?v=20261209-finalfix"
+>
+
+<link rel="stylesheet" href="/css/student-seedbox.css?v=20261213-allpages2">
+<link rel="stylesheet" href="/css/student-result.css?v=20261215-marked-answer-clean-v3">
+
+
+
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+<style>
+#downloadPdfButton.download-disabled,
+#downloadPdfButton:disabled{background:#d1d5db!important;border-color:#c4c9d1!important;color:#6b7280!important;cursor:not-allowed!important;opacity:1!important;box-shadow:none!important}
+#downloadPdfButton:not(:disabled){background:#1769aa;color:#fff}
+</style>
+</head>
+
+
+<body>
+
+
+<header class="topbar">
+
+  <div class="system-name">
+    テスト成績システム
+  </div>
+
+
+  <div class="topbar-space"></div>
+
+
+  <span id="studentName">
+    -
+  </span>
+
+
+  <button
+    id="logoutButton"
+    class="logout-button"
+    type="button"
+  >
+    ログアウト
+  </button>
+
+</header>
+
+
+<main class="student-main">
+
+
+<div class="page-header">
+
+  <div>
+
+    <h1 id="testName">
+      -
+    </h1>
+
+
+    <div
+      id="testMeta"
+      class="test-meta"
+    >
+    </div>
+
+  </div>
+
+</div>
+
+
+<div class="student-result-actions"><a href="/student/tests" class="btn">テスト一覧へ戻る</a><button id="downloadPdfButton" class="btn btn-primary download-disabled" type="button" disabled aria-disabled="true" title="ダウンロード許可を確認しています">成績表PDF</button></div>
+
+<section id="previousComparison" class="student-result-card" style="display:none"></section>
+
+<section
+  id="resultSummary"
+  class="student-result-summary"
+>
+</section>
+
+
+
+
+
+
+
+
+<nav id="answerSubjectTabs" class="student-subject-tabs answer-subject-tabs" aria-label="教科の切り替え" hidden></nav>
+<section
+  id="markedAnswerCard"
+  class="student-result-card hidden-before-publish"
+>
+<div
+  id="markedPages"
+  class="student-answer-pages"
+>
+</div>
+
+
+</section>
+
+<section id="questionResultsCard" class="student-result-card" style="display:none"><div id="questionResults"></div></section>
+
+</main>
+
+
+<script
+src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
+></script>
+
+
+<script
+src="/js/config.js?v=20261116"
+></script>
+
+
+<script
+src="/js/auth.js?v=20261212-student-school-context"
+></script>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script
+src="/js/student/result.js?v=20261215-marked-answer-clean-v1"
+></script>
+
+
+
+<script src="/js/common-sidebar.js?v=20261209-finalfix"></script>
+</body>
+
+</html>

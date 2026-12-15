@@ -1,0 +1,1150 @@
+
+<!doctype html>
+<html lang="ja">
+
+<head>
+
+<meta charset="utf-8">
+
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+>
+
+<title>
+  デジタル採点
+</title>
+
+<link
+  rel="stylesheet"
+  href="/css/common.css?v=20261209-finalfix"
+>
+
+<style>
+
+* {
+  box-sizing:border-box;
+}
+
+
+body {
+  margin:0;
+  background:#eef2f5;
+  color:#222;
+}
+
+
+.marking-main {
+  width:100%;
+  max-width:1900px;
+  margin:0 auto;
+  padding:12px;
+}
+
+
+/* =====================================================
+   TOOLBAR
+===================================================== */
+
+.toolbar {
+  position:sticky;
+  top:0;
+  z-index:100;
+
+  display:flex;
+  align-items:center;
+  gap:7px;
+
+  padding:4px 7px;
+
+  margin-bottom:5px;
+
+  background:#fff;
+
+  border:1px solid #d0d6dc;
+}
+
+
+.toolbar-title {
+  font-size:14px;
+  font-weight:700;
+}
+
+
+.toolbar-space {
+  flex:1;
+}
+
+
+.mark-toolbar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:5px;
+
+  padding:4px 6px;
+
+  margin-bottom:5px;
+
+  background:#fff;
+
+  border:1px solid #d0d6dc;
+}
+
+
+.mark-toolbar-title {
+  font-size:12px;
+  font-weight:700;
+  margin-right:4px;
+}
+
+
+.mark-tool {
+  min-width:34px;
+  height:28px;
+
+  padding:0 7px;
+  font-size:13px;
+
+  background:#fff;
+
+  border:1px solid #b8c1c9;
+
+  border-radius:4px;
+
+  cursor:pointer;
+
+  font-weight:700;
+}
+
+
+.mark-tool.active {
+  background:#e9ecef;
+  border-color:#222;
+}
+
+
+.keyboard-help {
+  margin-left:8px;
+
+  color:#666;
+
+  font-size:11px;
+}
+
+
+/* =====================================================
+   STATUS
+===================================================== */
+
+.status {
+  min-height:34px;
+
+  margin-bottom:8px;
+
+  padding:8px 10px;
+
+  background:#fff;
+
+  border:1px solid #d0d6dc;
+
+  font-size:12px;
+}
+
+
+.status.error {
+  color:#b42318;
+
+  border-color:#efc2bc;
+
+  background:#fff8f7;
+}
+
+
+/* =====================================================
+   QUESTION
+===================================================== */
+
+.question-header {
+  display:flex;
+
+  align-items:center;
+
+  gap:10px;
+
+  margin-bottom:8px;
+
+  padding:9px 11px;
+
+  background:#fff;
+
+  border:1px solid #d0d6dc;
+}
+
+
+.question-info {
+  min-width:0;
+}
+
+
+.question-title {
+  font-size:18px;
+
+  font-weight:700;
+}
+
+
+.question-meta {
+  margin-top:2px;
+
+  color:#666;
+
+  font-size:12px;
+}
+
+
+.question-space {
+  flex:1;
+}
+
+
+.navigation {
+  display:flex;
+
+  gap:5px;
+}
+
+
+/* =====================================================
+   PROGRESS
+===================================================== */
+
+.progress {
+  margin-bottom:8px;
+
+  padding:8px 10px;
+
+  background:#fff;
+
+  border:1px solid #d0d6dc;
+}
+
+
+.progress-text {
+  color:#555;
+
+  font-size:11px;
+
+  margin-bottom:5px;
+}
+
+
+.progress-track {
+  height:6px;
+
+  overflow:hidden;
+
+  background:#e1e5e8;
+
+  border-radius:3px;
+}
+
+
+.progress-bar {
+  width:0;
+
+  height:100%;
+
+  background:#1769aa;
+
+  transition:width .12s;
+}
+
+
+/* =====================================================
+   ANSWER GRID
+===================================================== */
+
+.answer-grid-wrap {
+  width:100%;
+
+  overflow:auto;
+
+  padding:6px;
+
+  background:#dfe4e8;
+
+  border:1px solid #cbd2d8;
+}
+
+
+.answer-grid {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:8px;
+  width:100%;
+  align-items:start;
+}
+.model-answer-panel {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin:0 0 9px;
+  padding:9px 12px;
+  background:#fff;
+  border:1px solid #b9c9d8;
+  border-left:5px solid #1769aa;
+}
+.model-answer-heading {
+  flex:0 0 110px;
+  font-weight:800;
+  color:#174f7a;
+}
+.model-answer-panel img {
+  display:block;
+  width:auto;
+  max-width:min(100%,520px);
+  max-height:135px;
+  object-fit:contain;
+  border:1px solid #d7dde3;
+  background:#fff;
+}
+.model-answer-missing {
+  color:#9a3412;
+  font-size:12px;
+}
+.answer-label {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:12px;
+}
+.answer-card-head {
+  background:#f1f5f9;
+  min-height:34px;
+}
+.answer-image-area {
+  min-height:120px;
+  aspect-ratio:4 / 3;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.answer-image-area img {
+  width:100%;
+  height:100%;
+  max-height:190px;
+  object-fit:contain;
+}
+.answer-score {
+  flex-wrap:wrap;
+}
+.subtotal-summary {
+  padding:5px 6px 7px;
+  background:#f7f9fb;
+  border-top:1px solid #e1e6eb;
+  color:#334155;
+  font-size:11px;
+  font-weight:700;
+  text-align:center;
+}
+.answer-card .answer-state.marked {
+  color:#16834b;
+}
+.answer-card.active .answer-card-head {
+  background:#e7f1fb;
+}
+@media(max-width:1300px) {
+  .answer-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media(max-width:1000px) {
+  .answer-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:720px) {
+  .answer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+
+.answer-card {
+  min-width:0;
+
+  background:#fff;
+
+  border:1px solid #c8ced4;
+
+  border-radius:3px;
+
+  overflow:hidden;
+}
+
+
+.answer-card.active {
+  border:2px solid #1769aa;
+}
+
+
+.answer-card-head {
+  display:flex;
+
+  align-items:center;
+
+  justify-content:space-between;
+
+  gap:6px;
+
+  min-height:30px;
+
+  padding:5px 7px;
+
+  background:#f3f5f7;
+
+  border-bottom:1px solid #d5dbe0;
+}
+
+
+.answer-label {
+  font-size:11px;
+
+  font-weight:700;
+}
+
+
+.answer-state {
+  color:#777;
+
+  font-size:10px;
+}
+
+
+.answer-state.marked {
+  color:#16834b;
+
+  font-weight:700;
+}
+
+
+.answer-image-area {
+  position:relative;
+
+  width:100%;
+
+  min-height:0;
+
+  background:#f8f9fa;
+
+  overflow:hidden;
+
+  cursor:pointer;
+}
+
+.model-answer-card {
+  border-color:#7b8fa3;
+}
+
+.model-answer-card .answer-card-head {
+  background:#eaf0f5;
+}
+
+.model-answer-card .answer-image-area {
+  cursor:default;
+}
+
+
+.answer-image-area img {
+  display:block;
+
+  width:100%;
+
+  height:auto;
+
+  user-select:none;
+
+  pointer-events:none;
+}
+
+
+.answer-error {
+  min-height:160px;
+
+  display:flex;
+
+  align-items:center;
+
+  justify-content:center;
+
+  padding:20px;
+
+  color:#b42318;
+
+  font-size:11px;
+
+  text-align:center;
+}
+
+
+/* =====================================================
+   MARK OBJECT
+===================================================== */
+
+.mark-object {
+  position:absolute;
+
+  z-index:20;
+
+  color:#d00000;
+
+  line-height:1;
+
+  font-weight:700;
+
+  user-select:none;
+
+  pointer-events:auto;
+
+  cursor:pointer;
+
+  text-shadow:
+    0 0 1px #fff,
+    0 0 2px #fff;
+}
+
+
+.mark-object:hover {
+  outline:1px dashed #d00000;
+}
+
+
+/* =====================================================
+   SCORE
+===================================================== */
+
+.answer-score {
+  display:flex;
+
+  align-items:center;
+
+  justify-content:center;
+
+  gap:4px;
+
+  padding:6px;
+
+  border-top:1px solid #d5dbe0;
+}
+
+
+.score-input {
+  width:68px;
+
+  height:34px;
+
+  padding:0 5px;
+
+  border:1px solid #b8c1c9;
+
+  border-radius:3px;
+
+  text-align:center;
+
+  font-size:16px;
+}
+
+
+.score-button {
+  height:32px;
+
+  min-width:36px;
+
+  padding:0 7px;
+
+  border:1px solid #b8c1c9;
+
+  border-radius:3px;
+
+  background:#fff;
+
+  cursor:pointer;
+
+  font-weight:700;
+}
+
+
+.score-button:hover {
+  background:#f1f4f6;
+}
+
+
+.score-button.primary {
+  background:#1769aa;
+
+  border-color:#1769aa;
+
+  color:#fff;
+}
+
+
+.score-status {
+  padding:0 6px 5px;
+
+  text-align:center;
+
+  color:#777;
+
+  font-size:10px;
+}
+
+
+.score-status.marked {
+  color:#16834b;
+
+  font-weight:700;
+}
+
+
+/* =====================================================
+   COMPLETE
+===================================================== */
+
+.complete {
+  display:none;
+
+  margin-top:8px;
+
+  padding:14px;
+
+  background:#edf8ef;
+
+  border:1px solid #b7d9c0;
+
+  color:#176b35;
+}
+
+
+.complete.show {
+  display:block;
+}
+
+
+.complete-title {
+  font-weight:700;
+
+  margin-bottom:3px;
+}
+
+
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
+@media(max-width:900px) {
+
+  .marking-main {
+    padding:7px;
+  }
+
+
+  .answer-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+
+
+  .keyboard-help {
+    width:100%;
+
+    margin-left:0;
+  }
+
+}
+
+
+@media(max-width:600px) {
+
+  .answer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+
+
+  .question-header {
+    align-items:flex-start;
+
+    flex-direction:column;
+  }
+
+
+  .question-space {
+    display:none;
+  }
+
+}
+
+</style>
+
+<style>
+#markToolbar input[type="color"]{width:38px;height:34px;padding:2px;border:1px solid #b8c1c9;border-radius:4px;background:#fff;cursor:pointer}
+#markToolbar select,#markToolbar input[type="text"]{min-height:34px;padding:5px 7px;border:1px solid #b8c1c9;border-radius:4px;background:#fff;color:#263746}
+#markToolbar label{font-size:12px;color:#59636d}
+.score-input{font-family:var(--score-font-family,sans-serif)!important;font-size:var(--score-font-size,18px)!important}
+
+/* Adaptive answer layout and compact marking header */
+.topbar{min-height:42px!important;padding:5px 12px!important;gap:8px!important}
+.topbar .system-name{font-size:14px!important}
+.marking-main{padding:7px!important}
+.toolbar{padding:3px 6px!important;gap:5px!important;margin-bottom:4px!important}
+.mark-toolbar{padding:3px 5px!important;gap:4px!important;margin-bottom:4px!important}
+.mark-tool{min-width:36px!important;height:30px!important;padding:0 7px!important}
+.question-header{padding:6px 9px!important;margin-bottom:5px!important}
+.question-title{font-size:15px!important}
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))!important;gap:7px!important;align-items:start}
+.answer-image-area{min-height:0!important;aspect-ratio:auto!important;padding:4px!important}
+.answer-image-area .marking-crop-frame{max-width:100%;}
+.answer-card-head{min-height:28px!important;padding:3px 5px!important;gap:5px!important}
+.answer-select{width:16px;height:16px;flex:0 0 auto;cursor:pointer}
+.answer-card.selected{outline:2px solid #1769aa;outline-offset:-2px}
+.answer-page-nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 7px;margin:0 0 6px;background:#fff;border:1px solid #cbd2d8}
+.answer-page-count{font-size:12px;color:#46515b;margin-right:auto}
+.answer-select-all{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}
+.bulk-mark-actions{display:flex;gap:4px;flex-wrap:wrap}
+.bulk-mark-actions .score-button{height:28px;min-width:48px;padding:0 6px}
+.answer-grid-wrap{padding:5px!important}
+@media(max-width:650px){.answer-page-nav{gap:4px}.answer-page-count{width:100%;order:2}.bulk-mark-actions{width:100%;order:3}}
+
+</style>
+<style>.complete{padding:18px 20px;border-radius:10px}.complete-description{margin:8px 0 14px;color:#31533a;font-size:13px;line-height:1.7}.complete-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.complete-actions .btn{min-height:38px;padding:8px 14px;border-radius:6px}.complete-actions a[hidden]{display:none!important}
+/* 採点画面を答案の視認性優先で再構成 */
+.marking-main{max-width:1880px;padding:18px 22px 30px}
+.toolbar{min-height:48px;padding:8px 12px;gap:9px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.06)}
+.mark-toolbar{padding:9px 12px;gap:7px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.05)}
+.mark-tool{min-width:42px;height:38px;padding:0 12px;border-radius:7px;font-size:15px}
+.question-header{padding:12px 16px;border-radius:8px;box-shadow:0 2px 8px rgba(28,45,60,.05)}
+.question-title{font-size:20px}
+.question-meta{font-size:13px}
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important;gap:6px!important;align-items:start}
+.answer-card{border:1px solid #cbd5df;border-radius:4px;box-shadow:none;transition:border-color .12s}
+.answer-card.active{border:2px solid #1769aa;box-shadow:0 0 0 2px rgba(23,105,170,.10)}
+.answer-card-head{min-height:25px!important;padding:3px 5px!important;background:#f5f8fb}
+.answer-label{font-size:11px;font-weight:700}
+.answer-state{font-size:10px}
+.answer-image-area{min-height:0!important;padding:3px!important;background:#fff!important;display:flex;align-items:center;justify-content:center}
+.answer-image-area img{display:block;width:100%;height:auto;max-height:105px;object-fit:contain}
+.answer-score{min-height:34px;padding:4px 5px;gap:4px;background:#f8fafc}
+.score-input{width:54px;height:28px;font-size:14px}
+.score-button{height:27px;min-width:30px;padding:0 5px;border-radius:3px;font-size:11px}
+.score-button.primary{font-weight:700}
+.answer-page-nav{position:sticky;top:42px;z-index:80;padding:5px 7px;margin-bottom:6px;border-radius:4px;box-shadow:none}
+.status{border-radius:4px;padding:6px 8px;font-size:11px}
+.progress{border-radius:4px;padding:5px 7px}
+.model-answer-card{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin:0 0 6px;padding:4px 7px;border:1px solid #9db2c5;border-left:3px solid #1769aa;border-radius:3px;background:#fff;box-shadow:none}
+.model-answer-card .answer-card-head{flex:0 0 auto;min-height:20px!important;padding:2px 4px!important;border:0;background:#eaf0f5}
+.model-answer-card .answer-label{font-size:10px;white-space:nowrap}
+.model-answer-card .answer-image-area{width:auto;min-height:0!important;max-width:220px;padding:0!important}
+.model-answer-card .answer-image-area img{width:auto;max-width:220px;height:auto;max-height:76px;object-fit:contain}
+.model-answer-card .answer-error{min-height:30px;padding:4px;font-size:10px}
+@media(max-width:900px){.marking-main{padding:7px}.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))!important;gap:5px!important}}
+@media(max-width:600px){.answer-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.answer-image-area img{max-height:90px}}
+</style>
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}
+/* 採点枠は切り抜き部分だけを中央に自動フィット */
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;align-items:start!important;gap:12px!important;padding-bottom:8px!important}
+.answer-card{min-width:0!important}
+.answer-card .answer-image-area,.model-answer-card .answer-image-area{position:relative;display:flex!important;align-items:center!important;justify-content:center!important;width:100%;min-height:0!important;height:clamp(110px,18vh,170px);padding:0!important;overflow:hidden!important;background:#fff!important}
+.answer-card .marking-crop-frame,.model-answer-card .marking-crop-frame{position:relative;flex:0 0 auto;max-width:100%;max-height:160px;overflow:hidden;background:#fff}
+.answer-card .marking-crop-frame>img,.model-answer-card .marking-crop-frame>img{position:absolute;display:block;max-width:none!important;max-height:none!important;object-fit:fill!important}
+.answer-select-overlay{position:absolute!important;top:5px!important;right:5px!important;z-index:50;width:17px!important;height:17px!important;margin:0!important;background:#fff!important;cursor:pointer}
+.model-answer-card{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;border:1px solid #7b8fa3!important;border-radius:4px!important;background:#fff!important}
+.model-answer-card .answer-image-area{width:100%!important;max-width:none!important}
+.answer-card:not(.model-answer-card)>.answer-image-area{border:0}
+.answer-card:not(.model-answer-card)>.answer-score{margin-top:8px;position:relative;clear:both}
+
+/* 模範解答は一覧の外側・上部に独立表示 */
+.model-answer-panel{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:5px!important;width:100%!important;margin:0 0 10px!important;padding:8px!important;border:1px solid #9db2c5!important;border-left:4px solid #1769aa!important;border-radius:4px!important;background:#f8fafc!important}
+.model-answer-heading{display:block!important;width:100%!important;font-size:13px!important;font-weight:700!important;color:#263746!important;line-height:1.4!important}
+.model-answer-image{display:flex!important;align-items:center!important;justify-content:flex-start!important;width:100%!important;min-height:0!important;max-height:170px!important;overflow:hidden!important;background:#fff!important}
+.model-answer-panel .marking-crop-frame{max-width:100%!important;max-height:160px!important}
+.prepared-answer-crop{display:block!important;flex:0 1 auto!important;width:min(100%,640px)!important;max-height:160px!important;overflow:hidden!important;background:#fff!important}
+.prepared-answer-crop>img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:160px!important;object-fit:contain!important}
+.answer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;align-items:start!important;gap:12px!important;padding-bottom:8px!important}
+.answer-card{min-width:0!important}
+.answer-card .answer-image-area{position:relative;display:flex!important;align-items:center!important;justify-content:center!important;width:100%;min-height:0!important;height:clamp(110px,18vh,170px);padding:0!important;overflow:hidden!important;background:#fff!important}
+.answer-card .marking-crop-frame{position:relative;flex:0 0 auto;max-width:100%;max-height:160px;overflow:hidden;background:#fff}
+.answer-card .marking-crop-frame>img{position:absolute;display:block;max-width:none!important;max-height:none!important;object-fit:fill!important}
+</style>
+<style>
+.marking-main{max-width:1900px!important;padding:8px 12px 16px!important}
+.marking-workspace{display:grid;grid-template-columns:minmax(220px,34%) minmax(0,66%);gap:12px;align-items:start;width:100%}
+.model-answer-panel{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;width:100%!important;min-width:0!important;margin:0!important;padding:7px!important;border:1px solid #aebdca!important;border-left:3px solid #1769aa!important;background:#fff!important}
+.model-answer-heading{font-size:13px!important;font-weight:700!important}
+.model-answer-image{display:flex!important;align-items:flex-start!important;justify-content:center!important;width:100%!important;max-height:170px!important;overflow:auto!important;background:#fff!important}
+.model-answer-panel .marking-crop-frame{max-width:100%!important;max-height:150px!important}
+.model-answer-panel .marking-crop-frame>img{max-height:150px!important}
+.answer-card{width:100%!important;min-width:0!important;border:1px solid #cbd5df!important;border-radius:3px!important;background:#fff!important;box-shadow:none!important}
+.answer-card .answer-image-area{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:min(66vh,620px)!important;min-height:320px!important;padding:4px!important;overflow:auto!important;background:#fff!important;cursor:crosshair!important}
+.answer-card .marking-crop-frame{max-width:100%!important;max-height:600px!important}
+.answer-card .marking-crop-frame>img{max-height:600px!important}
+.answer-page-nav{display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;margin:0 0 8px!important;padding:5px 8px!important;background:transparent!important;border:0!important}
+.answer-page-count{margin:0!important;font-size:13px!important;font-weight:700!important}
+.answer-card .answer-score,.answer-card .subtotal-summary,.answer-card .score-status,.answer-card .answer-card-head{display:none!important}
+#progress{margin-bottom:6px!important;padding:4px 8px!important}
+#status{min-height:0!important;margin-bottom:6px!important;padding:4px 8px!important}
+@media(max-width:760px){.marking-workspace{grid-template-columns:minmax(0,1fr);gap:8px}.model-answer-panel{max-height:210px;overflow:auto}.answer-card .answer-image-area{height:min(58vh,520px)!important;min-height:260px!important}}
+</style>
+<style>
+/* Desktop grading workspace: fit the whole workflow in the viewport */
+html,body{height:100%;min-height:0;overflow:hidden}
+body{display:flex;flex-direction:column}
+.topbar{flex:0 0 auto}
+.marking-main{height:calc(100dvh - 48px);min-height:0;max-width:none!important;padding:5px 8px!important;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.toolbar{position:static!important;flex:0 0 auto;min-height:34px;padding:3px 6px!important;margin:0!important}
+#status{flex:0 0 auto;min-height:0!important;margin:0!important;padding:3px 7px!important;line-height:1.25;max-height:30px;overflow:hidden}
+#progress{flex:0 0 auto;margin:0!important;padding:3px 7px!important}
+#progress .progress-text{margin:0 0 2px!important}
+#progress .progress-track{height:4px!important}
+#markToolbar{flex:0 0 auto;flex-wrap:nowrap!important;gap:4px!important;margin:0!important;padding:3px 5px!important;overflow:hidden}
+#markToolbar .mark-tool{min-width:30px!important;height:27px!important;padding:0 5px!important}
+#markToolbar label{font-size:10px!important}
+#markToolbar select,#markToolbar input{height:25px!important;font-size:11px!important}
+#markToolbar #markTextValue{width:76px!important}
+.question-header{flex:0 0 auto;margin:0!important;padding:4px 8px!important;min-height:43px}
+.question-title{font-size:16px!important}
+.question-meta{font-size:11px!important}
+#answerTableWrap{flex:1 1 auto;min-height:0;height:0;width:100%;overflow:hidden!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important}
+.answer-page-nav{height:28px;min-height:28px;margin:0!important;padding:1px 0!important}
+.answer-page-nav .btn{height:25px!important;padding:2px 8px!important;font-size:11px!important}
+.marking-workspace{height:calc(100% - 28px);min-height:0;display:grid!important;grid-template-columns:minmax(210px,29%) minmax(0,71%)!important;gap:8px!important;align-items:stretch!important;overflow:hidden}
+.model-answer-panel{min-width:0!important;min-height:0!important;height:100%!important;margin:0!important;padding:5px!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
+.model-answer-heading{flex:0 0 auto;font-size:12px!important}
+.model-answer-image{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow:hidden!important;align-items:center!important;justify-content:center!important}.model-answer-image .marking-crop-frame{max-width:100%!important;max-height:150px!important}
+.answer-card{height:100%!important;min-height:0!important;overflow:hidden!important}
+.answer-card .answer-image-area{height:100%!important;min-height:0!important;max-height:none!important;padding:2px!important;overflow:hidden!important}.answer-card .marking-crop-frame{max-width:100%!important;max-height:440px!important}
+#complete{flex:0 0 auto}
+@media(max-width:760px){
+ html,body{height:auto;min-height:100%;overflow:auto}
+ .marking-main{height:auto;min-height:calc(100dvh - 48px);overflow:visible}
+ #markToolbar{flex-wrap:wrap!important;overflow:visible}
+ #answerTableWrap{height:auto;min-height:360px;overflow:visible!important}
+ .marking-workspace{height:auto;grid-template-columns:minmax(0,1fr)!important;overflow:visible}
+ .model-answer-panel{height:160px!important}
+ .answer-card{height:calc(100dvh - 390px)!important;min-height:250px!important}
+}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0" rel="stylesheet">
+</head>
+
+
+<body>
+
+
+<header class="topbar">
+
+<div class="system-name">
+  テスト成績システム
+</div>
+
+
+<div class="topbar-space"></div>
+
+
+<span id="teacherName">
+  -
+</span>
+
+<button id="sharedReviewButton" class="btn" type="button" hidden>二重確認</button>
+
+<button
+id="logoutButton"
+class="logout-button"
+type="button"
+>
+  ログアウト
+</button>
+
+</header>
+
+
+<main class="marking-main">
+
+
+<div class="toolbar">
+
+
+<div class="toolbar-title">
+  デジタル採点
+</div>
+
+
+<a
+href="/teacher/marking"
+class="btn"
+>
+採点一覧へ戻る
+</a>
+
+
+<a
+id="layoutButton"
+href="/teacher/tests/layout"
+class="btn"
+>
+枠設定
+</a>
+
+
+<a
+id="pointsButton"
+href="/teacher/tests"
+class="btn"
+>
+配点設定
+</a>
+
+
+<button
+id="refreshButton"
+class="btn"
+type="button"
+>
+更新
+</button>
+
+
+<div class="toolbar-space"></div>
+
+
+<span
+id="teacherNameTop"
+style="display:none;"
+>
+</span>
+
+
+</div>
+
+
+<div
+id="status"
+class="status"
+>
+採点画面を起動しています...
+</div>
+
+
+<div
+id="progress"
+class="progress"
+>
+
+<div
+id="progressText"
+class="progress-text"
+>
+0 / 0
+</div>
+
+
+<div class="progress-track">
+
+<div
+id="progressBar"
+class="progress-bar"
+>
+</div>
+
+</div>
+
+</div>
+
+
+<div
+id="markToolbar"
+class="mark-toolbar"
+>
+
+<span class="mark-toolbar-title">
+採点記号
+</span>
+
+
+<button
+type="button"
+class="mark-tool"
+data-mark="circle"
+>
+○
+</button>
+
+
+<button
+type="button"
+class="mark-tool"
+data-mark="x"
+>
+×
+</button>
+
+
+<button
+type="button"
+class="mark-tool"
+data-mark="triangle"
+>
+△
+</button>
+
+
+<button
+type="button"
+class="mark-tool"
+data-mark="text"
+>
+文字
+</button>
+
+
+<button
+type="button"
+class="mark-tool"
+data-mark="pen"
+>
+ペン
+</button>
+
+<label class="toolbar-label" for="markColor">色</label>
+<input id="markColor" type="color" value="#d00000" aria-label="採点記号の色">
+<label class="toolbar-label" for="markFontFamily">フォント</label>
+<select id="markFontFamily"><option value="sans-serif">ゴシック</option><option value="serif">明朝</option><option value="cursive">手書き風</option></select>
+<label class="toolbar-label" for="markStrokeWidth">線幅</label>
+<select id="markStrokeWidth"><option value="2">細</option><option value="3" selected>標準</option><option value="5">太</option><option value="7">極太</option></select>
+<input id="markTextValue" type="text" maxlength="12" placeholder="記入する文字" aria-label="採点文字" style="width:110px">
+<label class="toolbar-label" for="scoreFontFamily">点数フォント</label>
+<select id="scoreFontFamily"><option value="sans-serif">ゴシック</option><option value="serif">明朝</option><option value="cursive">手書き風</option></select>
+<label class="toolbar-label" for="scoreFontSize">点数サイズ</label>
+<select id="scoreFontSize"><option value="14">14</option><option value="16">16</option><option value="18" selected>18</option><option value="20">20</option><option value="24">24</option></select>
+
+
+
+
+
+</div>
+
+
+<section class="question-header">
+
+
+<div class="question-info">
+
+
+<div
+id="questionTitle"
+class="question-title"
+>
+-
+</div>
+
+
+<div
+id="questionMeta"
+class="question-meta"
+>
+-
+</div>
+
+
+</div>
+
+
+<div class="question-space"></div>
+
+
+<div class="navigation">
+
+
+<button
+id="previousButton"
+class="btn"
+type="button"
+disabled
+>
+前の問題
+</button>
+
+
+<button
+id="nextButton"
+class="btn btn-primary"
+type="button"
+>
+次の問題
+</button>
+
+
+
+</div>
+
+
+</section>
+
+
+<section
+id="answerTableWrap"
+class="answer-grid-wrap"
+>
+
+<div class="answer-grid">
+
+<div
+class="empty"
+>
+答案を読み込んでいます...
+</div>
+
+</div>
+
+</section>
+
+
+<div
+id="complete"
+class="complete"
+>
+
+<div class="complete-title">
+採点・成績処理
+</div>
+
+
+
+<p class="complete-description">全答案の点数・配点・採点記号を確認し、成績データを準備します。この操作では生徒に公開されません。</p>
+<div class="complete-actions">
+  <button id="finalizeButton" class="btn btn-primary" type="button">成績処理を確認</button>
+  <a id="summaryLink" class="btn" href="/teacher/results/summary" hidden>結果総括表へ進む</a>
+  <a id="publishLink" class="btn" href="/teacher/tests/publish" hidden>公開準備を確認</a>
+</div>
+
+</div>
+
+
+</main>
+
+
+<script
+src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
+></script>
+
+
+<script
+src="/js/config.js?v=20261116"
+></script>
+
+
+<script
+src="/js/auth.js?v=20261126"
+></script>
+
+
+<script
+src="/js/teacher/marking.js?v=20261215-shared-review-v3"
+></script>
+
+
+
+<script src="/js/common-sidebar.js?v=20261212-logo-404-only-v1"></script>
+</body>
+
+</html>

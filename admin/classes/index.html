@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0"
+>
+
+<title>クラス管理 | 管理コンソール</title>
+
+<link rel="stylesheet" href="/css/common.css?v=20261209-finalfix"><link rel="stylesheet" href="/css/admin-console.css?v=20261209-global">
+
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+</head>
+
+
+<body class="admin-console-page">
+
+
+<header class="topbar">
+
+  <div class="system-name">
+    テスト成績システム
+  </div>
+
+
+  <div class="topbar-space"></div>
+
+
+  <span id="teacherName">
+    -
+  </span>
+
+
+  <button
+    id="logoutButton"
+    class="logout-button"
+    type="button"
+  >
+    ログアウト
+  </button>
+
+</header>
+
+
+<div class="teacher-layout">
+
+
+
+
+
+<main class="main-content">
+
+
+  <div class="page-header">
+
+    <h1>
+      クラス管理
+    </h1>
+
+
+    <div
+      style="
+        margin-left:auto;
+      "
+    >
+
+      <a
+        href="/admin/classes/new"
+        class="btn btn-primary"
+      >
+        クラス作成
+      </a>
+
+    </div>
+
+  </div>
+
+
+  <div
+    id="classMessage"
+    style="
+      min-height:22px;
+      margin-bottom:10px;
+    "
+    aria-live="polite"
+  >
+  </div>
+
+
+  <div class="card">
+
+
+    <div
+      style="
+        overflow:auto;
+      "
+    >
+
+
+      <table class="table">
+
+
+        <thead>
+
+          <tr>
+
+            <th>
+              学年
+            </th>
+
+            <th>
+              クラス
+            </th>
+
+            <th>
+              生徒数
+            </th>
+
+            <th>
+              操作
+            </th>
+
+          </tr>
+
+        </thead>
+
+
+        <tbody id="classRows">
+
+          <tr>
+
+            <td
+              colspan="4"
+              style="
+                text-align:center;
+              "
+            >
+              読み込み中...
+            </td>
+
+          </tr>
+
+        </tbody>
+
+
+      </table>
+
+
+    </div>
+
+
+  </div>
+
+
+</main>
+
+
+</div>
+
+
+<script
+  src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
+></script>
+
+
+<script
+  src="/js/config.js?v=20261116"
+></script>
+
+
+<script
+  src="/js/auth.js?v=20261126"
+></script>
+
+
+<script
+  src="/js/teacher/classes.js?v=20261128classfix1"
+></script>
+
+
+<script src="/js/common-sidebar.js?v=20261212-nav-gradepublish-admin10"></script>
+</body>
+
+</html>

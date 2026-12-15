@@ -1,0 +1,146 @@
+/* 共通サイドバー・画面レイアウト */
+*{box-sizing:border-box}
+#appSidebarRoot{position:relative;z-index:1300}
+.app-menu-toggle{position:fixed;top:8px;left:12px;z-index:1400;width:42px;height:42px;border:1px solid #d6dde3;border-radius:8px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
+.app-menu-toggle span{display:block;width:21px;height:2px;background:#263746;border-radius:2px;transition:transform .2s ease,opacity .2s ease}
+#appSidebarRoot.is-open .app-menu-toggle span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+#appSidebarRoot.is-open .app-menu-toggle span:nth-child(2){opacity:0}
+#appSidebarRoot.is-open .app-menu-toggle span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.app-sidebar-backdrop{position:fixed;inset:0;z-index:1200;background:rgba(15,25,35,.38);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease}
+.app-sidebar-drawer{position:fixed;inset:0 auto 0 0;z-index:1250;width:270px;padding:64px 14px 24px;background:#fff;border-right:1px solid #dce2e7;box-shadow:4px 0 18px rgba(0,0,0,.10);transform:translateX(-105%);transition:transform .22s ease;overflow-y:auto}
+#appSidebarRoot.is-open .app-sidebar-backdrop{opacity:1;visibility:visible}
+#appSidebarRoot.is-open .app-sidebar-drawer{transform:translateX(0)}
+.app-sidebar-brand{padding:0 10px 16px;margin-bottom:10px;border-bottom:1px solid #e4e8ec;font-weight:800;font-size:15px;line-height:1.5;color:#263746}
+.app-sidebar-link{display:flex;align-items:center;min-height:42px;padding:9px 12px;margin:3px 0;border-radius:7px;color:#303b45;font-size:14px;text-decoration:none}
+.app-sidebar-link:hover{background:#edf3f8}
+.app-sidebar-link.active{background:#e3eef8;color:#1265a3;font-weight:700}
+.app-sidebar-note{padding:10px;color:#59636d;font-size:13px;line-height:1.8}
+body.has-app-sidebar .topbar{padding-left:18px;transition:margin-left .2s ease}
+body.has-app-sidebar .teacher-layout{display:block!important;grid-template-columns:1fr!important;margin-left:270px!important;min-width:0}
+body.has-app-sidebar .teacher-layout>.sidebar{display:none!important}
+body.has-app-sidebar .teacher-layout>.main-content{min-width:0}
+body.has-app-sidebar>main.main,
+body.has-app-sidebar>.teacher-home,
+body.has-app-sidebar>.main,
+body.has-app-sidebar>.student-main,
+body.has-app-sidebar>.admin-main{margin-left:270px!important;min-width:0}
+@media(min-width:701px){
+ body.has-app-sidebar:not(.app-sidebar-collapsed) .topbar{margin-left:270px}
+ body.has-app-sidebar.app-sidebar-collapsed .topbar{margin-left:0}
+ body.has-app-sidebar.app-sidebar-collapsed .teacher-layout{margin-left:0!important}
+ body.has-app-sidebar.app-sidebar-collapsed>main.main,
+ body.has-app-sidebar.app-sidebar-collapsed>.teacher-home,
+ body.has-app-sidebar.app-sidebar-collapsed>.main,
+ body.has-app-sidebar.app-sidebar-collapsed>.student-main,
+ body.has-app-sidebar.app-sidebar-collapsed>.admin-main{margin-left:0!important}
+ body.has-app-sidebar.app-sidebar-collapsed .app-sidebar-drawer{transform:translateX(-105%)}
+ body.has-app-sidebar.app-sidebar-collapsed .app-sidebar-backdrop{opacity:0;visibility:hidden}
+}
+@media(max-width:700px){
+ .app-sidebar-drawer{width:min(300px,86vw)}
+ body.has-app-sidebar .topbar{padding-left:64px;min-height:54px}
+ body.has-app-sidebar .teacher-layout{margin-left:0!important}
+ body.has-app-sidebar>main.main,
+ body.has-app-sidebar>.main,
+ body.has-app-sidebar>.student-main,
+ body.has-app-sidebar>.admin-main{margin-left:0!important}
+ body.has-app-sidebar .teacher-layout>.main-content{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.app-menu-toggle span,.app-sidebar-backdrop,.app-sidebar-drawer{transition:none}}
+/* 枠設定ツールバーは共通サイドバーの表示領域を避ける */
+@media(min-width:701px){body.has-app-sidebar:not(.app-sidebar-collapsed) .box-panel{left:270px}}
+
+/* 画面本体をサイドバー幅だけ正しくオフセットする */
+@media (min-width:701px) {
+  body.has-app-sidebar:not(.app-sidebar-collapsed) > main,
+  body.has-app-sidebar:not(.app-sidebar-collapsed) > .teacher-home,
+  body.has-app-sidebar:not(.app-sidebar-collapsed) > .main-content,
+  body.has-app-sidebar:not(.app-sidebar-collapsed) > .marking-main {
+    margin-left:270px !important;
+    width:calc(100% - 270px) !important;
+    min-width:0;
+  }
+  body.has-app-sidebar.app-sidebar-collapsed > main,
+  body.has-app-sidebar.app-sidebar-collapsed > .teacher-home,
+  body.has-app-sidebar.app-sidebar-collapsed > .main-content,
+  body.has-app-sidebar.app-sidebar-collapsed > .marking-main {
+    margin-left:0 !important;
+    width:100% !important;
+  }
+  body.has-app-sidebar:not(.app-sidebar-collapsed) > .teacher-layout {
+    margin-left:270px !important;
+    width:calc(100% - 270px);
+  }
+  body.has-app-sidebar.app-sidebar-collapsed > .teacher-layout {
+    margin-left:0 !important;
+    width:100%;
+  }
+}
+@media (max-width:700px) {
+  body.has-app-sidebar > main,
+  body.has-app-sidebar > .teacher-home,
+  body.has-app-sidebar > .main-content,
+  body.has-app-sidebar > .marking-main,
+  body.has-app-sidebar > .teacher-layout {
+    margin-left:0 !important;
+    width:100% !important;
+  }
+  body.has-app-sidebar .box-panel {
+    left:0 !important;
+  }
+}
+
+/* サイドバーのログアウトをシステム配色に統一 */
+.app-sidebar-logout{width:100%;margin-top:18px;border:1px solid #d7e0e7;background:#f4f7fa;color:#425466;font:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.app-sidebar-logout:hover{background:#e8eef4;border-color:#b8c8d6;color:#263746}
+.app-sidebar-logout:disabled{opacity:.65;cursor:wait}
+
+/* 管理コンソールへの切替ボタン */
+.app-sidebar-admin-entry{width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
+.app-sidebar-admin-entry:hover{background:#eaf1f7;color:#164f79}
+
+/* Management account page uses the same sidebar offset as other application screens. */
+@media(min-width:701px){
+ body.has-app-sidebar:not(.app-sidebar-collapsed)>.account-page{margin-left:270px!important;width:calc(100% - 270px)!important}
+ body.has-app-sidebar.app-sidebar-collapsed>.account-page{margin-left:0!important;width:100%!important}
+}
+@media(max-width:700px){body.has-app-sidebar>.account-page{margin-left:0!important;width:100%!important}}
+
+/* Google Material Symbols：サイドバーの全メニューで統一 */
+.app-sidebar-brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app-sidebar-brand-name{min-width:0}
+.app-sidebar-brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:#e8f0f7;color:#17649a;font-size:23px}
+.app-sidebar-link{gap:12px;width:100%;text-align:left;line-height:1.45}
+.app-sidebar-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 21px;width:21px;height:21px;font-size:21px;line-height:1;font-weight:400;font-style:normal;white-space:nowrap;direction:ltr;font-feature-settings:"liga";-webkit-font-feature-settings:"liga";-webkit-font-smoothing:antialiased}
+.app-sidebar-link-label{min-width:0;flex:1}
+.app-sidebar-link.active .app-sidebar-icon{font-variation-settings:"FILL" 1}
+.app-sidebar-admin-entry,.app-sidebar-logout{font-size:14px}
+.app-sidebar-logout{display:flex;align-items:center;gap:12px}
+
+/* All direct page-level main elements reserve space for the shared drawer. */
+@media(min-width:701px){body.has-app-sidebar:not(.app-sidebar-collapsed)>main{margin-left:270px!important;width:calc(100% - 270px)!important;min-width:0}body.has-app-sidebar.app-sidebar-collapsed>main{margin-left:0!important;width:100%!important}}
+@media(max-width:700px){body.has-app-sidebar>main{margin-left:0!important;width:100%!important}}
+
+/* Desktop drawer must not place a full-screen backdrop over the working area. */
+@media(min-width:701px){
+  #appSidebarRoot .app-sidebar-backdrop{display:none!important}
+}
+@media(max-width:700px){
+  #appSidebarRoot.is-open .app-sidebar-backdrop{display:block;opacity:1;visibility:visible}
+  #appSidebarRoot:not(.is-open) .app-sidebar-backdrop{opacity:0;visibility:hidden}
+}
+
+.app-sidebar-group{margin:0 0 8px;border-bottom:1px solid #e0e5ea;padding-bottom:7px}
+.app-sidebar-group-title{display:flex;align-items:center;gap:10px;width:100%;min-height:37px;padding:8px 11px;border:0;border-radius:0;background:#0b4b87;color:#fff;text-align:left;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.app-sidebar-group-title:hover{background:#083d70}.app-sidebar-group-title .app-sidebar-icon{color:#fff}.app-sidebar-group-title>span:nth-child(2){flex:1}
+.app-sidebar-group-caret{width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:6px solid #fff;transition:transform .15s ease}
+.app-sidebar-group-title[aria-expanded="true"] .app-sidebar-group-caret{transform:rotate(90deg)}.app-sidebar-group-items{padding:4px 0 0}.app-sidebar-group-items[hidden]{display:none}
+.app-sidebar-sub-link{display:flex;align-items:center;gap:10px;min-height:34px;padding:7px 10px 7px 17px;color:#303b45;text-decoration:none;font-size:13px;border-bottom:1px solid #edf0f2}.app-sidebar-sub-link:hover{background:#f1f5f8;color:#0b4b87}
+.app-sidebar-sub-arrow{width:0;height:0;flex:0 0 auto;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:5px solid #f28c28}
+
+/* 通常画面では答案アップシステムのロゴを表示しない。404.htmlのみ個別に表示する。 */
+.app-topbar-brand{display:none!important}
+body.has-app-sidebar .topbar .system-name{display:block!important}
+
+/* Highlight the currently selected destination inside grouped teacher navigation. */
+.app-sidebar-sub-link.active{background:#e3eef8;color:#1265a3;font-weight:700}

@@ -1,0 +1,768 @@
+
+/* =========================================================
+   デジタル採点
+========================================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+
+  width: 100%;
+  min-height: 100%;
+
+  font-family:
+    Arial,
+    "Noto Sans JP",
+    sans-serif;
+
+  background: #eef2f5;
+  color: #222;
+}
+
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+
+/* =========================================================
+   旧レイアウト互換
+========================================================= */
+
+.marking-page {
+  width: 100%;
+  min-height: 100vh;
+
+  display: flex;
+  flex-direction: column;
+
+  background: #eef2f5;
+}
+
+
+.marking-toolbar {
+  flex-shrink: 0;
+
+  background: #fff;
+
+  border-bottom:
+    1px solid #d0d6dc;
+}
+
+
+.marking-toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  min-height: 42px;
+
+  padding: 6px 8px;
+
+  border-bottom:
+    1px solid #e1e5e8;
+}
+
+
+.marking-toolbar-row:last-child {
+  border-bottom: 0;
+}
+
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  padding-right: 8px;
+
+  border-right:
+    1px solid #d5dbe0;
+}
+
+
+.toolbar-group:last-child {
+  border-right: 0;
+}
+
+
+.toolbar-label {
+  color: #666;
+
+  font-size: 12px;
+}
+
+
+/* =========================================================
+   採点ボタン
+========================================================= */
+
+.mark-tool {
+  min-width: 42px;
+  height: 36px;
+
+  padding: 0 9px;
+
+  border:
+    1px solid #b8c1c9;
+
+  border-radius: 4px;
+
+  background: #fff;
+
+  color: #222;
+
+  cursor: pointer;
+
+  font-weight: 700;
+}
+
+
+.mark-tool:hover {
+  background: #f1f4f6;
+}
+
+
+.mark-tool.active {
+  background: #e3eef8;
+
+  border-color: #1769aa;
+
+  color: #12598f;
+}
+
+
+.mark-tool:disabled {
+  opacity: .5;
+
+  cursor: not-allowed;
+}
+
+
+/* =========================================================
+   新採点画面
+========================================================= */
+
+.marking-main {
+  width: 100%;
+  max-width: 1900px;
+
+  margin: 0 auto;
+
+  padding: 12px;
+}
+
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 8px 10px;
+
+  margin-bottom: 8px;
+
+  background: #fff;
+
+  border:
+    1px solid #d0d6dc;
+}
+
+
+.toolbar-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+
+.toolbar-space {
+  flex: 1;
+}
+
+
+.mark-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  padding: 7px;
+
+  margin-bottom: 8px;
+
+  background: #fff;
+
+  border:
+    1px solid #d0d6dc;
+}
+
+
+.mark-toolbar-title {
+  font-size: 12px;
+  font-weight: 700;
+
+  margin-right: 4px;
+}
+
+
+.keyboard-help {
+  margin-left: 8px;
+
+  color: #666;
+
+  font-size: 11px;
+}
+
+
+.status {
+  min-height: 34px;
+
+  margin-bottom: 8px;
+
+  padding: 8px 10px;
+
+  background: #fff;
+
+  border:
+    1px solid #d0d6dc;
+
+  font-size: 12px;
+}
+
+
+.status.error {
+  color: #b42318;
+
+  background: #fff8f7;
+
+  border-color: #efc2bc;
+}
+
+
+/* =========================================================
+   問題ヘッダー
+========================================================= */
+
+.question-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  margin-bottom: 8px;
+
+  padding: 9px 11px;
+
+  background: #fff;
+
+  border:
+    1px solid #d0d6dc;
+}
+
+
+.question-info {
+  min-width: 0;
+}
+
+
+.question-title {
+  font-size: 18px;
+
+  font-weight: 700;
+}
+
+
+.question-meta {
+  margin-top: 2px;
+
+  color: #666;
+
+  font-size: 12px;
+}
+
+
+.question-space {
+  flex: 1;
+}
+
+
+.navigation {
+  display: flex;
+
+  gap: 5px;
+}
+
+
+/* =========================================================
+   進捗
+========================================================= */
+
+.progress {
+  margin-bottom: 8px;
+
+  padding: 8px 10px;
+
+  background: #fff;
+
+  border:
+    1px solid #d0d6dc;
+}
+
+
+.progress-text {
+  margin-bottom: 5px;
+
+  color: #555;
+
+  font-size: 11px;
+}
+
+
+.progress-track {
+  height: 6px;
+
+  overflow: hidden;
+
+  background: #e1e5e8;
+
+  border-radius: 3px;
+}
+
+
+.progress-bar {
+  width: 0;
+  height: 100%;
+
+  background: #1769aa;
+
+  transition: width .12s;
+}
+
+
+/* =========================================================
+   答案グリッド
+========================================================= */
+
+.answer-grid-wrap {
+  width: 100%;
+
+  overflow: auto;
+
+  padding: 6px;
+
+  background: #dfe4e8;
+
+  border:
+    1px solid #cbd2d8;
+}
+
+
+.answer-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(
+      auto-fit,
+      minmax(
+        300px,
+        1fr
+      )
+    );
+
+  gap: 7px;
+
+  width: 100%;
+}
+
+
+.answer-card {
+  min-width: 0;
+
+  overflow: hidden;
+
+  background: #fff;
+
+  border:
+    1px solid #c8ced4;
+
+  border-radius: 3px;
+}
+
+
+.answer-card.active {
+  border:
+    2px solid #1769aa;
+}
+
+
+.answer-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 6px;
+
+  min-height: 30px;
+
+  padding: 5px 7px;
+
+  background: #f3f5f7;
+
+  border-bottom:
+    1px solid #d5dbe0;
+}
+
+
+.answer-label {
+  font-size: 11px;
+
+  font-weight: 700;
+}
+
+
+.answer-state {
+  color: #777;
+
+  font-size: 10px;
+}
+
+
+.answer-state.marked {
+  color: #16834b;
+
+  font-weight: 700;
+}
+
+
+/* =========================================================
+   答案画像
+========================================================= */
+
+.answer-image-area {
+  position: relative;
+
+  width: 100%;
+
+  min-height: 0;
+
+  overflow: hidden;
+
+  background: #f8f9fa;
+
+  cursor: pointer;
+}
+
+.model-answer-card {
+  border-color: #7b8fa3;
+}
+
+.model-answer-card .answer-card-head {
+  background: #eaf0f5;
+}
+
+
+.answer-image-area img {
+  display: block;
+
+  width: 100%;
+  height: auto;
+
+  user-select: none;
+
+  pointer-events: none;
+}
+
+
+.answer-error {
+  min-height: 160px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+
+  color: #b42318;
+
+  text-align: center;
+
+  font-size: 11px;
+}
+
+
+/* =========================================================
+   採点記号
+========================================================= */
+
+.mark-object {
+  position: absolute;
+
+  z-index: 20;
+
+  color: #d00000;
+
+  line-height: 1;
+
+  font-weight: 700;
+
+  user-select: none;
+
+  cursor: pointer;
+
+  text-shadow:
+    0 0 1px #fff,
+    0 0 2px #fff;
+}
+
+
+.mark-object:hover {
+  outline:
+    1px dashed #d00000;
+}
+
+
+/* =========================================================
+   点数
+========================================================= */
+
+.answer-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 4px;
+
+  padding: 6px;
+
+  border-top:
+    1px solid #d5dbe0;
+}
+
+
+.score-input {
+  width: 68px;
+
+  height: 34px;
+
+  padding: 0 5px;
+
+  border:
+    1px solid #b8c1c9;
+
+  border-radius: 3px;
+
+  text-align: center;
+
+  font-size: 16px;
+}
+
+
+.score-button {
+  height: 32px;
+
+  min-width: 36px;
+
+  padding: 0 7px;
+
+  border:
+    1px solid #b8c1c9;
+
+  border-radius: 3px;
+
+  background: #fff;
+
+  cursor: pointer;
+
+  font-weight: 700;
+}
+
+
+.score-button:hover {
+  background: #f1f4f6;
+}
+
+
+.score-button.primary {
+  background: #1769aa;
+
+  border-color: #1769aa;
+
+  color: #fff;
+}
+
+
+.score-status {
+  padding:
+    0
+    6px
+    5px;
+
+  text-align: center;
+
+  color: #777;
+
+  font-size: 10px;
+}
+
+
+.score-status.marked {
+  color: #16834b;
+
+  font-weight: 700;
+}
+
+
+/* =========================================================
+   完了
+========================================================= */
+
+.complete {
+  display: none;
+
+  margin-top: 8px;
+
+  padding: 14px;
+
+  background: #edf8ef;
+
+  border:
+    1px solid #b7d9c0;
+
+  color: #176b35;
+}
+
+
+.complete.show {
+  display: block;
+}
+
+
+.complete-title {
+  margin-bottom: 3px;
+
+  font-weight: 700;
+}
+
+
+/* =========================================================
+   旧答案グリッド
+========================================================= */
+
+.marking-content {
+  min-height: 0;
+
+  display: grid;
+
+  grid-template-columns:
+    150px
+    minmax(0, 1fr);
+}
+
+
+.model-pane {
+  min-width: 0;
+
+  overflow: auto;
+
+  padding: 7px;
+
+  background: #fff;
+
+  border-right:
+    1px solid #9ca6af;
+}
+
+
+.answer-area {
+  min-width: 0;
+
+  overflow: auto;
+
+  padding: 8px;
+
+  background: #c0d0df;
+}
+
+
+.answer-area .answer-grid {
+  grid-template-columns:
+    repeat(
+      auto-fit,
+      minmax(
+        280px,
+        1fr
+      )
+    );
+}
+
+
+/* =========================================================
+   レスポンシブ
+========================================================= */
+
+@media(max-width: 900px) {
+
+  .marking-main {
+    padding: 7px;
+  }
+
+
+  .answer-grid {
+    grid-template-columns:
+      repeat(
+        auto-fit,
+        minmax(
+          270px,
+          1fr
+        )
+      );
+  }
+
+
+  .keyboard-help {
+    width: 100%;
+
+    margin-left: 0;
+  }
+
+}
+
+
+@media(max-width: 600px) {
+
+  .answer-grid {
+    grid-template-columns: 1fr;
+  }
+
+
+  .question-header {
+    align-items: flex-start;
+
+    flex-direction: column;
+  }
+
+
+  .question-space {
+    display: none;
+  }
+
+}
+
+#markToolbar input[type="color"]{width:38px;height:34px;padding:2px;border:1px solid #b8c1c9;border-radius:4px;background:#fff;cursor:pointer}
+#markToolbar select,#markToolbar input[type="text"]{min-height:34px;padding:5px 7px;border:1px solid #b8c1c9;border-radius:4px;background:#fff;color:#263746}
+#markToolbar label{font-size:12px;color:#59636d}
+.score-input{font-family:"Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
+@media(max-width:700px){#markToolbar{align-items:flex-start}#markToolbar select,#markToolbar input[type="text"]{max-width:100%}}

@@ -1,0 +1,515 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0"
+>
+
+<title>
+  結果総括表 - テスト成績システム
+</title>
+
+<link
+  rel="stylesheet"
+  href="/css/common.css?v=20261209-finalfix"
+>
+
+<style>
+
+.results-main {
+  max-width:1600px;
+  margin:0 auto;
+  padding:20px;
+}
+
+
+.results-toolbar {
+  display:flex;
+
+  align-items:center;
+
+  justify-content:space-between;
+
+  gap:10px;
+
+  margin-bottom:12px;
+
+  flex-wrap:wrap;
+}
+
+
+.results-actions {
+  display:flex;
+
+  gap:7px;
+
+  flex-wrap:wrap;
+}
+
+
+.results-table-wrap {
+  overflow:auto;
+
+  border:
+    1px solid #d0d6dc;
+}
+
+
+.results-table {
+  width:100%;
+
+  min-width:900px;
+
+  border-collapse:collapse;
+}
+
+
+.results-table th,
+.results-table td {
+  padding:8px 10px;
+
+  border-bottom:
+    1px solid #e1e5e8;
+
+  white-space:nowrap;
+
+  text-align:right;
+}
+
+
+.results-table th {
+  background:#f3f5f7;
+
+  font-weight:700;
+}
+
+
+.results-table th:first-child,
+.results-table td:first-child,
+.results-table th:nth-child(2),
+.results-table td:nth-child(2) {
+  text-align:left;
+}
+
+
+.summary-grid {
+  display:grid;
+
+  grid-template-columns:
+    repeat(
+      4,
+      minmax(0,1fr)
+    );
+
+  gap:10px;
+}
+
+
+.summary-card {
+  padding:14px;
+
+  background:#f5f6f7;
+
+  border:
+    1px solid #d5dbe0;
+}
+
+
+.summary-label {
+  color:#666;
+
+  font-size:12px;
+}
+
+
+.summary-value {
+  margin-top:4px;
+
+  font-size:22px;
+
+  font-weight:700;
+}
+
+
+.test-information {
+  line-height:1.8;
+}
+
+
+.status {
+  margin-top:10px;
+
+  padding:10px;
+
+  background:#f5f6f7;
+
+  border:
+    1px solid #d5dbe0;
+
+  color:#666;
+}
+
+
+.status.error {
+  color:#b42318;
+
+  background:#fff8f7;
+
+  border-color:#efc2bc;
+}
+
+
+.empty {
+  padding:40px;
+
+  text-align:center;
+
+  color:#777;
+}
+
+
+@media(max-width:900px) {
+
+  .summary-grid {
+    grid-template-columns:
+      repeat(
+        2,
+        minmax(0,1fr)
+      );
+  }
+
+}
+
+
+@media(max-width:600px) {
+
+  .results-main {
+    padding:10px;
+  }
+
+
+  .summary-grid {
+    grid-template-columns:1fr;
+  }
+
+}
+
+
+@media print {
+
+  .topbar,
+  .sidebar,
+  .results-actions,
+  .page-header,
+  .test-select-card {
+    display:none !important;
+  }
+
+
+  .teacher-layout {
+    display:block;
+  }
+
+
+  .main-content {
+    margin:0;
+    padding:0;
+  }
+
+}
+
+</style>
+<style>
+.teacher-distribution{width:100%;max-width:1000px;border:1px solid #d7dee5;border-radius:8px;padding:12px;background:#fff}
+.teacher-distribution-axis,.teacher-distribution-row{display:grid;grid-template-columns:140px 70px minmax(180px,1fr);gap:10px;align-items:center}
+.teacher-distribution-axis{font-size:12px;font-weight:700;color:#344054;padding:0 6px 8px;border-bottom:1px solid #d7dee5}
+.teacher-distribution-row{min-height:32px;padding:4px 6px;border-bottom:1px solid #edf0f2}
+.teacher-distribution-row .range{text-align:left;font-size:13px}
+.teacher-distribution-row .count{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.teacher-distribution-row .bar-track{height:14px;background:repeating-linear-gradient(to right,#e5e7eb 0,#e5e7eb 1px,transparent 1px,transparent 10%);border-left:2px solid #667085;display:block}
+.teacher-distribution-row .bar-track i{display:block;height:100%;background:#1644cf}
+.teacher-distribution-row.mean-bin{background:#fff4d6;font-weight:700}
+.teacher-distribution-scale{display:flex;justify-content:space-between;margin:5px 0 0 230px;font-size:9px;color:#667085;white-space:nowrap}
+@media(max-width:600px){.teacher-distribution-axis,.teacher-distribution-row{grid-template-columns:95px 48px minmax(100px,1fr);gap:6px}.teacher-distribution-scale{margin-left:155px}}
+#analysisCard h3{margin:18px 0 8px;font-size:15px}
+#analysisCard h4{margin:12px 0 6px;font-size:13px}
+</style>
+
+<style>.results-main{width:100%;max-width:1500px;margin:0 auto;padding:22px 24px 48px;box-sizing:border-box}.results-main .page-header{margin-bottom:16px}.test-select-card,#summaryCards,#summaryTableCard{min-width:0;margin-bottom:14px;border-radius:9px}.results-toolbar{align-items:center;gap:12px;padding:14px 16px}.results-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.results-actions .btn{min-height:36px;padding:7px 12px;white-space:nowrap}.results-table-wrap{width:100%;max-width:100%;overflow:auto;border-radius:7px}.results-table{min-width:980px}.summary-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.summary-card{min-width:0;border-radius:7px}.status{border-radius:7px;line-height:1.6}@media(max-width:900px){.results-main{padding:14px}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.results-toolbar{align-items:flex-start;flex-direction:column}.results-actions{justify-content:flex-start;width:100%}}@media(max-width:600px){.results-main{padding:10px}.summary-grid{grid-template-columns:1fr}.results-actions .btn{flex:1 1 140px}}</style>
+<script>document.documentElement.classList.add("app-auth-pending");</script><style>html.app-auth-pending body{visibility:hidden!important}</style>
+</head>
+
+
+<body>
+
+
+<header class="topbar">
+
+<div class="system-name">
+  テスト成績システム
+</div>
+
+
+<div class="topbar-space"></div>
+
+
+<span id="teacherName">
+  -
+</span>
+
+
+<button
+id="logoutButton"
+class="logout-button"
+type="button"
+>
+  ログアウト
+</button>
+
+</header>
+
+
+<div class="teacher-layout">
+
+
+<aside class="sidebar">
+
+<div class="sidebar-title">
+  成績
+</div>
+
+
+<a
+href="/teacher/results/summary"
+class="menu-link active"
+>
+  結果総括表
+</a>
+
+
+<a
+href="/teacher/results/return"
+class="menu-link"
+>
+  答案返却
+</a>
+
+
+<a
+href="/teacher/tests/publish"
+class="menu-link"
+>
+  公開状態
+</a>
+
+</aside>
+
+
+<main class="main-content results-main">
+
+
+<div class="page-header">
+
+<h1>
+  結果総括表
+</h1>
+
+</div>
+
+
+<section
+class="card test-select-card"
+>
+
+
+<div class="form-group">
+
+<label for="testSelect">
+  テスト
+</label>
+
+
+<select
+id="testSelect"
+>
+
+<option value="">
+  テストを選択してください
+</option>
+
+</select>
+
+</div>
+
+
+<div
+id="status"
+class="status"
+>
+テストを選択してください。
+</div>
+
+
+</section>
+
+
+<section
+id="testInformation"
+class="card test-information"
+style="display:none;"
+>
+</section>
+
+
+<section
+id="summaryCards"
+class="card"
+style="display:none;"
+>
+
+<div
+id="summaryCardGrid"
+class="summary-grid"
+>
+</div>
+
+</section>
+
+<section id="analysisCard" class="card" style="display:none;">
+  <h3>得点分布（10段階）</h3>
+  <div id="distributionAnalysis"></div>
+  <h3>大問・設問別分析</h3>
+  <div id="questionAnalysis"></div>
+  <h3>学校・地域別集計</h3>
+  <div id="groupAnalysis"></div>
+</section>
+
+<section
+id="summaryTableCard"
+class="card"
+style="display:none;"
+>
+
+
+<div class="results-toolbar">
+
+<h3>
+  結果総括表
+</h3>
+
+
+<div class="results-actions">
+<button id="downloadSelectedReportsZip" class="btn btn-primary" type="button">選択者の成績表ZIP</button>
+<button id="downloadAllReportsZip" class="btn" type="button">全員の成績表ZIP</button>
+
+
+<button
+id="downloadExcelButton"
+class="btn btn-primary"
+type="button"
+>
+Excel出力
+</button>
+
+<button
+id="exportCsvButton"
+class="btn"
+type="button"
+>
+CSV出力
+</button>
+
+
+<button
+id="downloadPdfButton"
+class="btn btn-primary"
+type="button"
+>
+正式な結果総括表PDF
+</button>
+
+<button
+id="printButton"
+class="btn"
+type="button"
+>
+印刷
+</button>
+
+
+</div>
+
+</div>
+
+
+<div class="results-table-wrap">
+
+<table
+id="summaryTable"
+class="results-table"
+>
+
+<thead>
+</thead>
+
+
+<tbody
+id="resultBody"
+>
+</tbody>
+
+
+</table>
+
+</div>
+
+
+</section>
+
+
+</main>
+
+
+</div>
+
+
+<script
+src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
+></script>
+
+
+<script
+src="/js/config.js?v=20261116"
+></script>
+
+
+<script
+src="/js/auth.js?v=20261126"
+></script>
+
+
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<script
+src="/js/teacher/results-summary.js?v=20261213-qr-logo-no-class2"
+></script>
+
+
+
+<script src="/js/teacher/bulk-export.js?v=20261212-grade-pdf-blankfix1"></script>
+<script src="/js/teacher/classroom-csv.js?v=20261212-classroom-csv1"></script>
+
+<script src="/js/common-sidebar.js?v=20261212-nav-gradepublish-admin10"></script>
+</body>
+
+</html>

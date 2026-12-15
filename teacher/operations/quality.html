@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>採点品質・保持管理</title>
+<link rel="stylesheet" href="/css/common.css?v=20261214-quality">
+<style>
+.quality-wrap{max-width:1280px;margin:0 auto;padding:24px}.quality-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.quality-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:14px 0}
+.quality-card{background:#fff;border:1px solid #dbe3ec;border-radius:6px;padding:16px;min-width:0}
+.quality-card h2{font-size:16px;margin:0 0 12px;color:#173f60}
+.quality-card p{font-size:13px;color:#64748b;line-height:1.6}
+.quality-card label{display:block;font-size:13px;font-weight:600;margin:9px 0 5px}
+.quality-card select,.quality-card input,.quality-card textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbd5e1;border-radius:4px;background:#fff}
+.quality-btn{border:0;border-radius:4px;background:#1769aa;color:#fff;padding:9px 14px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
+.quality-btn.secondary{background:#475569}.quality-btn:disabled{opacity:.45;cursor:not-allowed}
+.quality-table{width:100%;border-collapse:collapse;font-size:13px}.quality-table th,.quality-table td{border-bottom:1px solid #e2e8f0;padding:9px;text-align:left;vertical-align:top}.quality-table th{background:#f8fafc}
+.quality-status{padding:10px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155;margin:10px 0;font-size:13px}
+.quality-status.error{background:#fff7f7;color:#b42318;border-color:#fecaca}
+.quality-muted{color:#64748b;font-size:12px}.quality-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.quality-wrap{padding:12px}.quality-table{display:block;overflow-x:auto}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="system-name">テスト成績システム</div><div class="topbar-space"></div><span id="teacherName">-</span></header>
+<main class="quality-wrap">
+<div class="quality-head"><div><h1 style="margin:0">採点品質・保持管理</h1><div class="quality-muted">分担状況、再確認、得点調整、データ保持を管理します。</div></div><div style="flex:1"></div><label for="qualityTest" style="font-size:13px;font-weight:600">対象テスト</label><select id="qualityTest" style="min-width:260px;padding:9px;border:1px solid #cbd5e1;border-radius:4px"></select></div>
+<div id="qualityStatus" class="quality-status">読み込み中...</div>
+<section class="quality-grid">
+<div class="quality-card"><h2>採点分担・進捗</h2><div id="progressSummary" class="quality-muted">テストを選択してください。</div><div id="progressRows"></div></div>
+<div class="quality-card"><h2>オフライン状態</h2><div id="networkState"></div><p>オフライン中は共同採点を停止し、採点内容は端末内に保存します。接続回復時に自動同期します。</p><div id="offlineQueue" class="quality-muted">未同期データはありません。</div></div>
+</section>
+<section class="quality-grid">
+<div class="quality-card"><h2>二重採点・第三者確認</h2><p>採点結果を再確認キューへ登録します。二次採点が一致しない場合は第三者確認に進みます。</p><label for="reviewAnswerId">答案ID</label><input id="reviewAnswerId" placeholder="答案ID（UUID）"><label for="reviewLayoutBoxId">解答欄ID</label><input id="reviewLayoutBoxId" placeholder="解答欄ID（UUID）"><button id="createReviewBtn" class="quality-btn">二重採点へ登録</button><div id="reviewQueue"></div></div>
+<div class="quality-card"><h2>問題単位の一括得点調整</h2><label for="qualityQuestion">対象問題</label><select id="qualityQuestion"></select><label for="adjustReason">変更理由</label><textarea id="adjustReason" rows="2" placeholder="例：設問の正答条件に誤りがあったため"></textarea><div class="quality-actions"><button id="fullCreditBtn" class="quality-btn">全員を満点にする</button><button id="excludeBtn" class="quality-btn secondary">問題を採点対象外にする</button></div><div id="adjustResult" class="quality-muted"></div></div>
+</section>
+<section class="quality-card">
+<h2>データ保持・匿名化</h2>
+<p>答案画像は試験終了から2年、生徒個人情報は卒業日、匿名化済み統計は長期保管します。実行履歴を残し、答案・成績・統計を分離して扱います。</p>
+<div id="retentionPolicies"></div>
+<div class="quality-actions"><button id="retentionPreview" class="quality-btn secondary">削除・匿名化候補を確認</button></div>
+<div id="retentionPreviewResult" class="quality-muted"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="/js/config.js?v=20261116"></script><script src="/js/auth.js?v=20261126"></script>
+<script src="/js/teacher/operations-quality.js?v=20261214-v2"></script>
+<script src="/js/common-sidebar.js?v=20261214-quality"></script>
+</body></html>

@@ -1,0 +1,22 @@
+/* Shared compact management-console presentation */
+.admin-console-page{background:#f4f6f8;color:#263746}
+.admin-console-page .topbar{min-height:54px;height:54px;padding:0 22px;background:#263746}
+.admin-console-page .topbar .system-name{font-size:16px}
+.admin-console-page .topbar .topbar-space{flex:1}
+.admin-console-page .topbar #teacherName{display:none}
+.admin-console-page .topbar .logout-button{display:none}
+.admin-console-page .teacher-layout{display:block;min-height:calc(100vh - 54px)}
+.admin-console-page .teacher-layout>.sidebar{display:none!important}
+.admin-console-page .main-content{max-width:1240px;margin:0 auto;padding:28px 30px}
+.admin-console-page .page-header{display:flex;align-items:center;gap:12px;margin:0 0 22px;padding:0 0 16px;border-bottom:1px solid #dce3e9}
+.admin-console-page .page-header h1{font-size:22px;font-weight:700;color:#20384b}
+.admin-console-page .card{border:1px solid #dce3e9;border-radius:7px;box-shadow:0 1px 2px rgba(20,40,60,.025)}
+.admin-console-page .account-page{max-width:1240px;margin:0 auto;padding:28px 30px}
+.admin-console-page .account-page-heading{margin-bottom:22px}
+.admin-console-page .account-page-heading h1{font-size:22px}
+.admin-console-page .account-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.admin-console-page .account-panel{border-radius:7px;box-shadow:none}
+.admin-console-page .account-table th{background:#f3f6f8}
+.admin-console-page #appSidebarRoot{z-index:1000}
+.admin-console-page .admin-return-link{margin-left:14px}
+@media(max-width:700px){.admin-console-page .main-content,.admin-console-page .account-page{padding:18px 13px}.admin-console-page .account-metrics{grid-template-columns:1fr}}

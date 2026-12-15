@@ -304,8 +304,9 @@
   async function extractZipEntry(entry, context) {
     if (context.activeExtractions >= 2) {
       await new Promise(resolve => context.extractionQueue.push(resolve));
+    } else {
+      context.activeExtractions++;
     }
-    context.activeExtractions++;
     try {
       return await entry.async("blob");
     } finally {

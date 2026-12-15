@@ -58,7 +58,10 @@
       throw new Error("ファイルが空か、正しくありません。");
     }
     const ext = getExtension(file.name);
-    const head = new Uint8Array(await file.slice(0, Math.min(file.size, 1024)).arrayBuffer());
+    const headPart = file.slice(0, Math.min(file.size ?? file.byteLength, 1024));
+    const head = headPart instanceof Uint8Array
+      ? new Uint8Array(headPart.buffer, headPart.byteOffset, headPart.byteLength)
+      : new Uint8Array(await headPart.arrayBuffer());
     let valid = false;
     if (ext === "pdf") {
       const marker = [0x25, 0x50, 0x44, 0x46, 0x2d];
@@ -81,7 +84,10 @@
       valid = hasBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
     } else if (ext === "csv" || ext === "txt") {
       try {
-        const sample = await file.slice(0, Math.min(file.size, 65536)).arrayBuffer();
+        const samplePart = file.slice(0, Math.min(file.size ?? file.byteLength, 65536));
+        const sample = samplePart instanceof Uint8Array
+          ? new Uint8Array(samplePart.buffer, samplePart.byteOffset, samplePart.byteLength)
+          : new Uint8Array(await samplePart.arrayBuffer());
         let decoded;
         try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(sample); }
         catch { decoded = new TextDecoder("shift_jis", { fatal: true }).decode(sample); }

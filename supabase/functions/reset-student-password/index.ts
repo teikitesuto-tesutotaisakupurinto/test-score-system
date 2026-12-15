@@ -1,4 +1,4 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import "jsr:@supabase/functions-js@2.120.0/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 const APP_ORIGIN = "https://test-score-system.onrender.com";

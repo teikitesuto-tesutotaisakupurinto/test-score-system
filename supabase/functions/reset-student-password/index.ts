@@ -11,11 +11,11 @@ const corsHeaders = {
 
 function validateStrongPassword(password: string): string | null {
   if (password.length < 12 || password.length > 72) return "パスワードは12〜72文字で入力してください。";
-  if (/\\s/.test(password)) return "パスワードに空白は使用できません。";
+  if (/\s/.test(password)) return "パスワードに空白は使用できません。";
   if (!/[a-z]/.test(password)) return "小文字を1文字以上含めてください。";
   if (!/[A-Z]/.test(password)) return "大文字を1文字以上含めてください。";
   if (!/[0-9]/.test(password)) return "数字を1文字以上含めてください。";
-  if (!/[^A-Za-z0-9\\s]/.test(password)) return "記号を1文字以上含めてください。";
+  if (!/[^A-Za-z0-9\s]/.test(password)) return "記号を1文字以上含めてください。";
   return null;
 }
 

@@ -12,8 +12,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       const confirm = document.getElementById("confirmPassword").value;
       const message = document.getElementById("passwordMessage");
       const button = document.getElementById("savePassword");
-      if (password.length < 8) {
-        message.textContent = "パスワードは8文字以上で入力してください。";
+      const passwordPolicyError =
+        password.length < 12 || password.length > 72 ? "パスワードは12〜72文字で入力してください。" :
+        /\s/.test(password) ? "パスワードに空白は使用できません。" :
+        !/[a-z]/.test(password) ? "小文字を1文字以上含めてください。" :
+        !/[A-Z]/.test(password) ? "大文字を1文字以上含めてください。" :
+        !/[0-9]/.test(password) ? "数字を1文字以上含めてください。" :
+        !/[^A-Za-z0-9\s]/.test(password) ? "記号を1文字以上含めてください。" : "";
+      if (passwordPolicyError) {
+        message.textContent = passwordPolicyError;
         message.className = "error";
         return;
       }

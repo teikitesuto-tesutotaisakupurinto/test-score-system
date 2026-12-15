@@ -56,9 +56,13 @@ function handleAccountAction(event){
  document.getElementById("accountDialog").showModal();
 }
 function generateAccountPassword(){
- const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-";
- const bytes=crypto.getRandomValues(new Uint32Array(20));
- const password=Array.from(bytes,n=>alphabet[n%alphabet.length]).join("");
+ const groups=["ABCDEFGHJKLMNPQRSTUVWXYZ","abcdefghijkmnopqrstuvwxyz","23456789","!@#$%_-"];
+ const alphabet=groups.join("");
+ const bytes=crypto.getRandomValues(new Uint32Array(40));
+ const chars=groups.map((group,index)=>group[bytes[index]%group.length]);
+ for(let i=4;i<20;i++)chars.push(alphabet[bytes[i]%alphabet.length]);
+ for(let i=chars.length-1;i>0;i--){const j=bytes[20+(chars.length-1-i)]%(i+1);[chars[i],chars[j]]=[chars[j],chars[i]];}
+ const password=chars.join("");
  document.getElementById("accountPassword").value=password;
  document.getElementById("accountPasswordConfirm").value=password;
  document.getElementById("togglePasswordVisibility").checked=true;
@@ -68,7 +72,8 @@ async function submitAccountAction(event){
  event.preventDefault();
  const studentId=document.getElementById("dialogStudentId").value,password=document.getElementById("accountPassword").value,confirm=document.getElementById("accountPasswordConfirm").value;
  const message=document.getElementById("dialogMessage"),button=document.getElementById("submitAccount");
- if(password.length<8||password.length>72){setDialogMessage("パスワードは8〜72文字で入力してください。",true);return;}
+ const passwordPolicyError=password.length<12||password.length>72?"パスワードは12〜72文字で入力してください。":/\s/.test(password)?"パスワードに空白は使用できません。":!/[a-z]/.test(password)?"小文字を1文字以上含めてください。":!/[A-Z]/.test(password)?"大文字を1文字以上含めてください。":!/[0-9]/.test(password)?"数字を1文字以上含めてください。":!/[^A-Za-z0-9\s]/.test(password)?"記号を1文字以上含めてください。":"";
+ if(passwordPolicyError){setDialogMessage(passwordPolicyError,true);return;}
  if(password!==confirm){setDialogMessage("確認用パスワードが一致しません。",true);return;}
  if(!window.confirm(currentAction==="create"?"この生徒のログインアカウントを作成しますか？":"この生徒のパスワードを再設定しますか？"))return;
  button.disabled=true;button.textContent="処理中...";

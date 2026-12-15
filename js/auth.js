@@ -99,7 +99,7 @@ async function requireRole(requiredRole){
 async function login(email,password){
  clearAuthCache();
  const {data,error}=await getSupabaseClient().auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
- if(error)throw error;if(data?.session)await syncServerSession(data.session);if(data?.user)APP_AUTH_CACHE.userPromise=Promise.resolve(data.user);return data;
+ if(error)throw error;if(data?.user)APP_AUTH_CACHE.userPromise=Promise.resolve(data.user);return data;
 }
 let logoutInProgress=false;
 async function signOut(){

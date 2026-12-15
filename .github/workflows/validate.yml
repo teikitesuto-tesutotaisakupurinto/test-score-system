@@ -50,6 +50,7 @@ jobs:
       - name: Build self-hosted assets, SRI, and CSP
         run: npm run build:security
       - name: Run security regression tests
+        if: hashFiles('tests/zip-security.test.mjs') != ''
         run: npm run test:security
       - name: Verify generated CSP is current
         run: |

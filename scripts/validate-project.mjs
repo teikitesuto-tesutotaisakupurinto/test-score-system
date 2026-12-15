@@ -120,7 +120,8 @@ for (const file of checked.filter(file => file.endsWith(".html"))) {
 
 const upload = fs.readFileSync(path.join(root, "js/teacher/answer-upload.js"), "utf8");
 if (!/original_file_path:\s*originalPath/.test(upload) ||
-    !/\.storage\s*\.from\(["']test-files["']\)\s*\.upload\(originalPath,\s*file/s.test(upload)) {
+    !/uploadOriginalSource\(file,\s*testId\)/.test(upload) ||
+    !/DB\.storage\.from\(["']test-files["']\)\.upload\(path,\s*blob/s.test(upload)) {
   failures.push("Answer upload must store the original file and persist its Storage path.");
 }
 
@@ -129,9 +130,11 @@ if (!/\.in\(\s*["']layout_box_id["']\s*,\s*boxChunk\s*\)/s.test(publish) ||
     !/\.from\(\s*["']canonical_answer_scores["']\s*\)/s.test(publish)) {
   failures.push("Publication readiness must count only registered answer boxes from the canonical score view.");
 }
-if (!/const latestByStudent = new Map\(\)/.test(publish) ||
-    !/targetAnswers\.map\(answer => answer\.id\)/.test(publish) ||
-    !/role === "answer"[\s\S]*?excludedLabels\.has\(label\)/.test(publish)) {
+if (!/const latestByStudentSubject = new Map\(\)/.test(publish) ||
+    !/latestByStudentSubject\.values\(\)/.test(publish) ||
+    !/expected\.map\(item => item\.answer\.id\)/.test(publish) ||
+    !/const excluded = new Set\(/.test(publish) ||
+    !/!excluded\.has\(String\(box\.label/.test(publish)) {
   failures.push("Publication readiness must use the latest answer per student and the same answer-box exclusions as marking.");
 }
 if (/\.in\(\s*["']status["']/.test(publish)) {
@@ -155,7 +158,7 @@ const answerCardSource = marking.slice(
   marking.indexOf("/* =========================================================", marking.indexOf("async function createAnswerCard") + 1)
 );
 if (/student\?\.name|student\?\.student_no|studentsById\.get\(answer\.student_id\)/.test(answerCardSource) ||
-    !/label\.textContent\s*=\s*`答案/.test(answerCardSource)) {
+    !/answerNumberLabel\.textContent\s*=\s*`答案/.test(answerCardSource)) {
   failures.push("Anonymous marking cards must display only an answer number, not student identity.");
 }
 const answerProcessing = fs.readFileSync(path.join(root, "js/teacher/answer-processing.js"), "utf8");
@@ -227,10 +230,13 @@ if (!teacherSummary.includes('"canonical_answer_scores"') ||
     !publish.includes('"canonical_answer_scores"')) {
   failures.push("Teacher summary, publication readiness, and student result screens must read from the same canonical score view.");
 }
-for (const [name, source] of [["teacher summary", teacherSummary], ["student result", studentResult]]) {
-  if (!/\(role \|\| ["']answer["']\) === ["']answer["'][\s\S]*?excluded\.has\(label\)|\(role \|\| ["']answer["']\) === ["']answer["'][\s\S]*?\["QR", ["']氏名["'], ["']小計["'], ["']合計["']\]/.test(source)) {
-    failures.push(name + " must exclude reserved labels even when box_role is explicitly answer.");
-  }
+if (!/const excluded =\s*new Set\(/.test(teacherSummary) ||
+    !/!excluded\.has\(label\)/.test(teacherSummary)) {
+  failures.push("Teacher summary must exclude reserved labels even when box_role is explicitly answer.");
+}
+if (!studentResult.includes("const reservedAnswerLabels = new Set(") ||
+    !studentResult.includes("reservedAnswerLabels.has(label)")) {
+  failures.push("Student result must exclude reserved labels from answer boxes while retaining subtotal and total roles.");
 }
 
 if (!fs.existsSync(atomicMigrationPath)) {

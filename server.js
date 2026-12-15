@@ -36,7 +36,7 @@ const SESSION_BRIDGE_RATE = new Map();
 function isSameOriginRequest(req) {
  const origin = req.headers.origin;
  const host = req.headers.host;
- const forwardedProto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
+ const forwardedProto = String(req.headers["x-forwarded-proto"] || (secureRequest(req) ? "https" : "http")).split(",")[0].trim();
  if (!origin || !host) return false;
  try {
   const parsed = new URL(origin);

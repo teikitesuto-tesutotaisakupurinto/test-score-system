@@ -8,7 +8,19 @@ import JSZip from "jszip";
 globalThis.window = { JSZip };
 const parserSource = await readFile(new URL("../js/lib/file-parser.js", import.meta.url), "utf8");
 vm.runInThisContext(parserSource, { filename: "js/lib/file-parser.js" });
-const { parseZip } = globalThis.window.TEST_SCORE_FILES;
+
+const { parseZip, validateFileSignature } = globalThis.window.TEST_SCORE_FILES;
+
+test("rejects file extension spoofing", async () => {
+  const fakePdf = new File(["this is not a PDF"], "spoofed.pdf", { type: "application/pdf" });
+  await assert.rejects(() => validateFileSignature(fakePdf), /拡張子とファイルの実際の形式が一致しません/);
+});
+
+test("accepts a real PNG signature", async () => {
+  const pngHeader = new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+  const file = new File([pngHeader], "valid.png", { type: "image/png" });
+  assert.equal(await validateFileSignature(file), true);
+});
 
 async function archive(entries, options = {}) {
   const zip = new JSZip();

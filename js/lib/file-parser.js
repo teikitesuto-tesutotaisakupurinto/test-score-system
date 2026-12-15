@@ -49,6 +49,55 @@
   function isOffice(filename) { return OFFICE_EXTENSIONS.includes(getExtension(filename)); }
   function isSupported(filename) { return isImage(filename) || isPdf(filename) || isZip(filename) || isOffice(filename); }
 
+  function hasBytes(bytes, signature, offset = 0) {
+    return signature.every((value, index) => bytes[offset + index] === value);
+  }
+
+  async function validateFileSignature(file) {
+    if (!file || !file.name || !Number.isFinite(file.size) || file.size <= 0) {
+      throw new Error("ファイルが空か、正しくありません。");
+    }
+    const ext = getExtension(file.name);
+    const headPart = file.slice(0, Math.min(file.size ?? file.byteLength, 1024));
+    const head = headPart instanceof Uint8Array
+      ? new Uint8Array(headPart.buffer, headPart.byteOffset, headPart.byteLength)
+      : new Uint8Array(await headPart.arrayBuffer());
+    let valid = false;
+    if (ext === "pdf") {
+      const marker = [0x25, 0x50, 0x44, 0x46, 0x2d];
+      outer: for (let i = 0; i <= Math.min(head.length - marker.length, 1024 - marker.length); i++) {
+        if (hasBytes(head, marker, i)) { valid = true; break outer; }
+      }
+    } else if (ext === "jpg" || ext === "jpeg") {
+      valid = hasBytes(head, [0xff, 0xd8, 0xff]);
+    } else if (ext === "png") {
+      valid = hasBytes(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    } else if (ext === "webp") {
+      valid = hasBytes(head, [0x52, 0x49, 0x46, 0x46]) && hasBytes(head, [0x57, 0x45, 0x42, 0x50], 8);
+    } else if (ext === "gif") {
+      valid = hasBytes(head, [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) || hasBytes(head, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+    } else if (ext === "bmp") {
+      valid = hasBytes(head, [0x42, 0x4d]);
+    } else if (["zip", "docx", "xlsx", "pptx"].includes(ext)) {
+      valid = hasBytes(head, [0x50, 0x4b, 0x03, 0x04]) || hasBytes(head, [0x50, 0x4b, 0x05, 0x06]) || hasBytes(head, [0x50, 0x4b, 0x07, 0x08]);
+    } else if (ext === "xls") {
+      valid = hasBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    } else if (ext === "csv" || ext === "txt") {
+      try {
+        const samplePart = file.slice(0, Math.min(file.size ?? file.byteLength, 65536));
+        const sample = samplePart instanceof Uint8Array
+          ? new Uint8Array(samplePart.buffer, samplePart.byteOffset, samplePart.byteLength)
+          : new Uint8Array(await samplePart.arrayBuffer());
+        let decoded;
+        try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(sample); }
+        catch { decoded = new TextDecoder("shift_jis", { fatal: true }).decode(sample); }
+        valid = !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(decoded);
+      } catch { valid = false; }
+    }
+    if (!valid) throw new Error("拡張子とファイルの実際の形式が一致しません。正しい形式のファイルを選択してください。");
+    return true;
+  }
+
   async function parseImage(file) {
     const image = await loadImage(file);
     const corrected = await autoDeskew(image);
@@ -122,8 +171,39 @@
     return { angle, blob, width: outWidth, height: outHeight };
   }
 
+  async function validateOfficeArchive(file) {
+    await ensureLibrary("JSZip", LIBRARY_URLS.JSZip);
+    const zip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });
+    const entries = Object.entries(zip.files).filter(([, entry]) => !entry.dir);
+    if (!entries.length || entries.length > 500) throw new Error("Officeファイル内の項目数が上限を超えています。");
+    let totalBytes = 0;
+    for (const [path, entry] of entries) {
+      const originalPath = String(entry.unsafeOriginalName || path);
+      const normalized = originalPath.replace(/\\/g, "/");
+      if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
+          normalized.split("/").some(part => part === "." || part === "..") ||
+          /[\x00\r\n]/.test(originalPath)) {
+        throw new Error("Officeファイル内に危険なパスがあります。");
+      }
+      const uncompressedSize = Number(entry._data?.uncompressedSize);
+      const compressedSize = Number(entry._data?.compressedSize);
+      if (!Number.isSafeInteger(uncompressedSize) || uncompressedSize < 0 ||
+          !Number.isSafeInteger(compressedSize) || compressedSize < 0 ||
+          uncompressedSize > 120 * 1024 * 1024 ||
+          (uncompressedSize > 0 && (compressedSize === 0 || uncompressedSize / compressedSize > 200))) {
+        throw new Error("Officeファイル内にサイズまたは圧縮率が異常な項目があります。");
+      }
+      totalBytes += uncompressedSize;
+      if (!Number.isSafeInteger(totalBytes) || totalBytes > 500 * 1024 * 1024) {
+        throw new Error("Officeファイルの展開予定サイズが500MBを超えています。");
+      }
+    }
+    return true;
+  }
+
   async function parseOffice(file) {
     const ext = getExtension(file.name);
+    if (["docx", "xlsx", "pptx"].includes(ext)) await validateOfficeArchive(file);
     if (ext === "docx") {
       await Promise.all([
         ensureLibrary("mammoth", LIBRARY_URLS.mammoth),
@@ -229,15 +309,43 @@
     return pages;
   }
 
+  async function extractZipEntry(entry, context) {
+    if (context.activeExtractions >= 2) {
+      await new Promise(resolve => context.extractionQueue.push(resolve));
+    } else {
+      context.activeExtractions++;
+    }
+    try {
+      return await entry.async("blob");
+    } finally {
+      context.activeExtractions--;
+      const next = context.extractionQueue.shift();
+      if (next) {
+        context.activeExtractions++;
+        next();
+      }
+    }
+  }
+
   async function parseZip(file, depth = 0, context = null, parentPath = "") {
+    await validateFileSignature(file);
     await ensureLibrary("JSZip", LIBRARY_URLS.JSZip);
     if (depth > 4) throw new Error("ZIPの入れ子が深すぎます（最大5階層）。");
-    context = context || { files: 0, totalBytes: 0 };
+    context = context || { files: 0, totalBytes: 0, activeExtractions: 0, extractionQueue: [] };
+    context.activeExtractions = Number(context.activeExtractions) || 0;
+    context.extractionQueue = context.extractionQueue || [];
     const zip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });
     const entries = Object.entries(zip.files)
       .filter(([path, entry]) => {
         if (entry.dir) return false;
-        const normalized = path;
+        const originalPath = String(entry.unsafeOriginalName || path);
+        const normalized = originalPath.replace(/\\/g, "/");
+        const segments = normalized.split("/");
+        if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
+            segments.some(segment => segment === "." || segment === "..") ||
+            /[\x00\r\n]/.test(originalPath)) {
+          throw new Error("ZIP内に危険なファイルパスがあります。");
+        }
         const base = normalized.split("/").pop();
         return base && base !== ".DS_Store" && base !== "Thumbs.db" &&
           !normalized.split("/").includes("__MACOSX") &&
@@ -248,6 +356,36 @@
     if (!entries.length) throw new Error("ZIP内に読み取れるファイルがありません。");
     const result = [];
     const unsupported = [];
+    const MAX_ZIP_FILES = 500;
+    const MAX_ZIP_TOTAL_BYTES = 500 * 1024 * 1024;
+    const MAX_ZIP_ENTRY_BYTES = 120 * 1024 * 1024;
+    const MAX_COMPRESSION_RATIO = 200;
+    if (context.files + entries.length > MAX_ZIP_FILES) {
+      throw new Error("ZIP内のファイル数が500件を超えています。分割してアップロードしてください。");
+    }
+    let reservedBytes = 0;
+    for (const [entryPath, entry] of entries) {
+      const metadata = entry._data;
+      const uncompressedSize = Number(metadata?.uncompressedSize);
+      const compressedSize = Number(metadata?.compressedSize);
+      if (!Number.isSafeInteger(uncompressedSize) || uncompressedSize < 0 ||
+          !Number.isSafeInteger(compressedSize) || compressedSize < 0) {
+        throw new Error("ZIP内ファイルのサイズ情報を安全に確認できません。");
+      }
+      if (uncompressedSize > MAX_ZIP_ENTRY_BYTES) {
+        throw new Error("ZIP内に120MBを超えるファイルがあります。");
+      }
+      if (uncompressedSize > 0 &&
+          (compressedSize === 0 || uncompressedSize / compressedSize > MAX_COMPRESSION_RATIO)) {
+        throw new Error("ZIP内に圧縮率が異常なファイルがあります。安全のため処理を中止しました。");
+      }
+      reservedBytes += uncompressedSize;
+      if (!Number.isSafeInteger(reservedBytes) || context.totalBytes + reservedBytes > MAX_ZIP_TOTAL_BYTES) {
+        throw new Error("ZIP展開予定の合計サイズが500MBを超えています。");
+      }
+    }
+    context.files += entries.length;
+    context.totalBytes += reservedBytes;
 
     const parsedEntries = new Array(entries.length);
     let entryCursor = 0;
@@ -255,13 +393,12 @@
       while (entryCursor < entries.length) {
         const index = entryCursor++;
         const [entryPath, entry] = entries[index];
-        context.files += 1;
-        if (context.files > 500) throw new Error("ZIP内のファイル数が500件を超えています。分割してアップロードしてください。");
         const fullPath = parentPath ? parentPath + "/" + entryPath : entryPath;
         const filename = entryPath.split("/").pop();
-        const blob = await entry.async("blob");
-        context.totalBytes += blob.size;
-        if (context.totalBytes > 500 * 1024 * 1024) throw new Error("ZIP展開後の合計サイズが500MBを超えています。");
+        const blob = await extractZipEntry(entry, context);
+        if (blob.size !== Number(entry._data?.uncompressedSize)) {
+          throw new Error("ZIP内ファイルの展開サイズが事前情報と一致しません。");
+        }
         const nestedFile = new File([blob], filename, { type: blob.type || mimeTypeForName(filename), lastModified: file.lastModified || Date.now() });
         if (isZip(filename)) {
           parsedEntries[index] = { pages: await parseZip(nestedFile, depth + 1, context, fullPath), unsupported: [] };
@@ -273,7 +410,7 @@
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(4, entries.length) }, parseEntryWorker));
+    await Promise.all(Array.from({ length: Math.min(2, entries.length) }, parseEntryWorker));
     let pageNumber = 0;
     for (const item of parsedEntries) {
       unsupported.push(...item.unsupported);
@@ -315,6 +452,7 @@
   async function parseFile(file) {
     if (!file) throw new Error("ファイルが指定されていません。");
     if (isZip(file.name)) return parseZip(file);
+    await validateFileSignature(file);
     if (isPdf(file.name)) return parsePdf(file);
     if (isImage(file.name)) return parseImage(file);
     if (isOffice(file.name)) return parseOffice(file);
@@ -384,5 +522,5 @@
     return String(filename || "").replace(/[^a-zA-Z0-9._-]/g, "_");
   }
 
-  window.TEST_SCORE_FILES = { parseFile, parseImage, parsePdf, parseZip, parseOffice, isImage, isPdf, isZip, isOffice, isSupported, getExtension, sanitizeFileName };
+  window.TEST_SCORE_FILES = { parseFile, parseImage, parsePdf, parseZip, parseOffice, validateFileSignature, isImage, isPdf, isZip, isOffice, isSupported, getExtension, sanitizeFileName };
 })();

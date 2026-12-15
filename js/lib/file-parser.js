@@ -82,7 +82,9 @@
     } else if (ext === "csv" || ext === "txt") {
       try {
         const sample = await file.slice(0, Math.min(file.size, 65536)).arrayBuffer();
-        const decoded = new TextDecoder("utf-8", { fatal: true }).decode(sample);
+        let decoded;
+        try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(sample); }
+        catch { decoded = new TextDecoder("shift_jis", { fatal: true }).decode(sample); }
         valid = !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(decoded);
       } catch { valid = false; }
     }

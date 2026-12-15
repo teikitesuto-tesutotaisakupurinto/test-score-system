@@ -1,4 +1,6 @@
 "use strict";
+if(window.__TEST_SCORE_SECURITY_DIAGNOSTICS_STARTED__)return;
+ window.__TEST_SCORE_SECURITY_DIAGNOSTICS_STARTED__=true;
 (function(){
  const $=id=>document.getElementById(id);
  const results=$("results"),button=$("run-tests"),passCount=$("pass-count"),issueCount=$("issue-count"),overall=$("overall");

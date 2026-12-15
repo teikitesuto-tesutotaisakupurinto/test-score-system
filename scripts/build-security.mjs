@@ -170,8 +170,16 @@ for (const sourceHtml of htmlFiles) {
   if (/https?:\/\/(?:cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|cdn\.sheetjs\.com)/i.test(html)) failures.push("External CDN reference remains in HTML: " + rel);
 
   const inlineHashes = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
-    if (/\bsrc\s*=/i.test(m[1]) || !m[2].trim()) continue;
+  const inlineStyleHashes = [];
+  const styleAttributeHashes = [];
+  for (const m of html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style\\s*>/gi)) {
+    if (m[1].trim()) inlineStyleHashes.push(sha(m[1], "sha256"));
+  }
+  for (const m of html.matchAll(/\\sstyle\\s*=\\s*(["'])([\\s\\S]*?)\\1/gi)) {
+    styleAttributeHashes.push(sha(decodeEntities(m[2]), "sha256"));
+  }
+  for (const m of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)) {
+    if (/\\bsrc\\s*=/i.test(m[1]) || !m[2].trim()) continue;
     if (m[2].includes("__TEST_SCORE_VENDOR_INTEGRITY__")) continue;
     inlineHashes.push(sha(m[2], "sha256"));
   }
@@ -179,7 +187,8 @@ for (const sourceHtml of htmlFiles) {
     "default-src 'self'",
     "script-src 'self' " + [...inlineHashes, vendorScriptHash].map(x => "'sha256-" + x + "'").join(" "),
     "script-src-attr " + (handlers.length ? ["'unsafe-hashes'", ...handlers.map(x => "'sha256-" + x + "'")].join(" ") : "'none'"),
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "style-src 'self' https://fonts.googleapis.com " + inlineStyleHashes.map(x => "'sha256-" + x + "'").join(" "),
+    "style-src-attr " + (styleAttributeHashes.length ? ["'unsafe-hashes'", ...styleAttributeHashes.map(x => "'sha256-" + x + "'")].join(" ") : "'none'"),
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + SUPABASE_ORIGIN,
     "connect-src 'self' " + SUPABASE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",

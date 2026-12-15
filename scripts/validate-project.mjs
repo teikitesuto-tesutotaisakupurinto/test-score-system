@@ -33,7 +33,8 @@ for (const file of checked.filter(file => file.endsWith(".html"))) {
     const target = clean.startsWith("/")
       ? path.join(root, clean.slice(1))
       : path.resolve(path.dirname(file), clean);
-    if (!fs.existsSync(target)) {
+    const generatedVendorScripts = new Set(["/vendor/supabase-js-2.120.0.js"]);
+    if (!fs.existsSync(target) && !generatedVendorScripts.has(clean)) {
       failures.push(`Missing script: ${path.relative(root, file)} -> ${src}`);
     }
   }
@@ -308,7 +309,7 @@ const browserSdkVersion = "@supabase/supabase-js@2.120.0";
 for (const file of checked.filter(file => file.endsWith(".html"))) {
   const html = fs.readFileSync(file, "utf8");
   for (const match of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']*supabase-js[^"']*)["'][^>]*>/gi)) {
-    if (!match[1].includes(browserSdkVersion)) {
+    if (!match[1].includes(browserSdkVersion) && match[1] !== "/vendor/supabase-js-2.120.0.js") {
       failures.push(`Supabase browser SDK must be pinned to ${browserSdkVersion}: ${path.relative(root, file)} -> ${match[1]}`);
     }
   }

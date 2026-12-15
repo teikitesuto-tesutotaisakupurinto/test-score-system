@@ -14,7 +14,7 @@ const assets = [
   ["exceljs", "dist/exceljs.min.js", "exceljs-4.4.0.js"],
   ["pdf-lib", "dist/pdf-lib.min.js", "pdf-lib-1.17.1.js"],
   ["@pdf-lib/fontkit", "dist/fontkit.umd.min.js", "fontkit-1.1.1.js"],
-  ["mammoth", "mammoth.browser.min.js", "mammoth-1.8.0.js"],
+  ["mammoth", "mammoth.browser.min.js", "mammoth-1.13.1.js"],
   ["html2canvas", "dist/html2canvas.min.js", "html2canvas-1.4.1.js"],
   ["xlsx", "dist/xlsx.full.min.js", "xlsx-0.20.3.js"]
 ];
@@ -58,7 +58,7 @@ function getExternalAsset(src) {
     [/\/npm\/exceljs@4\.4\.0\/dist\/exceljs\.min\.js$/, "exceljs-4.4.0.js"],
     [/\/npm\/pdf-lib@1\.17\.1\/dist\/pdf-lib\.min\.js$/, "pdf-lib-1.17.1.js"],
     [/\/npm\/@pdf-lib\/fontkit@1\.1\.1\/dist\/fontkit\.umd\.min\.js$/, "fontkit-1.1.1.js"],
-    [/\/npm\/mammoth@1\.8\.0\/mammoth\.browser\.min\.js$/, "mammoth-1.8.0.js"],
+    [/\/npm\/mammoth@1\.8\.0\/mammoth\.browser\.min\.js$/, "mammoth-1.13.1.js"],
     [/\/npm\/html2canvas@1\.4\.1\/dist\/html2canvas\.min\.js$/, "html2canvas-1.4.1.js"],
     [/\/xlsx-0\.20\.3\/package\/dist\/xlsx\.full\.min\.js$/, "xlsx-0.20.3.js"]
   ];
@@ -130,7 +130,7 @@ if (!fs.existsSync(parserPath)) throw new Error("Missing shared file parser.");
 let parser = fs.readFileSync(parserPath, "utf8");
 parser = parser
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/jszip@3\.10\.1\/dist\/jszip\.min\.js/g, "/vendor/jszip-3.10.1.js")
-  .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/mammoth@1\.8\.0\/mammoth\.browser\.min\.js/g, "/vendor/mammoth-1.8.0.js")
+  .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/mammoth@1\.8\.0\/mammoth\.browser\.min\.js/g, "/vendor/mammoth-1.13.1.js")
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/xlsx@0\.18\.5\/dist\/xlsx\.full\.min\.js/g, "/vendor/xlsx-0.20.3.js")
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/html2canvas@1\.4\.1\/dist\/html2canvas\.min\.js/g, "/vendor/html2canvas-1.4.1.js");
 fs.writeFileSync(parserPath, parser);

@@ -123,7 +123,7 @@ for (const [packageName, file, target] of assets) {
   writeVendor(path.join(ROOT, "node_modules", packageName, file), target);
 }
 const pdfjsDir = path.join(ROOT, "node_modules", "pdfjs-dist", "build");
-for (const name of ["pdf.mjs", "pdf.worker.mjs"]) writeVendor(path.join(pdfjsDir, name), "pdfjs-4.10.38-" + name);
+for (const name of ["pdf.mjs", "pdf.worker.mjs"]) writeVendor(path.join(pdfjsDir, name), "pdfjs-6.5.438-" + name);
 
 const parserPath = path.join(OUT, "js/lib/file-parser.js");
 if (!fs.existsSync(parserPath)) throw new Error("Missing shared file parser.");
@@ -137,8 +137,8 @@ fs.writeFileSync(parserPath, parser);
 const pdfLoaderPath = path.join(OUT, "js/lib/pdf-loader.js");
 if (!fs.existsSync(pdfLoaderPath)) throw new Error("Missing PDF loader.");
 let pdfLoader = fs.readFileSync(pdfLoaderPath, "utf8")
-  .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@4\.10\.38\/build\/pdf\.mjs/g, "/vendor/pdfjs-4.10.38-pdf.mjs")
-  .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@4\.10\.38\/build\/pdf\.worker\.mjs/g, "/vendor/pdfjs-4.10.38-pdf.worker.mjs");
+  .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@4\.10\.38\/build\/pdf\.mjs/g, "/vendor/pdfjs-6.5.438-pdf.mjs")
+  .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@4\.10\.38\/build\/pdf\.worker\.mjs/g, "/vendor/pdfjs-6.5.438-pdf.worker.mjs");
 fs.writeFileSync(pdfLoaderPath, pdfLoader);
 
 const vendorScript = "window.__TEST_SCORE_VENDOR_INTEGRITY__=" + JSON.stringify(integrityMap) + ";";

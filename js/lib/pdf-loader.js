@@ -12,15 +12,15 @@
 
 
   const PDFJS_VERSION =
-    "4.10.38";
+    "6.5.438";
 
 
   const PDFJS_URL =
-    `/vendor/pdfjs-4.10.38-pdf.mjs`;
+    `/vendor/pdfjs-6.5.438-pdf.mjs`;
 
 
   const PDFJS_WORKER_URL =
-    `/vendor/pdfjs-4.10.38-pdf.worker.mjs`;
+    `/vendor/pdfjs-6.5.438-pdf.worker.mjs`;
 
 
   let loadingPromise =

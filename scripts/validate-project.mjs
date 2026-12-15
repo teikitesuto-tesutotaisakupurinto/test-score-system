@@ -137,7 +137,9 @@ if (!/const latestByStudentSubject = new Map\(\)/.test(publish) ||
     !/!excluded\.has\(String\(box\.label/.test(publish)) {
   failures.push("Publication readiness must use the latest answer per student and the same answer-box exclusions as marking.");
 }
-if (/\.in\(\s*["']status["']/.test(publish)) {
+const latestAnswerSelection = publish.indexOf("const latest = [...latestByStudentSubject.values()]");
+const answerStatusFilter = publish.indexOf("const notFinal = latest.filter(answer => answer.status");
+if (latestAnswerSelection < 0 || answerStatusFilter < latestAnswerSelection) {
   failures.push("Publication readiness must select the latest linked answer before filtering by answer status.");
 }
 

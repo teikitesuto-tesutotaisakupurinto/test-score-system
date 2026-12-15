@@ -24,9 +24,9 @@ const htmlFiles = walk(output);
 if (!htmlFiles.length) throw new Error("Security build output contains no HTML pages.");
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, "utf8");
-  const match = html.match(/<meta\s+http-equiv=["']Content-Security-Policy["']\s+content=["']([^"']*)["'][^>]*>/i);
+  const match = html.match(/<meta\s+http-equiv=(["'])Content-Security-Policy\1\s+content=(["'])(.*?)\2[^>]*>/i);
   if (!match) { failures.push("Missing page CSP: " + path.relative(output, file)); continue; }
-  const policy = decode(match[1]);
+  const policy = decode(match[3]);
   const script = policy.match(/(?:^|; )script-src\s+([^;]+)/);
   const attrs = policy.match(/(?:^|; )script-src-attr\s+([^;]+)/);
   if (!script || !attrs || /'unsafe-inline'/.test(script?.[1] || "") || /'unsafe-inline'/.test(attrs?.[1] || "")) {

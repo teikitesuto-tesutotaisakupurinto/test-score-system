@@ -27,12 +27,6 @@ function getSupabaseClient(){
  if(!client||!client.auth||typeof client.from!=="function")throw new Error("共通Supabase Clientがありません。Supabase SDKと /js/config.js を auth.js より先に読み込んでください。");
  window.__APP_SUPABASE_CLIENT__=client;window.supabaseClient=client;window.SB=client;return client;
 }
-async function syncServerSession(session){
- if(!session?.access_token||!session?.refresh_token)return false;
- const response=await fetch("/auth/session",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_token:session.access_token,refresh_token:session.refresh_token,expires_in:session.expires_in||3600})});
- if(!response.ok)throw new Error("サーバー側のログインセッションを確立できませんでした。再度ログインしてください。");
- return true;
-}
 async function getSession(){const {data,error}=await getSupabaseClient().auth.getSession();if(error)throw error;return data?.session||null;}
 async function getCurrentUser(){
  if(!APP_AUTH_CACHE.userPromise)APP_AUTH_CACHE.userPromise=(async()=>{const session=await getSession();return session?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
@@ -110,10 +104,10 @@ async function login(email,password){
 let logoutInProgress=false;
 async function signOut(){
  if(logoutInProgress)return;logoutInProgress=true;const client=getSupabaseClient();
- try{await fetch("/auth/session",{method:"DELETE",credentials:"same-origin"}).catch(()=>{});const {error}=await client.auth.signOut({scope:"global"});if(error){console.warn("Global sign out failed; clearing this device session.",error);const local=await client.auth.signOut({scope:"local"});if(local.error)console.error("Local sign out failed:",local.error);}}
+ try{const {error}=await client.auth.signOut({scope:"global"});if(error){console.warn("Global sign out failed; clearing this device session.",error);const local=await client.auth.signOut({scope:"local"});if(local.error)console.error("Local sign out failed:",local.error);}}
  catch(error){console.error("signOut:",error);try{await client.auth.signOut({scope:"local"});}catch(localError){console.error("Local sign out failed:",localError);}}
  finally{clearAuthCache();location.replace("/login?logged_out=1");}
 }
 async function logout(){return signOut();}
-try{const client=getSupabaseClient();client.auth.onAuthStateChange((event,session)=>{if(session&&["SIGNED_IN","TOKEN_REFRESHED"].includes(event)){queueMicrotask(()=>syncServerSession(session).catch(error=>console.error("Server session sync failed:",error)));}else if(event==="SIGNED_OUT"){queueMicrotask(()=>fetch("/auth/session",{method:"DELETE",credentials:"same-origin"}).catch(()=>{}));}});}catch(error){console.error("Server session bridge initialization failed:",error);}
-window.syncServerSession=syncServerSession;window.getSession=getSession;window.getCurrentUser=getCurrentUser;window.getProfile=getProfile;window.getStudentForUser=getStudentForUser;window.requireStudent=requireStudent;window.requireRole=requireRole;window.login=login;window.goByRole=goByRole;window.redirectAfterLogin=redirectAfterLogin;window.signOut=signOut;window.logout=logout;window.clearAuthCache=clearAuthCache;window.renderAccessDenied=renderAccessDenied;
+
+window.getSession=getSession;window.getCurrentUser=getCurrentUser;window.getProfile=getProfile;window.getStudentForUser=getStudentForUser;window.requireStudent=requireStudent;window.requireRole=requireRole;window.login=login;window.goByRole=goByRole;window.redirectAfterLogin=redirectAfterLogin;window.signOut=signOut;window.logout=logout;window.clearAuthCache=clearAuthCache;window.renderAccessDenied=renderAccessDenied;

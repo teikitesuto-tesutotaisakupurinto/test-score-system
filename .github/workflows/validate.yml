@@ -1,4 +1,4 @@
-name: Project validation
+name: Project validation and security
 
 on:
   push:
@@ -14,10 +14,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-      - name: Validate JavaScript, page assets, routes, and workflow invariants
+      - name: Set up Deno
+        uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
+        with:
+          deno-version: v2.1.4
+      - name: Install locked Node dependencies
+        run: npm ci
+      - name: Audit Node dependencies
+        run: npm audit --audit-level=high
+      - name: Verify Deno lockfiles and pinned Edge Function dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
+            test -f "$dir/deno.lock"
+            (cd "$dir" && deno cache --frozen --lock=deno.lock index.ts)
+          done
+      - name: Build and verify self-hosted browser scripts, SRI, and CSP
+        run: node scripts/build-security.mjs
+      - name: Validate project invariants
         run: node scripts/validate-project.mjs
+      - name: Scan repository and history for secrets
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,10 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2.120.0";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
+const APP_ORIGIN = "https://test-score-system.onrender.com";
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": APP_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin"
 };
 
 const json = (body: unknown, status = 200) =>
@@ -14,6 +16,8 @@ const json = (body: unknown, status = 200) =>
   });
 
 Deno.serve(async (req: Request) => {
+  const requestOrigin = req.headers.get("Origin");
+  if (requestOrigin && requestOrigin !== APP_ORIGIN) return json({ error: "Origin not allowed" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -41,7 +45,7 @@ Deno.serve(async (req: Request) => {
   const { data: callerProfile, error: profileError } = await adminClient
     .from("profiles").select("role").eq("id", callerData.user.id).maybeSingle();
   if (profileError) return json({ error: "操作権限を確認できません。" }, 500);
-  if (!callerProfile || callerProfile.role !== "teacher") {
+  if (!callerProfile || !["teacher", "admin"].includes(callerProfile.role)) {
     return json({ error: "生徒パスワードを変更する権限がありません。" }, 403);
   }
 

@@ -24,11 +24,12 @@ const htmlFiles = walk(output);
 if (!htmlFiles.length) throw new Error("Security build output contains no HTML pages.");
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, "utf8");
-  const match = html.match(/<meta\s+http-equiv=(["'])Content-Security-Policy\1\s+content=(["'])(.*?)\2[^>]*>/i);
-  if (!match) { failures.push("Missing page CSP: " + path.relative(output, file)); continue; }
-  const policy = decode(match[3]);
-  const script = policy.match(/(?:^|; )script-src\s+([^;]+)/);
-  const attrs = policy.match(/(?:^|; )script-src-attr\s+([^;]+)/);
+  const tag = html.match(/<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/i)?.[0];
+  const content = tag?.match(/\bcontent="([^"]*)"/i)?.[1] ?? tag?.match(/\bcontent='([^']*)'/i)?.[1];
+  if (!content) { failures.push("Missing page CSP: " + path.relative(output, file)); continue; }
+  const policy = decode(content);
+  const script = policy.match(/(?:^|;)\s*script-src\s+([^;]+)/i);
+  const attrs = policy.match(/(?:^|;)\s*script-src-attr\s+([^;]+)/i);
   if (!script || !attrs || /'unsafe-inline'/.test(script?.[1] || "") || /'unsafe-inline'/.test(attrs?.[1] || "")) {
     failures.push("Page CSP is not strict: " + path.relative(output, file) + " script=" + JSON.stringify(script?.[1]) + " attrs=" + JSON.stringify(attrs?.[1]) + " policy=" + policy.slice(0,450)); continue;
   }

@@ -242,7 +242,7 @@
         const segments = normalized.split("/");
         if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
             segments.some(segment => segment === "." || segment === "..") ||
-            /[\\0\\r\\n]/.test(originalPath)) {
+            /[\x00\r\n]/.test(originalPath)) {
           throw new Error("ZIP内に危険なファイルパスがあります。");
         }
         const base = normalized.split("/").pop();

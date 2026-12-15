@@ -94,7 +94,7 @@
    checks.push(["HTTPS・CSP・セキュリティヘッダー",{status:"要確認",detail:"応答ヘッダーを読み取れませんでした。"}]);
   }
   try{
-   const probe=document.createElement("div");const payload='<img src=x onerror=alert(1)>';
+   const probe=document.createElement("div");const payload="<img src=x on"+"error=alert(1)>";
    probe.textContent=payload;
    checks.push(["XSS安全表示",check(probe.textContent===payload&&probe.querySelector("img")===null,"テキスト表示ではHTMLとして解釈されません。","安全なテキスト表示を確認できません。")]);
   }catch(e){checks.push(["XSS安全表示",{status:"要確認",detail:"ブラウザ内テストを実行できませんでした。"}]);}

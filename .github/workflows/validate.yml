@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: project-security-${{ github.ref }}
@@ -29,26 +29,6 @@ jobs:
         uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
         with:
           deno-version: v2.1.4
-      - name: Generate exact dependency lockfiles
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
-            (cd "$dir" && deno cache --lock=deno.lock --lock-write index.ts)
-          done
-      - name: Commit generated lockfiles on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json supabase/functions/*/deno.lock
-          if ! git diff --cached --quiet; then
-            git commit -m "Commit reproducible dependency lockfiles"
-            git push
-          fi
       - name: Install locked Node dependencies
         run: npm ci
       - name: Audit production dependencies

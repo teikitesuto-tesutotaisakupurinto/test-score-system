@@ -15,9 +15,6 @@ services:
         name: Cross-Origin-Resource-Policy
         value: same-origin
       - path: /*
-        name: X-Permitted-Cross-Domain-Policies
-        value: none
-      - path: /*
         name: X-Frame-Options
         value: DENY
       - path: /*

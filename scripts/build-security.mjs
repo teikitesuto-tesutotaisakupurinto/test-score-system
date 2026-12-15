@@ -88,7 +88,7 @@ function cspMeta(html, inlineHashes, handlerHashes, vendorScriptHash) {
     "script-src " + scriptSources,
     "script-src-attr " + attrSources,
     "style-src 'self' https://fonts.googleapis.com",
-    "style-src-attr 'none',
+    "style-src-attr 'none'",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + SUPABASE_ORIGIN,
     "connect-src 'self' " + SUPABASE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",

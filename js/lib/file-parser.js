@@ -49,6 +49,47 @@
   function isOffice(filename) { return OFFICE_EXTENSIONS.includes(getExtension(filename)); }
   function isSupported(filename) { return isImage(filename) || isPdf(filename) || isZip(filename) || isOffice(filename); }
 
+  function hasBytes(bytes, signature, offset = 0) {
+    return signature.every((value, index) => bytes[offset + index] === value);
+  }
+
+  async function validateFileSignature(file) {
+    if (!file || !file.name || !Number.isFinite(file.size) || file.size <= 0) {
+      throw new Error("ファイルが空か、正しくありません。");
+    }
+    const ext = getExtension(file.name);
+    const head = new Uint8Array(await file.slice(0, Math.min(file.size, 1024)).arrayBuffer());
+    let valid = false;
+    if (ext === "pdf") {
+      const marker = [0x25, 0x50, 0x44, 0x46, 0x2d];
+      outer: for (let i = 0; i <= Math.min(head.length - marker.length, 1024 - marker.length); i++) {
+        if (hasBytes(head, marker, i)) { valid = true; break outer; }
+      }
+    } else if (ext === "jpg" || ext === "jpeg") {
+      valid = hasBytes(head, [0xff, 0xd8, 0xff]);
+    } else if (ext === "png") {
+      valid = hasBytes(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    } else if (ext === "webp") {
+      valid = hasBytes(head, [0x52, 0x49, 0x46, 0x46]) && hasBytes(head, [0x57, 0x45, 0x42, 0x50], 8);
+    } else if (ext === "gif") {
+      valid = hasBytes(head, [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) || hasBytes(head, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+    } else if (ext === "bmp") {
+      valid = hasBytes(head, [0x42, 0x4d]);
+    } else if (["zip", "docx", "xlsx", "pptx"].includes(ext)) {
+      valid = hasBytes(head, [0x50, 0x4b, 0x03, 0x04]) || hasBytes(head, [0x50, 0x4b, 0x05, 0x06]) || hasBytes(head, [0x50, 0x4b, 0x07, 0x08]);
+    } else if (ext === "xls") {
+      valid = hasBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    } else if (ext === "csv" || ext === "txt") {
+      try {
+        const sample = await file.slice(0, Math.min(file.size, 65536)).arrayBuffer();
+        const decoded = new TextDecoder("utf-8", { fatal: true }).decode(sample);
+        valid = !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(decoded);
+      } catch { valid = false; }
+    }
+    if (!valid) throw new Error("拡張子とファイルの実際の形式が一致しません。正しい形式のファイルを選択してください。");
+    return true;
+  }
+
   async function parseImage(file) {
     const image = await loadImage(file);
     const corrected = await autoDeskew(image);
@@ -230,6 +271,7 @@
   }
 
   async function parseZip(file, depth = 0, context = null, parentPath = "") {
+    await validateFileSignature(file);
     await ensureLibrary("JSZip", LIBRARY_URLS.JSZip);
     if (depth > 4) throw new Error("ZIPの入れ子が深すぎます（最大5階層）。");
     context = context || { files: 0, totalBytes: 0 };
@@ -351,6 +393,7 @@
   async function parseFile(file) {
     if (!file) throw new Error("ファイルが指定されていません。");
     if (isZip(file.name)) return parseZip(file);
+    await validateFileSignature(file);
     if (isPdf(file.name)) return parsePdf(file);
     if (isImage(file.name)) return parseImage(file);
     if (isOffice(file.name)) return parseOffice(file);
@@ -420,5 +463,5 @@
     return String(filename || "").replace(/[^a-zA-Z0-9._-]/g, "_");
   }
 
-  window.TEST_SCORE_FILES = { parseFile, parseImage, parsePdf, parseZip, parseOffice, isImage, isPdf, isZip, isOffice, isSupported, getExtension, sanitizeFileName };
+  window.TEST_SCORE_FILES = { parseFile, parseImage, parsePdf, parseZip, parseOffice, validateFileSignature, isImage, isPdf, isZip, isOffice, isSupported, getExtension, sanitizeFileName };
 })();

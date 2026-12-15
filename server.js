@@ -32,32 +32,6 @@ function send(res,status,body,headers={}){res.writeHead(status,{"Cache-Control":
 const ASSET_CACHE = new Map();
 const SESSION_CACHE = new Map();
 const SESSION_CACHE_TTL_MS = 5000;
-const SESSION_BRIDGE_RATE = new Map();
-function isSameOriginRequest(req) {
- const origin = req.headers.origin;
- const host = req.headers.host;
- const forwardedProto = String(req.headers["x-forwarded-proto"] || (secureRequest(req) ? "https" : "http")).split(",")[0].trim();
- if (!origin || !host) return false;
- try {
-  const parsed = new URL(origin);
-  return parsed.host === host && parsed.protocol === forwardedProto + ":";
- } catch { return false; }
-}
-function allowSessionBridgeRequest(req) {
- const key = req.socket.remoteAddress || "unknown";
- const now = Date.now();
- const current = SESSION_BRIDGE_RATE.get(key);
- if (!current || now - current.startedAt >= 60000) {
-  SESSION_BRIDGE_RATE.set(key, { startedAt: now, count: 1 });
-  if (SESSION_BRIDGE_RATE.size > 2000) {
-   for (const [ip, item] of SESSION_BRIDGE_RATE) if (now - item.startedAt >= 60000) SESSION_BRIDGE_RATE.delete(ip);
-  }
-  return true;
- }
- if (current.count >= 20) return false;
- current.count += 1;
- return true;
-}
 function readCachedAsset(file) {
  const stat=fs.statSync(file);
  const cached=ASSET_CACHE.get(file);
@@ -94,9 +68,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==="GET"&&pathname==="/health")return send(res,200,"ok",{"Content-Type":"text/plain; charset=utf-8"});
  if(pathname==="/auth/session"&&req.method==="DELETE"){const cookies=parseCookies(req.headers.cookie);if(cookies.app_access)SESSION_CACHE.delete(cookies.app_access);return send(res,204,"",{"Set-Cookie":clearCookies(secureRequest(req))});}
  if(pathname==="/auth/session"&&req.method==="POST"){
-  if(!isSameOriginRequest(req)||req.headers["sec-fetch-site"]==="cross-site")return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
-  if(!allowSessionBridgeRequest(req))return send(res,429,JSON.stringify({error:"rate_limited"}),{"Content-Type":"application/json","Retry-After":"60"});
-  if(!String(req.headers["content-type"]||"").toLowerCase().startsWith("application/json"))return send(res,415,JSON.stringify({error:"json_required"}),{"Content-Type":"application/json"});
+  const origin=req.headers.origin;if(origin&&new URL(origin).host!==req.headers.host)return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
   const body=await readBody(req);if(typeof body.access_token!=="string"||typeof body.refresh_token!=="string")return send(res,400,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json"});
   const verified=await supa("/auth/v1/user",body.access_token);if(!verified.response.ok||!verified.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json"});
   const p=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(verified.data.id),body.access_token);if(!p.response.ok||!Array.isArray(p.data)||!p.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json"});

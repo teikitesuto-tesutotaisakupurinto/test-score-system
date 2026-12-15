@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: project-security-${{ github.ref }}
@@ -16,6 +16,8 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout full history
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,21 +31,6 @@ jobs:
         uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
         with:
           deno-version: v2.1.4
-      - name: Generate and commit dependency lockfiles
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --lockfile-version=3
-          for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
-            (cd "$dir" && deno cache --lock=deno.lock index.ts)
-          done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json supabase/functions/*/deno.lock
-          if ! git diff --cached --quiet; then
-            git commit -m "Update reproducible dependency lockfiles"
-            git push
-          fi
       - name: Install locked Node dependencies
         run: npm ci
       - name: Verify exact dependency pins
@@ -62,18 +49,17 @@ jobs:
         run: node scripts/validate-project.mjs
       - name: Build self-hosted assets, SRI, and CSP
         run: npm run build:security
-      - name: Generate strict CSP response header from page hashes
-        run: npm run sync:render-csp
-      - name: Commit generated CSP header
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Run security regression tests
+        run: npm run test:security
+      - name: Verify generated CSP is current
+        run: |
+          npm run sync:render-csp
+          git diff --exit-code -- render.yaml
+      - name: Check JavaScript syntax
         shell: bash
         run: |
           set -euo pipefail
-          git add render.yaml
-          if ! git diff --cached --quiet; then
-            git commit -m "Generate strict CSP response header hashes"
-            git push
-          fi
+          find . -path './node_modules' -prune -o -path './.security-build' -prune -o -name '*.js' -type f -print0 | xargs -0 -r -n1 node --check
       - name: Verify production security response headers
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npm run verify:production-headers

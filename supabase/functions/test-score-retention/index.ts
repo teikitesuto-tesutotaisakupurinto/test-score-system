@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+import { createClient } from "jsr:@supabase/supabase-js@2.120.0";
 const APP_ORIGIN = "https://test-score-system.onrender.com";
 const cors = {
   "Access-Control-Allow-Origin": APP_ORIGIN,

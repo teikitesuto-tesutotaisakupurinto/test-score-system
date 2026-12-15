@@ -42,7 +42,7 @@
 <div class="results" id="ransomware-results">
 <div class="result"><div class="result-main"><span class="result-name">HTTPS通信</span><span class="result-detail">通信経路の暗号化</span></div><span class="result-status">診断待ち</span></div>
 <div class="result"><div class="result-main"><span class="result-name">不正ログイン対策</span><span class="result-detail">漏えいパスワード保護、ログイン試行制限、多要素認証など</span></div><span class="result-status warn">設定確認が必要</span></div>
-<div class="result"><div class="result-main"><span class="result-name">データベースのアクセス制御（RLS）</span><span class="result-detail">利用者ごとのデータ分離と権限チェック</span></div><span class="result-status warn">DB検査結果を確認</span></div>
+<div class="result"><div class="result-main"><span class="result-name">データベースのアクセス制御（RLS）</span><span class="result-detail">publicテーブルでRLS有効を確認済み。別ユーザー権限での実アクセス検査は未実施</span></div><span class="result-status warn">有効・追加検証</span></div>
 <div class="result"><div class="result-main"><span class="result-name">データの定期バックアップ</span><span class="result-detail">データベースとStorage内の答案ファイルを別々に保護</span></div><span class="result-status warn">設定確認が必要</span></div>
 <div class="result"><div class="result-main"><span class="result-name">バックアップからの復元テスト</span><span class="result-detail">隔離した検証環境で復元できることを確認</span></div><span class="result-status warn">未確認</span></div>
 <div class="result"><div class="result-main"><span class="result-name">不正なファイルのアップロード対策</span><span class="result-detail">許可形式、ファイルサイズ、アクセス権限、検査</span></div><span class="result-status warn">設定確認が必要</span></div>

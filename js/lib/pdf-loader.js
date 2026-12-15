@@ -16,11 +16,11 @@
 
 
   const PDFJS_URL =
-    `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.mjs`;
+    `/vendor/pdfjs-4.10.38-pdf.mjs`;
 
 
   const PDFJS_WORKER_URL =
-    `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.worker.mjs`;
+    `/vendor/pdfjs-4.10.38-pdf.worker.mjs`;
 
 
   let loadingPromise =

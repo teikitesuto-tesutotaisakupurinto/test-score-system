@@ -18,6 +18,10 @@
     const promise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = url;
+      const integrity = window.__TEST_SCORE_VENDOR_INTEGRITY__?.[url];
+      if (!integrity) { reject(new Error(name + "ライブラリの整合性情報がありません。")); return; }
+      script.integrity = integrity;
+      script.crossOrigin = "anonymous";
       script.async = true;
       script.onload = () => window[name] ? resolve(window[name]) : reject(new Error(name + "ライブラリを初期化できませんでした。"));
       script.onerror = () => reject(new Error(name + "ライブラリを読み込めませんでした。通信環境を確認してください。"));

@@ -250,42 +250,60 @@ function resultsAreComplete() {
 }
 
 async function downloadTeacherSummaryPdf() {
-  if (!resultsAreAvailable()) { setStatus("PDFにする集計結果がありません。", true); return; }
-
-  const button = document.getElementById("downloadPdfButton");
-  if (!rows.length || !currentTest) {
+  if (!resultsAreAvailable() || !currentTest) {
     setStatus("PDFにする集計結果がありません。", true);
     return;
   }
-  if (!window.jspdf?.jsPDF) {
+  if (!window.jspdf?.jsPDF || typeof window.html2canvas !== "function") {
     setStatus("PDF作成ライブラリを読み込めませんでした。", true);
     return;
   }
-  if (button) {
-    button.disabled = true;
-    button.textContent = "PDFを作成しています...";
-  }
+  const button = document.getElementById("downloadPdfButton");
+  if (button) { button.disabled = true; button.textContent = "PDFを作成しています..."; }
   const report = buildTeacherSummaryReport();
+  report.style.position = "fixed";
+  report.style.left = "-12000px";
+  report.style.top = "0";
+  report.style.zIndex = "-1";
   document.body.appendChild(report);
   try {
+    const canvas = await window.html2canvas(report, {
+      scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
+      width: report.scrollWidth, height: report.scrollHeight
+    });
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape", compress: true });
+    const margin = 4, pageWidth = 297, pageHeight = 210;
+    const contentWidth = pageWidth - margin * 2;
+    const contentHeight = pageHeight - margin * 2;
+    const scaledHeight = canvas.height * contentWidth / canvas.width;
+    const pageCanvasHeight = Math.max(1, Math.floor(canvas.width * contentHeight / contentWidth));
+    let sourceY = 0, pageIndex = 0;
+    while (sourceY < canvas.height) {
+      const sliceHeight = Math.min(pageCanvasHeight, canvas.height - sourceY);
+      const pageCanvas = document.createElement("canvas");
+      pageCanvas.width = canvas.width;
+      pageCanvas.height = sliceHeight;
+      const context = pageCanvas.getContext("2d");
+      if (!context) throw new Error("PDFページを描画できません。");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+      context.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+      if (pageIndex > 0) pdf.addPage();
+      const image = pageCanvas.toDataURL("image/jpeg", 0.96);
+      const imageHeight = sliceHeight * contentWidth / canvas.width;
+      pdf.addImage(image, "JPEG", margin, margin, contentWidth, Math.min(contentHeight, imageHeight), undefined, "FAST");
+      sourceY += sliceHeight;
+      pageIndex++;
+    }
     const filename = String(currentTest.name || "結果総括表").replace(/[\\/:*?"<>|]/g, "_") + "_結果総括表.pdf";
-    await window.html2pdf().set({
-      margin: [3, 3, 4, 3],
-      filename,
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
-      jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
-      pagebreak: { mode: ["css", "legacy"], avoid: [".report-stats", ".report-table tr"] }
-    }).from(report).save();
+    pdf.save(filename);
   } catch (error) {
     console.error("teacher summary pdf:", error);
     setStatus("結果総括表PDFを作成できませんでした。", true);
   } finally {
     report.remove();
-    if (button) {
-      button.disabled = false;
-      button.textContent = "正式な結果総括表PDF";
-    }
+    if (button) { button.disabled = false; button.textContent = "正式な結果総括表PDF"; }
   }
 }
 

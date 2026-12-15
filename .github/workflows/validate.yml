@@ -31,6 +31,9 @@ jobs:
           deno-version: v2.1.4
       - name: Install locked Node dependencies
         run: npm ci
+      - name: Verify exact dependency pins
+        run: |
+          node -e 'const p=require("./package.json"),l=require("./package-lock.json"); for (const [n,v] of Object.entries(p.dependencies)) { const actual=l.packages["node_modules/"+n]?.version; if (!actual || (n!=="xlsx" && actual!==v) || (n==="xlsx" && actual!=="0.20.3")) throw new Error(n+" lock mismatch: "+actual+" expected "+v); }'
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Verify frozen Deno dependencies

@@ -30,7 +30,7 @@ for (const file of htmlFiles) {
   const script = policy.match(/(?:^|; )script-src\s+([^;]+)/);
   const attrs = policy.match(/(?:^|; )script-src-attr\s+([^;]+)/);
   if (!script || !attrs || /'unsafe-inline'/.test(script?.[1] || "") || /'unsafe-inline'/.test(attrs?.[1] || "")) {
-    failures.push("Page CSP is not strict: " + path.relative(output, file)); continue;
+    failures.push("Page CSP is not strict: " + path.relative(output, file) + " script=" + JSON.stringify(script?.[1]) + " attrs=" + JSON.stringify(attrs?.[1]) + " policy=" + policy.slice(0,450)); continue;
   }
   for (const hash of script[1].match(/'sha256-[A-Za-z0-9+/=]+'/g) || []) hashes.script.add(hash);
   for (const hash of attrs[1].match(/'sha256-[A-Za-z0-9+/=]+'/g) || []) hashes.attributes.add(hash);

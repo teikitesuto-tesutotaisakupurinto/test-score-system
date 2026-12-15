@@ -1400,6 +1400,10 @@ async function createAnswerCard(answer, question, index) {
   card.className = "answer-card active";
   card.dataset.answerId = answer.id;
   card.dataset.index = String(index);
+  const answerNumberLabel = document.createElement("div");
+  answerNumberLabel.className = "answer-number-label";
+  answerNumberLabel.textContent = `答案 ${index + 1}`;
+  card.appendChild(answerNumberLabel);
   const existing = findScore(answer.id, question.id);
   const state = document.createElement("span");
   state.className = "answer-state";

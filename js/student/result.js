@@ -958,10 +958,14 @@
     }
 
 
+    const reservedAnswerLabels = new Set(["QR", "氏名", "生徒番号", "小計", "合計"]);
     boxes = (data || []).filter(box => {
         const type = String(box.box_type || "answer").trim().toLowerCase();
         const role = String(box.box_role || "answer").trim().toLowerCase();
-        return type === "answer" && ["answer", "minor", "subtotal", "total"].includes(role);
+        const label = String(box.label || "").trim();
+        return type === "answer" &&
+          ["answer", "minor", "subtotal", "total"].includes(role) &&
+          !(role === "answer" && reservedAnswerLabels.has(label));
       });
 
   }

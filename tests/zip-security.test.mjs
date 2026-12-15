@@ -6,6 +6,7 @@ import vm from "node:vm";
 import JSZip from "jszip";
 
 globalThis.window = { JSZip };
+globalThis.JSZip = JSZip;
 const parserSource = await readFile(new URL("../js/lib/file-parser.js", import.meta.url), "utf8");
 vm.runInThisContext(parserSource, { filename: "js/lib/file-parser.js" });
 

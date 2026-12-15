@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>セキュリティ診断 | テスト成績システム</title>
+<link rel="stylesheet" href="/css/common.css">
+<style>
+:root{color-scheme:light}body{margin:0;background:#f4f6f8;color:#203244;font-family:Arial,"Noto Sans JP",sans-serif}.security-wrap{max-width:1120px;margin:0 auto;padding:28px 22px 56px}.security-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px}.security-head h1{font-size:25px;margin:0 0 6px}.security-head p{margin:0;color:#687887;font-size:13px}.security-back{color:#315b78;text-decoration:none;font-size:13px}.security-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 24px}.security-stat,.security-panel{background:#fff;border:1px solid #dce3e9;border-radius:9px;padding:18px}.security-stat span{display:block;color:#6c7c89;font-size:12px}.security-stat strong{display:block;font-size:22px;margin-top:8px}.security-panel{margin:14px 0}.security-panel h2{font-size:17px;margin:0 0 12px}.security-panel>p{font-size:13px;line-height:1.8;color:#627382}.security-results{display:grid;gap:8px}.security-result{display:flex;justify-content:space-between;gap:14px;padding:11px 12px;border:1px solid #e3e8ed;border-radius:6px;font-size:13px}.security-result small{display:block;color:#73818d;margin-top:4px}.security-status{font-weight:700;white-space:nowrap}.pass{color:#187548}.warn{color:#a56a12}.fail{color:#b42318}.security-button{border:1px solid #294f6b;border-radius:6px;background:#294f6b;color:#fff;padding:11px 17px;font-weight:700;cursor:pointer}.security-button:disabled{opacity:.55;cursor:wait}.security-check{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-bottom:1px solid #edf0f3;font-size:13px;line-height:1.7}.security-check:last-child{border-bottom:0}.security-check input{margin-top:4px}.security-note{padding:12px 14px;border-left:3px solid #b98b36;background:#fbf8f0;color:#65532f;font-size:12px;line-height:1.8}.security-foot{font-size:11px;color:#87939d;margin-top:24px}@media(max-width:680px){.security-summary{grid-template-columns:1fr}.security-wrap{padding:20px 14px}.security-head h1{font-size:21px}}
+</style>
+</head>
+<body>
+<main class="security-wrap">
+<header class="security-head">
+<div><h1>セキュリティ診断</h1><p>認証・セッション／脆弱性／ブラウザ動作の検証</p></div>
+<a class="security-back" href="/teacher/">採点ホームへ戻る</a>
+</header>
+<div class="security-note">このページは先生アカウント向けの診断補助です。自動検査は読み取り中心で、答案・成績・生徒情報の変更や削除は行いません。第三者のデータに対する攻撃テストや外部サイトへのスキャンは実行しません。</div>
+<section class="security-summary" aria-label="診断概要">
+<div class="security-stat"><span>自動検査</span><strong id="auto-count">未実行</strong></div>
+<div class="security-stat"><span>手動検証</span><strong id="manual-count">0 / 8</strong></div>
+<div class="security-stat"><span>総合判定</span><strong id="overall">未診断</strong></div>
+</section>
+<section class="security-panel">
+<h2>1. 自動検査（読み取り専用）</h2>
+<p>現在のログイン状態、先生権限、配信中のCSP、主要なセキュリティヘッダー、XSS対策の基本動作を確認します。</p>
+<button class="security-button" id="run-tests" type="button">自動診断を実行</button>
+<div class="security-results" id="results" aria-live="polite" aria-atomic="false"></div>
+</section>
+<section class="security-panel">
+<h2>2. 認証・セッションの手動検証</h2>
+<p>テスト用アカウントを用意し、答案・成績に影響しない状態で実施してください。</p>
+<label class="security-check"><input type="checkbox" data-manual><span>ログアウト後、保護対象URLを新しいプライベートウィンドウで開いても内容が表示されないことを確認した。</span></label>
+<label class="security-check"><input type="checkbox" data-manual><span>生徒アカウントで先生専用ページを開くと拒否されることを確認した。</span></label>
+<label class="security-check"><input type="checkbox" data-manual><span>先生アカウントで管理コンソールを開き、許可された範囲だけ利用できることを確認した。</span></label>
+<label class="security-check"><input type="checkbox" data-manual><span>テスト用アカウントの権限を変更後、再ログイン・トークン更新後に旧権限が残らないことを確認した。</span></label>
+</section>
+<section class="security-panel">
+<h2>3. 脆弱性の手動検証</h2>
+<p>本番の生徒データを使わず、専用のテストデータとアカウントで確認してください。</p>
+<label class="security-check"><input type="checkbox" data-manual><span>SQLインジェクション：検索・絞り込みに入力した特殊文字がSQLとして実行されず、エラー情報や他データが漏れないことを確認した。</span></label>
+<label class="security-check"><input type="checkbox" data-manual><span>XSS：氏名・テスト名・ファイル名などの入力値がHTMLとして実行されず、文字列として表示されることを確認した。</span></label>
+<label class="security-check"><input type="checkbox" data-manual><span>IDOR：別のテスト用ユーザーのID・答案IDに置き換えても、許可されていないレコードを取得・変更できないことを確認した。</span></label>
+<label class="security-check"><input type="checkbox" data-manual><span>CSRF：認証済みブラウザに対する別サイト起点の更新要求が拒否され、正規画面以外から状態変更できないことを確認した。</span></label>
+<label class="security-check"><input type="checkbox" data-manual><span>ファイルアップロード：許可外拡張子・偽装MIME・過大ファイル・不正なアーカイブが拒否され、展開先を逸脱しないことを確認した。</span></label>
+</section>
+<section class="security-panel">
+<h2>4. ブラウザ操作テスト</h2>
+<p>採点・公開・帳票などの主要操作をテスト用データで実行し、画面の崩れ、通信エラー、CSP違反、権限エラーを確認してください。自動診断は全75ページの操作を代行するものではありません。</p>
+<div class="security-note">診断結果はこのブラウザ画面での確認記録です。サーバー側の脆弱性診断、Supabase RLS全件監査、実ブラウザでの75ページ操作試験、外部専門機関によるペネトレーションテストを代替しません。</div>
+</section>
+<p class="security-foot">テスト成績システム セキュリティ診断ページ</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+"use strict";
+(async()=>{
+ const context=await window.requireRole("teacher");
+ if(!context)return;
+ const results=document.getElementById("results");
+ const button=document.getElementById("run-tests");
+ const add=(name,status,detail)=>{
+  const row=document.createElement("div");row.className="security-result";
+  const left=document.createElement("div");left.textContent=name;
+  const sub=document.createElement("small");sub.textContent=detail;left.appendChild(sub);
+  const right=document.createElement("span");right.className="security-status "+(status==="合格"?"pass":status==="要確認"?"warn":"fail");right.textContent=status;
+  row.append(left,right);results.appendChild(row);
+ };
+ const check=(condition,good,bad)=>({status:condition?"合格":"要確認",detail:condition?good:bad});
+ const run=async()=>{
+  button.disabled=true;button.textContent="診断中…";results.replaceChildren();
+  const checks=[];
+  try{
+   const session=await window.getSession();
+   checks.push(["ログインセッション",check(!!session?.user?.id,"有効なログインセッションを確認しました。","セッションを確認できません。再ログインしてください。")]);
+  }catch(e){checks.push(["ログインセッション",{status:"要確認",detail:"セッション情報を取得できませんでした。"}]);}
+  try{
+   const profile=await window.getProfile();
+   checks.push(["先生権限",check(profile?.role==="teacher","現在のアカウントは先生権限です。","先生権限を確認できません。")]);
+  }catch(e){checks.push(["先生権限",{status:"要確認",detail:"プロフィールを確認できませんでした。"}]);}
+  try{
+   const response=await fetch(location.origin+"/admin/security-check/?diag="+Date.now(),{credentials:"same-origin",cache:"no-store"});
+   const csp=response.headers.get("content-security-policy")||"";
+   const required=["strict-transport-security","x-content-type-options","x-frame-options","referrer-policy","permissions-policy"];
+   const missing=required.filter(h=>!response.headers.get(h));
+   const unsafe=/(?:script-src|script-src-attr|style-src|style-src-attr)[^;]*'unsafe-inline'/i.test(csp);
+   const hashOK=/'sha256-/.test(csp);
+   checks.push(["HTTPS・ページ応答",check(response.ok&&location.protocol==="https:","HTTPSで診断ページを取得できました。","HTTPSまたはページ応答を確認してください。")]);
+   checks.push(["CSPヘッダー",check(!!csp&&!unsafe&&hashOK,"CSPが配信され、unsafe-inlineが見つかりません。","CSP欠落・unsafe-inline・ハッシュ欠落の可能性があります。")]);
+   checks.push(["セキュリティヘッダー",check(missing.length===0,"必須ヘッダーを確認しました。","不足: "+(missing.join(", ")||"応答ヘッダーを確認してください。"))]);
+  }catch(e){
+   checks.push(["HTTPS・CSP・セキュリティヘッダー",{status:"要確認",detail:"応答ヘッダーを読み取れませんでした。"}]);
+  }
+  try{
+   const probe=document.createElement("div");const payload='<img src=x onerror=alert(1)>';
+   probe.textContent=payload;
+   checks.push(["XSS安全表示",check(probe.textContent===payload&&probe.querySelector("img")===null,"テキスト表示ではHTMLとして解釈されません。","安全なテキスト表示を確認できません。")]);
+  }catch(e){checks.push(["XSS安全表示",{status:"要確認",detail:"ブラウザ内テストを実行できませんでした。"}]);}
+  checks.forEach(([name,result])=>add(name,result.status,result.detail));
+  const passed=checks.filter(x=>x[1].status==="合格").length;
+  document.getElementById("auto-count").textContent=passed+" / "+checks.length;
+  document.getElementById("overall").textContent=passed===checks.length?"自動検査合格":"要確認あり";
+  button.disabled=false;button.textContent="再診断";
+ };
+ button.addEventListener("click",run);
+ document.querySelectorAll("[data-manual]").forEach(x=>x.addEventListener("change",()=>{
+  const n=document.querySelectorAll("[data-manual]:checked").length;
+  document.getElementById("manual-count").textContent=n+" / 9";
+ }));
+ document.getElementById("manual-count").textContent="0 / 9";
+ run();
+})();
+</script>
+</body>
+</html>

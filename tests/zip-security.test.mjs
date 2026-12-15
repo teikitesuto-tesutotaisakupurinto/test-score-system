@@ -40,7 +40,13 @@ async function archive(entries, options = {}) {
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 9 }, ...options });
 }
 function asFile(bytes) {
-  return new File([bytes], "security-test.zip", { type: "application/zip" });
+  const file = Buffer.from(bytes);
+  Object.defineProperties(file, {
+    name: { value: "security-test.zip" },
+    size: { value: file.byteLength },
+    lastModified: { value: Date.now() }
+  });
+  return file;
 }
 
 test("rejects parent-directory traversal before extracting entries", async () => {

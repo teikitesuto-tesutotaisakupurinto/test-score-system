@@ -44,64 +44,6 @@
 <script src="/vendor/supabase-js-2.120.0.js"></script>
 <script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
-<script>
-"use strict";
-(async()=>{
- const context=await window.requireRole("teacher");
- if(!context)return;
- const results=document.getElementById("results");
- const button=document.getElementById("run-tests");
- const add=(name,status,detail)=>{
-  const row=document.createElement("div");row.className="security-result";
-  const left=document.createElement("div");left.textContent=name;
-  const sub=document.createElement("small");sub.textContent=detail;left.appendChild(sub);
-  const right=document.createElement("span");right.className="security-status "+(status==="合格"?"pass":status==="不合格"?"fail":"warn");right.textContent=status;
-  row.append(left,right);results.appendChild(row);
- };
- const result=(ok,good,bad)=>({status:ok?"合格":"要確認",detail:ok?good:bad});
- const run=async()=>{
-  button.disabled=true;button.textContent="診断中…";results.replaceChildren();
-  const checks=[];
-  try{
-   const session=await window.getSession();
-   checks.push(["ログインセッション",result(!!session?.user?.id,"有効なログインセッションを確認しました。","有効なログインセッションを確認できません。")]);
-   const profile=await window.getProfile();
-   checks.push(["アカウント権限",result(profile?.role==="teacher","先生権限を確認しました。","先生権限を確認できません。")]);
-   checks.push(["Supabase接続",result(!!window.__APP_SUPABASE_CLIENT__,"Supabaseクライアントが初期化されています。","Supabaseクライアントがありません。")]);
-  }catch(e){checks.push(["認証・Supabase接続",{status:"要確認",detail:"認証情報またはデータベース接続を取得できませんでした。"}]);}
-  checks.push(["HTTPS",result(location.protocol==="https:","HTTPSでページを開いています。","HTTPSではありません。")]);
-  try{
-   const response=await fetch(location.href,{credentials:"same-origin",cache:"no-store"});
-   checks.push(["診断ページ応答",result(response.ok,"診断ページが正常に応答しました。","HTTP "+response.status+" が返されました。")]);
-   const meta=document.querySelector('meta[http-equiv="Content-Security-Policy"]');
-   const csp=meta?.content||response.headers.get("content-security-policy")||"";
-   const scriptPolicy=csp.match(/(?:^|;)\s*script-src\s+([^;]+)/i)?.[1]||"";
-   const stylePolicy=csp.match(/(?:^|;)\s*style-src\s+([^;]+)/i)?.[1]||"";
-   const cspOK=!!csp&&!!scriptPolicy&&!/'unsafe-inline'/.test(scriptPolicy)&&!/'unsafe-eval'/.test(scriptPolicy)&&!!stylePolicy&&!/'unsafe-inline'/.test(stylePolicy);
-   checks.push(["Content Security Policy",result(cspOK,"CSPを確認し、script-src/style-srcにunsafe-inline・unsafe-evalはありません。","CSPがないか、危険な許可設定または必要な指令の欠落があります。")]);
-  }catch(e){checks.push(["ページ応答・CSP",{status:"要確認",detail:"ページ応答またはCSPを読み取れませんでした。"}]);}
-  try{
-   const response=await fetch("/auth/session",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"});
-   const backendAlive=response.status===400;
-   checks.push(["サーバー側セッションAPI",result(backendAlive,"不正な空セッションをサーバーが拒否しました（HTTP 400）。","サーバー側セッションAPIの応答を確認できません（HTTP "+response.status+"）。静的配信のみの可能性があります。")]);
-  }catch(e){checks.push(["サーバー側セッションAPI",{status:"要確認",detail:"セッションAPIに接続できませんでした。"}]);}
-  try{
-   const probe=document.createElement("div");const payload="<img src=x on"+"error=alert(1)>";
-   probe.textContent=payload;
-   const safe=probe.textContent===payload&&probe.querySelector("img")===null;
-   checks.push(["XSS安全表示（ブラウザ）",result(safe,"テキスト表示でHTMLが実行要素にならないことを確認しました。","ブラウザの安全なテキスト表示を確認できません。")]);
-  }catch(e){checks.push(["XSS安全表示（ブラウザ）",{status:"要確認",detail:"ブラウザ内テストを実行できませんでした。"}]);}
-  checks.forEach(([name,r])=>add(name,r.status,r.detail));
-  const passed=checks.filter(x=>x[1].status==="合格").length;
-  const issues=checks.length-passed;
-  document.getElementById("pass-count").textContent=String(passed);
-  document.getElementById("issue-count").textContent=String(issues);
-  document.getElementById("overall").textContent=issues===0?"自動検査合格":"要確認あり";
-  button.disabled=false;button.textContent="再診断";
- };
- button.addEventListener("click",run);
- run();
-})();
-</script>
+<script src="/admin/security-check/diagnostics.js"></script>
 </body>
 </html>

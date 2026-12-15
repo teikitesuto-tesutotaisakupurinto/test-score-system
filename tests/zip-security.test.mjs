@@ -22,6 +22,17 @@ test("accepts a real PNG signature", async () => {
   assert.equal(await validateFileSignature(file), true);
 });
 
+test("rejects binary data disguised as CSV", async () => {
+  const binary = new Uint8Array([0x00, 0x01, 0x02, 0x03, 0xff]);
+  const file = new File([binary], "spoofed.csv", { type: "text/csv" });
+  await assert.rejects(() => validateFileSignature(file), /拡張子とファイルの実際の形式が一致しません/);
+});
+
+test("accepts UTF-8 Japanese CSV content", async () => {
+  const file = new File(["生徒番号,点数\\nA01,90"], "scores.csv", { type: "text/csv" });
+  assert.equal(await validateFileSignature(file), true);
+});
+
 async function archive(entries, options = {}) {
   const zip = new JSZip();
   for (const [name, data] of entries) zip.file(name, data);

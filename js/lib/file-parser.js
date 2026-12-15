@@ -163,8 +163,39 @@
     return { angle, blob, width: outWidth, height: outHeight };
   }
 
+  async function validateOfficeArchive(file) {
+    await ensureLibrary("JSZip", LIBRARY_URLS.JSZip);
+    const zip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });
+    const entries = Object.entries(zip.files).filter(([, entry]) => !entry.dir);
+    if (!entries.length || entries.length > 500) throw new Error("Officeファイル内の項目数が上限を超えています。");
+    let totalBytes = 0;
+    for (const [path, entry] of entries) {
+      const originalPath = String(entry.unsafeOriginalName || path);
+      const normalized = originalPath.replace(/\\/g, "/");
+      if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
+          normalized.split("/").some(part => part === "." || part === "..") ||
+          /[\x00\r\n]/.test(originalPath)) {
+        throw new Error("Officeファイル内に危険なパスがあります。");
+      }
+      const uncompressedSize = Number(entry._data?.uncompressedSize);
+      const compressedSize = Number(entry._data?.compressedSize);
+      if (!Number.isSafeInteger(uncompressedSize) || uncompressedSize < 0 ||
+          !Number.isSafeInteger(compressedSize) || compressedSize < 0 ||
+          uncompressedSize > 120 * 1024 * 1024 ||
+          (uncompressedSize > 0 && (compressedSize === 0 || uncompressedSize / compressedSize > 200))) {
+        throw new Error("Officeファイル内にサイズまたは圧縮率が異常な項目があります。");
+      }
+      totalBytes += uncompressedSize;
+      if (!Number.isSafeInteger(totalBytes) || totalBytes > 500 * 1024 * 1024) {
+        throw new Error("Officeファイルの展開予定サイズが500MBを超えています。");
+      }
+    }
+    return true;
+  }
+
   async function parseOffice(file) {
     const ext = getExtension(file.name);
+    if (["docx", "xlsx", "pptx"].includes(ext)) await validateOfficeArchive(file);
     if (ext === "docx") {
       await Promise.all([
         ensureLibrary("mammoth", LIBRARY_URLS.mammoth),
@@ -270,11 +301,30 @@
     return pages;
   }
 
+  async function extractZipEntry(entry, context) {
+    if (context.activeExtractions >= 2) {
+      await new Promise(resolve => context.extractionQueue.push(resolve));
+    }
+    context.activeExtractions++;
+    try {
+      return await entry.async("blob");
+    } finally {
+      context.activeExtractions--;
+      const next = context.extractionQueue.shift();
+      if (next) {
+        context.activeExtractions++;
+        next();
+      }
+    }
+  }
+
   async function parseZip(file, depth = 0, context = null, parentPath = "") {
     await validateFileSignature(file);
     await ensureLibrary("JSZip", LIBRARY_URLS.JSZip);
     if (depth > 4) throw new Error("ZIPの入れ子が深すぎます（最大5階層）。");
-    context = context || { files: 0, totalBytes: 0 };
+    context = context || { files: 0, totalBytes: 0, activeExtractions: 0, extractionQueue: [] };
+    context.activeExtractions = Number(context.activeExtractions) || 0;
+    context.extractionQueue = context.extractionQueue || [];
     const zip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });
     const entries = Object.entries(zip.files)
       .filter(([path, entry]) => {
@@ -336,7 +386,7 @@
         const [entryPath, entry] = entries[index];
         const fullPath = parentPath ? parentPath + "/" + entryPath : entryPath;
         const filename = entryPath.split("/").pop();
-        const blob = await entry.async("blob");
+        const blob = await extractZipEntry(entry, context);
         if (blob.size !== Number(entry._data?.uncompressedSize)) {
           throw new Error("ZIP内ファイルの展開サイズが事前情報と一致しません。");
         }

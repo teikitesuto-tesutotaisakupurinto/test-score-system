@@ -237,7 +237,14 @@
     const entries = Object.entries(zip.files)
       .filter(([path, entry]) => {
         if (entry.dir) return false;
-        const normalized = path;
+        const originalPath = String(entry.unsafeOriginalName || path);
+        const normalized = originalPath.replace(/\\/g, "/");
+        const segments = normalized.split("/");
+        if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
+            segments.some(segment => segment === "." || segment === "..") ||
+            /[\\0\\r\\n]/.test(originalPath)) {
+          throw new Error("ZIP内に危険なファイルパスがあります。");
+        }
         const base = normalized.split("/").pop();
         return base && base !== ".DS_Store" && base !== "Thumbs.db" &&
           !normalized.split("/").includes("__MACOSX") &&
@@ -248,6 +255,36 @@
     if (!entries.length) throw new Error("ZIP内に読み取れるファイルがありません。");
     const result = [];
     const unsupported = [];
+    const MAX_ZIP_FILES = 500;
+    const MAX_ZIP_TOTAL_BYTES = 500 * 1024 * 1024;
+    const MAX_ZIP_ENTRY_BYTES = 120 * 1024 * 1024;
+    const MAX_COMPRESSION_RATIO = 200;
+    if (context.files + entries.length > MAX_ZIP_FILES) {
+      throw new Error("ZIP内のファイル数が500件を超えています。分割してアップロードしてください。");
+    }
+    let reservedBytes = 0;
+    for (const [entryPath, entry] of entries) {
+      const metadata = entry._data;
+      const uncompressedSize = Number(metadata?.uncompressedSize);
+      const compressedSize = Number(metadata?.compressedSize);
+      if (!Number.isSafeInteger(uncompressedSize) || uncompressedSize < 0 ||
+          !Number.isSafeInteger(compressedSize) || compressedSize < 0) {
+        throw new Error("ZIP内ファイルのサイズ情報を安全に確認できません。");
+      }
+      if (uncompressedSize > MAX_ZIP_ENTRY_BYTES) {
+        throw new Error("ZIP内に120MBを超えるファイルがあります。");
+      }
+      if (uncompressedSize > 0 &&
+          (compressedSize === 0 || uncompressedSize / compressedSize > MAX_COMPRESSION_RATIO)) {
+        throw new Error("ZIP内に圧縮率が異常なファイルがあります。安全のため処理を中止しました。");
+      }
+      reservedBytes += uncompressedSize;
+      if (!Number.isSafeInteger(reservedBytes) || context.totalBytes + reservedBytes > MAX_ZIP_TOTAL_BYTES) {
+        throw new Error("ZIP展開予定の合計サイズが500MBを超えています。");
+      }
+    }
+    context.files += entries.length;
+    context.totalBytes += reservedBytes;
 
     const parsedEntries = new Array(entries.length);
     let entryCursor = 0;
@@ -255,13 +292,12 @@
       while (entryCursor < entries.length) {
         const index = entryCursor++;
         const [entryPath, entry] = entries[index];
-        context.files += 1;
-        if (context.files > 500) throw new Error("ZIP内のファイル数が500件を超えています。分割してアップロードしてください。");
         const fullPath = parentPath ? parentPath + "/" + entryPath : entryPath;
         const filename = entryPath.split("/").pop();
         const blob = await entry.async("blob");
-        context.totalBytes += blob.size;
-        if (context.totalBytes > 500 * 1024 * 1024) throw new Error("ZIP展開後の合計サイズが500MBを超えています。");
+        if (blob.size !== Number(entry._data?.uncompressedSize)) {
+          throw new Error("ZIP内ファイルの展開サイズが事前情報と一致しません。");
+        }
         const nestedFile = new File([blob], filename, { type: blob.type || mimeTypeForName(filename), lastModified: file.lastModified || Date.now() });
         if (isZip(filename)) {
           parsedEntries[index] = { pages: await parseZip(nestedFile, depth + 1, context, fullPath), unsupported: [] };
@@ -273,7 +309,7 @@
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(4, entries.length) }, parseEntryWorker));
+    await Promise.all(Array.from({ length: Math.min(2, entries.length) }, parseEntryWorker));
     let pageNumber = 0;
     for (const item of parsedEntries) {
       unsupported.push(...item.unsupported);

@@ -9,6 +9,16 @@ const corsHeaders = {
   "Vary": "Origin"
 };
 
+function validateStrongPassword(password: string): string | null {
+  if (password.length < 12 || password.length > 72) return "パスワードは12〜72文字で入力してください。";
+  if (/\\s/.test(password)) return "パスワードに空白は使用できません。";
+  if (!/[a-z]/.test(password)) return "小文字を1文字以上含めてください。";
+  if (!/[A-Z]/.test(password)) return "大文字を1文字以上含めてください。";
+  if (!/[0-9]/.test(password)) return "数字を1文字以上含めてください。";
+  if (!/[^A-Za-z0-9\\s]/.test(password)) return "記号を1文字以上含めてください。";
+  return null;
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -58,9 +68,8 @@ Deno.serve(async (req: Request) => {
   if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(studentId)) {
     return json({ error: "生徒の指定が正しくありません。" }, 400);
   }
-  if (newPassword.length < 8 || newPassword.length > 72) {
-    return json({ error: "新しいパスワードは8〜72文字で入力してください。" }, 400);
-  }
+  const passwordError = validateStrongPassword(newPassword);
+  if (passwordError) return json({ error: passwordError }, 400);
 
   const { data: student, error: studentError } = await adminClient
     .from("students").select("id,name,student_no,auth_user_id").eq("id", studentId).maybeSingle();

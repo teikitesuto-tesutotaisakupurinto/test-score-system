@@ -20,7 +20,7 @@
     const failed=rows.filter(x=>x.status==="fail").length;
     const pending=rows.length===0;
     $("overallStatus").textContent=pending?"検証中":failed?"要確認 ("+failed+"件)":"検証完了";
-    $("overallStatus").style.color=failed?"#a12b2b":"#17663c";
+    $("overallStatus").className=failed?"status-fail":"status-pass";
   }
   async function run(){
     if(running)return;

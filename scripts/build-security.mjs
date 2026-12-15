@@ -8,7 +8,7 @@ const SUPABASE_ORIGIN = "https://vwlxcregufhhfzjrnnrr.supabase.co";
 const assets = [
   ["@supabase/supabase-js", "dist/umd/supabase.js", "supabase-js-2.120.0.js"],
   ["jspdf", "dist/jspdf.umd.min.js", "jspdf-4.2.1.js"],
-  ["chart.js", "dist/chart.umd.min.js", "chart-4.4.7.js"],
+  ["chart.js", "dist/chart.umd.js", "chart-4.4.7.js"],
   ["jsqr", "dist/jsQR.js", "jsqr-1.4.0.js"],
   ["jszip", "dist/jszip.min.js", "jszip-3.10.1.js"],
   ["exceljs", "dist/exceljs.min.js", "exceljs-4.4.0.js"],

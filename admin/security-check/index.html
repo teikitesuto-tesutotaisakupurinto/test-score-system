@@ -3,43 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>セキュリティ診断 | テスト成績システム</title>
-<link rel="stylesheet" href="/css/common.css">
 <style>
-:root{color-scheme:light}body{margin:0;background:#f4f6f8;color:#203244;font-family:Arial,"Noto Sans JP",sans-serif}.security-wrap{max-width:1120px;margin:0 auto;padding:28px 22px 56px}.security-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px}.security-head h1{font-size:25px;margin:0 0 6px}.security-head p{margin:0;color:#687887;font-size:13px}.security-back{color:#315b78;text-decoration:none;font-size:13px}.security-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 24px}.security-stat,.security-panel{background:#fff;border:1px solid #dce3e9;border-radius:9px;padding:18px}.security-stat span{display:block;color:#6c7c89;font-size:12px}.security-stat strong{display:block;font-size:22px;margin-top:8px}.security-panel{margin:14px 0}.security-panel h2{font-size:17px;margin:0 0 12px}.security-panel>p{font-size:13px;line-height:1.8;color:#627382}.security-results{display:grid;gap:8px;margin-top:14px}.security-result{display:flex;justify-content:space-between;gap:14px;padding:12px;border:1px solid #e3e8ed;border-radius:6px;font-size:13px}.security-result small{display:block;color:#73818d;margin-top:4px;line-height:1.6}.security-status{font-weight:700;white-space:nowrap}.pass{color:#187548}.warn{color:#a56a12}.fail{color:#b42318}.security-button{border:1px solid #294f6b;border-radius:6px;background:#294f6b;color:#fff;padding:11px 17px;font-weight:700;cursor:pointer}.security-button:disabled{opacity:.55;cursor:wait}.security-note{padding:12px 14px;border-left:3px solid #b98b36;background:#fbf8f0;color:#65532f;font-size:12px;line-height:1.8}.security-foot{font-size:11px;color:#87939d;margin-top:24px}@media(max-width:680px){.security-summary{grid-template-columns:1fr}.security-wrap{padding:20px 14px}.security-head h1{font-size:21px}}
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#203244;background:#f3f6f9;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#f3f6f9}
+body.security-page{display:block!important;min-width:320px;color:#203244}
+.security-page .security-wrap{width:min(1120px,100%);margin:0 auto;padding:30px 24px 56px}
+.security-page .security-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 22px}
+.security-page .eyebrow{margin:0 0 7px;color:#607589;font-size:11px;font-weight:800;letter-spacing:.13em}
+.security-page h1{margin:0;color:#18364d;font-size:clamp(23px,3vw,30px);line-height:1.3;font-weight:750}
+.security-page .subtitle{margin:8px 0 0;color:#657887;font-size:13px;line-height:1.7}
+.security-page .back-link{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid #d2dce5;border-radius:7px;background:#fff;color:#31536d;text-decoration:none;font-size:12px;font-weight:650;white-space:nowrap}
+.security-page .intro{padding:14px 16px;border:1px solid #d8e3ec;border-radius:9px;background:#edf4f9;color:#405b70;font-size:12px;line-height:1.85}
+.security-page .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.security-page .stat{min-width:0;padding:17px 18px;border:1px solid #dce4eb;border-radius:9px;background:#fff}
+.security-page .stat-label{display:block;color:#687c8d;font-size:12px}
+.security-page .stat-value{display:block;margin-top:7px;color:#18364d;font-size:26px;line-height:1.2;font-weight:750;overflow-wrap:anywhere}
+.security-page .stat-value.status-value{font-size:18px}
+.security-page .panel{margin-top:15px;padding:20px;border:1px solid #dce4eb;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(29,54,75,.035)}
+.security-page .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.security-page h2{margin:0;color:#203c52;font-size:17px;font-weight:750}
+.security-page .panel-desc{margin:6px 0 0;color:#71818e;font-size:12px;line-height:1.7}
+.security-page .run-button{flex:none;min-height:39px;padding:0 16px;border:1px solid #244e6b;border-radius:7px;background:#244e6b;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.security-page .run-button:disabled{opacity:.55;cursor:wait}
+.security-page .results{display:grid;gap:9px}
+.security-page .result{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:13px 14px;border:1px solid #e5ebf0;border-radius:7px;background:#fff}
+.security-page .result-main{min-width:0}
+.security-page .result-name{display:block;color:#293f50;font-size:13px;font-weight:700;line-height:1.5}
+.security-page .result-detail{display:block;margin-top:4px;color:#71818e;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.security-page .result-status{flex:none;min-width:76px;padding:5px 8px;border-radius:5px;background:#f0f3f5;color:#647482;text-align:center;font-size:11px;font-weight:750}
+.security-page .result-status.pass{background:#e8f5ee;color:#187548}
+.security-page .result-status.warn{background:#fff4df;color:#91600e}
+.security-page .result-status.fail{background:#fdeceb;color:#b42318}
+.security-page .section-label{margin:17px 0 8px;color:#607589;font-size:11px;font-weight:800;letter-spacing:.06em}
+.security-page .footnote{margin:18px 2px 0;color:#8795a0;font-size:10px;line-height:1.8}
+.security-page .dashboard-link{color:#315d7c;text-decoration:underline;text-underline-offset:2px}
+.security-page .footer{margin-top:28px;padding-top:14px;border-top:1px solid #dce4eb;color:#8996a1;font-size:10px}
+@media(max-width:650px){
+ .security-page .security-wrap{padding:21px 14px 40px}
+ .security-page .security-head{display:block}
+ .security-page .back-link{margin-top:14px}
+ .security-page .summary{grid-template-columns:1fr 1fr}
+ .security-page .stat:last-child{grid-column:1/-1}
+ .security-page .panel{padding:15px}
+ .security-page .panel-head{display:block}
+ .security-page .run-button{margin-top:12px}
+ .security-page .result{gap:9px;padding:11px}
+ .security-page .result-status{min-width:66px}
+}
 </style>
 </head>
-<body>
+<body class="security-page">
 <main class="security-wrap">
 <header class="security-head">
-<div><h1>セキュリティ診断</h1><p>システムが自動で検査し、結果を判定します</p></div>
-<a class="security-back" href="/teacher/">採点ホームへ戻る</a>
+<div>
+<p class="eyebrow">SYSTEM SECURITY</p>
+<h1>セキュリティ診断</h1>
+<p class="subtitle">通信・ブラウザ設定・認証状態を自動確認し、サーバー側での確認が必要な項目も分けて表示します。</p>
+</div>
+<a class="back-link" href="/teacher/">採点ホームへ戻る</a>
 </header>
-<div class="security-note">このページはチェックリストではありません。実行可能な検査はシステムが自動で行います。安全性を確認できない項目は「検査不能」と表示し、未検査を合格扱いにはしません。診断中に答案・成績・生徒情報を変更・削除しません。</div>
-<section class="security-summary" aria-label="診断概要">
-<div class="security-stat"><span>合格</span><strong id="pass-count">0</strong></div>
-<div class="security-stat"><span>要確認・不合格</span><strong id="issue-count">0</strong></div>
-<div class="security-stat"><span>総合判定</span><strong id="overall">診断中</strong></div>
+
+<div class="intro">この診断は読み取り専用です。答案・成績・生徒情報の変更や削除、攻撃コードの送信は行いません。実際に確認できた項目だけを合格とし、未検査・未設定の項目を合格扱いにはしません。</div>
+
+<section class="summary" aria-label="診断概要">
+<div class="stat"><span class="stat-label">合格</span><strong class="stat-value" id="pass-count">0</strong></div>
+<div class="stat"><span class="stat-label">要確認・不合格</span><strong class="stat-value" id="issue-count">0</strong></div>
+<div class="stat"><span class="stat-label">総合判定</span><strong class="stat-value status-value" id="overall" aria-live="polite">診断準備中</strong></div>
 </section>
-<section class="security-panel">
-<h2>自動診断結果</h2>
-<p>ページ応答、認証状態、権限、CSP、ブラウザ側の安全な表示処理、サーバー側セッション機能の応答を検査します。</p>
-<button class="security-button" id="run-tests" type="button">再診断</button>
-<div class="security-results" id="results" aria-live="polite"></div>
-</section>
-<section class="security-panel">
-<h2>サーバー・データベース診断</h2>
-<p>SQLインジェクション、IDOR、CSRF、ファイルアップロード検証、Supabase RLS、権限変更後の旧トークン無効化は、サーバー側の検査機能と専用テストアカウントを使って自動検査する必要があります。</p>
-<div class="security-results" id="server-results" aria-live="polite">
-<div class="security-result"><div>SQLインジェクション耐性<small>安全な検査用APIが未接続のため、未検査を合格にはしません。</small></div><span class="security-status warn">検査不能</span></div>
-<div class="security-result"><div>IDOR・データ分離<small>別ユーザーのテストアカウントを使うサーバー側検査が必要です。</small></div><span class="security-status warn">検査不能</span></div>
-<div class="security-result"><div>CSRF対策<small>更新APIのサーバー側検査が必要です。</small></div><span class="security-status warn">検査不能</span></div>
-<div class="security-result"><div>ファイルアップロード検証<small>アップロードAPIに対する隔離された検査が必要です。</small></div><span class="security-status warn">検査不能</span></div>
-<div class="security-result"><div>Supabase RLS・権限変更後の失効<small>データベースポリシーと別権限テストユーザーによる検査が必要です。</small></div><span class="security-status warn">検査不能</span></div>
+
+<section class="panel">
+<div class="panel-head">
+<div><h2>自動診断</h2><p class="panel-desc">本番サイトに対して、ブラウザから安全に確認できる項目を検査します。</p></div>
+<button class="run-button" id="run-tests" type="button">診断を実行</button>
+</div>
+<div class="results" id="results" aria-live="polite">
+<div class="result"><div class="result-main"><span class="result-name">診断プログラム</span><span class="result-detail">読み込みを確認しています。</span></div><span class="result-status">準備中</span></div>
 </div>
 </section>
-<div class="security-note">注意：ブラウザだけで実行できる検査と、サーバー・データベース側でしか検査できない項目は分けて表示しています。全ページの画面操作試験や本格的な侵入テストを実施したと偽って表示することはありません。</div>
-<p class="security-foot">テスト成績システム セキュリティ診断</p>
+
+<section class="panel">
+<div class="panel-head"><div><h2>ランサムウェア対策</h2><p class="panel-desc">感染時の被害を抑え、答案・成績データを復旧できるかを確認する8項目です。</p></div></div>
+<p class="section-label">確認状況</p>
+<div class="results" id="ransomware-results">
+<div class="result"><div class="result-main"><span class="result-name">HTTPS通信</span><span class="result-detail">通信経路の暗号化</span></div><span class="result-status">診断待ち</span></div>
+<div class="result"><div class="result-main"><span class="result-name">不正ログイン対策</span><span class="result-detail">漏えいパスワード保護、ログイン試行制限、多要素認証など</span></div><span class="result-status warn">設定確認が必要</span></div>
+<div class="result"><div class="result-main"><span class="result-name">データベースのアクセス制御（RLS）</span><span class="result-detail">利用者ごとのデータ分離と権限チェック</span></div><span class="result-status warn">DB検査結果を確認</span></div>
+<div class="result"><div class="result-main"><span class="result-name">データの定期バックアップ</span><span class="result-detail">データベースとStorage内の答案ファイルを別々に保護</span></div><span class="result-status warn">設定確認が必要</span></div>
+<div class="result"><div class="result-main"><span class="result-name">バックアップからの復元テスト</span><span class="result-detail">隔離した検証環境で復元できることを確認</span></div><span class="result-status warn">未確認</span></div>
+<div class="result"><div class="result-main"><span class="result-name">不正なファイルのアップロード対策</span><span class="result-detail">許可形式、ファイルサイズ、アクセス権限、検査</span></div><span class="result-status warn">設定確認が必要</span></div>
+<div class="result"><div class="result-main"><span class="result-name">ファイル暗号化・改ざん対策</span><span class="result-detail">保存時の保護、原本の完全性、変更履歴</span></div><span class="result-status warn">実装確認が必要</span></div>
+<div class="result"><div class="result-main"><span class="result-name">感染時のシステム隔離・復旧手順</span><span class="result-detail">アクセス遮断、認証情報の失効、安全なバックアップからの復旧</span></div><span class="result-status warn">手順確認が必要</span></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>サーバー・データベース側の追加検査</h2>
+<p class="panel-desc">これらはブラウザだけでは合格判定できません。専用の検証アカウント・API・復旧環境を用いた検査が必要です。</p>
+<div class="results" id="server-results">
+<div class="result"><div class="result-main"><span class="result-name">SQLインジェクション・IDOR・CSRF</span><span class="result-detail">APIの入力検証、他ユーザーのデータ参照・更新拒否を検証</span></div><span class="result-status warn">別途検査</span></div>
+<div class="result"><div class="result-main"><span class="result-name">Supabase RLS・Storageポリシー</span><span class="result-detail">匿名・生徒・先生の各権限で読み書き可否を検証</span></div><span class="result-status warn">別途検査</span></div>
+<div class="result"><div class="result-main"><span class="result-name">バックアップの隔離・復元</span><span class="result-detail">本番とは分離した環境でDBとファイルの復元を確認</span></div><span class="result-status warn">別途検査</span></div>
+</div>
+</section>
+
+<p class="footnote">管理画面での設定確認：<a class="dashboard-link" href="https://supabase.com/dashboard/project/vwlxcregufhhfzjrnnrr" target="_blank" rel="noopener noreferrer">Supabaseプロジェクト</a>。診断結果は本番環境で実行した検査の範囲に限られ、第三者による侵入テストや完全な安全性を保証するものではありません。</p>
+<footer class="footer">テスト成績システム · SYSTEM SECURITY</footer>
 </main>
 <script src="/vendor/supabase-js-2.120.0.js"></script>
 <script src="/js/config.js"></script>

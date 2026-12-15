@@ -179,8 +179,8 @@ for (const sourceHtml of htmlFiles) {
   for (const m of html.matchAll(/\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi)) {
     styleAttributeHashes.push(sha(decodeEntities(m[2]), "sha256"));
   }
-  for (const m of html.matchAll(/<script\b([^>]*)>([\\s\\S]*?)<\/script\s*>/gi)) {
-    if (/\\bsrc\\s*=/i.test(m[1]) || !m[2].trim()) continue;
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    if (/\bsrc\s*=/i.test(m[1]) || !m[2].trim()) continue;
     if (m[2].includes("__TEST_SCORE_VENDOR_INTEGRITY__")) continue;
     inlineHashes.push(sha(m[2], "sha256"));
   }

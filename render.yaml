@@ -2,7 +2,7 @@ services:
   - type: web
     name: test-score-system
     runtime: static
-    buildCommand: node scripts/build-security.mjs
+    buildCommand: npm ci && npm run build:security
     staticPublishPath: .security-build/public
     headers:
       - path: /*
@@ -15,6 +15,9 @@ services:
         name: X-Frame-Options
         value: DENY
       - path: /*
+        name: X-Permitted-Cross-Domain-Policies
+        value: none
+      - path: /*
         name: Referrer-Policy
         value: strict-origin-when-cross-origin
       - path: /*
@@ -25,4 +28,4 @@ services:
         value: same-origin-allow-popups
       - path: /*
         name: Content-Security-Policy
-        value: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+        value: "default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://vwlxcregufhhfzjrnnrr.supabase.co; connect-src 'self' https://vwlxcregufhhfzjrnnrr.supabase.co wss://vwlxcregufhhfzjrnnrr.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"

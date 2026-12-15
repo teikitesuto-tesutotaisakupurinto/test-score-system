@@ -35,7 +35,7 @@ jobs:
             (cd "$dir" && deno cache --lock=deno.lock --lock-write index.ts)
           done
       - name: Commit generated lockfiles on main
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail

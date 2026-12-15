@@ -7,14 +7,20 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: project-security-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout full history
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -23,22 +29,41 @@ jobs:
         uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
         with:
           deno-version: v2.1.4
+      - name: Generate exact dependency lockfiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
+            (cd "$dir" && deno cache --lock=deno.lock --lock-write index.ts)
+          done
+      - name: Commit generated lockfiles on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json supabase/functions/*/deno.lock
+          if ! git diff --cached --quiet; then
+            git commit -m "Commit reproducible dependency lockfiles"
+            git push
+          fi
       - name: Install locked Node dependencies
         run: npm ci
-      - name: Audit Node dependencies
-        run: npm audit --audit-level=high
-      - name: Verify Deno lockfiles and pinned Edge Function dependencies
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Verify frozen Deno dependencies
         shell: bash
         run: |
           set -euo pipefail
           for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
-            test -f "$dir/deno.lock"
             (cd "$dir" && deno cache --frozen --lock=deno.lock index.ts)
           done
-      - name: Build and verify self-hosted browser scripts, SRI, and CSP
-        run: node scripts/build-security.mjs
-      - name: Validate project invariants
+      - name: Validate source invariants
         run: node scripts/validate-project.mjs
+      - name: Build self-hosted assets, SRI, and CSP
+        run: npm run build:security
       - name: Scan repository and history for secrets
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c
         env:

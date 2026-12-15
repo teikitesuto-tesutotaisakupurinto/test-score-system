@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --lockfile-version=3
           for dir in supabase/functions/create-student-account supabase/functions/reset-student-password supabase/functions/test-score-retention; do
             (cd "$dir" && deno cache --lock=deno.lock index.ts)
           done

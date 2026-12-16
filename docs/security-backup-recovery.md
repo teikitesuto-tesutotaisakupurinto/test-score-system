@@ -2,7 +2,7 @@
 
 ## 現在の制約
 
-このプロジェクトのSupabase組織はFreeプランです。Freeプランでは自動データベースバックアップとPoint-in-Time Recoveryは提供されません。また、Supabaseの通常のデータベースダンプは `auth` と `storage` などの管理スキーマを除外するため、Storageの実ファイルと認証ユーザーは別途扱う必要があります。
+このプロジェクトのSupabase組織はFreeプランです。FreeプランではSupabaseが保持するデータベースバックアップをDashboardからダウンロードできず、Point-in-Time Recovery（PITR）も利用できません。必要な時点の外部保管には、CLI等による手動／定期ダンプを別途構成する必要があります。また、Supabaseの通常のデータベースダンプは `auth` と `storage` などの管理スキーマを除外するため、Storageの実ファイルと認証ユーザーは別途扱う必要があります。
 
 - Supabase料金表: https://supabase.com/pricing
 - Supabase本番チェックリスト: https://supabase.com/docs/guides/deployment/going-into-prod
@@ -73,7 +73,7 @@ supabase storage cp ss:///test-files backups/storage/test-files -r --experimenta
 
 ## 自動化の前提と未完了事項
 
-Supabase Freeプランでは自動データベースバックアップ／PITRを利用できない。外部の暗号化バックアップ先と専用資格情報が未設定のままでは、Render Cron等を作っても信頼できるバックアップにはならない。個人情報を含む答案・成績をGitHubや一時ディスクへ保存する運用は採用しない。
+Supabase FreeプランではDashboardからDBバックアップをダウンロードできず、PITRも利用できない。CLI等による外部ダンプは別途構成可能だが、保存先・資格情報が必要。外部の暗号化バックアップ先と専用資格情報が未設定のままでは、Render Cron等を作っても信頼できるバックアップにはならない。個人情報を含む答案・成績をGitHubや一時ディスクへ保存する運用は採用しない。
 
 現状のDB実測では、答案6件のうち原本SHA-256記録があるものは3件。新規答案はアップロード時に記録するが、既存3件は原本ファイルの再取得・ハッシュ補完が必要。answer_original_integrity の既存記録は変更・削除しない。
 

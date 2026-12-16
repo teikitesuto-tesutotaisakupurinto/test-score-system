@@ -95,6 +95,29 @@
   }
   button.disabled=false;button.textContent="再診断";
  }
+
+ const integrityRepairButton=document.getElementById("repair-integrity");
+ const integrityRepairStatus=document.getElementById("repair-integrity-status");
+ if(integrityRepairButton&&integrityRepairStatus){
+  integrityRepairButton.addEventListener("click",async()=>{
+   if(!supabaseClient?.functions){integrityRepairStatus.textContent="Supabase接続が利用できません。再読み込みしてください。";return;}
+   integrityRepairButton.disabled=true;
+   integrityRepairStatus.textContent="担当テストの原本を照合し、不足記録を追加しています…";
+   try{
+    const {data,error}=await supabaseClient.functions.invoke("backfill-answer-integrity",{body:{}});
+    if(error)throw error;
+    if(!data||data.success!==true){
+     integrityRepairStatus.textContent="補完未完了。追加: "+Number(data?.added||0)+"件 / 失敗: "+Number(data?.failed||0)+"件。";
+    }else{
+     integrityRepairStatus.textContent="補完完了。確認対象: "+Number(data.scanned||0)+"件 / 既存: "+Number(data.alreadyRecorded||0)+"件 / 新規追加: "+Number(data.added||0)+"件。再診断で確認してください。";
+     await run();
+    }
+   }catch(error){
+    integrityRepairStatus.textContent="補完に失敗しました。ログイン状態を確認して再試行してください。";
+   }finally{integrityRepairButton.disabled=false;}
+  });
+ }
+
  button.addEventListener("click",run);
  (async()=>{
   try{

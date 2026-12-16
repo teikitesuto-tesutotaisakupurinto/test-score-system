@@ -65,11 +65,19 @@
    const profile=await window.getProfile();
    return profile&&profile.role==="teacher"?{status:"合格",detail:"先生権限を確認しました。"}:{status:"不合格",detail:"先生権限を確認できません。"};
   });
+  let supabaseClient=null;
   await execute("Supabase接続",async()=>{
-   const client=window.__APP_SUPABASE_CLIENT__;
-   if(!client||!client.auth)return {status:"不合格",detail:"Supabaseクライアントが初期化されていません。"};
-   const {error}=await client.auth.getSession();
+   supabaseClient=window.__APP_SUPABASE_CLIENT__||window.supabaseClient||window.SB;
+   if(!supabaseClient||!supabaseClient.auth)return {status:"不合格",detail:"Supabaseクライアントが初期化されていません。"};
+   const {error}=await supabaseClient.auth.getSession();
    return !error?{status:"合格",detail:"Supabase認証サービスから応答がありました。"}:{status:"不合格",detail:"Supabase認証サービスがエラーを返しました。"};
+  });
+  await execute("答案原本SHA-256整合性記録",async()=>{
+   if(!supabaseClient?.functions?.invoke)return {status:"検査不能",detail:"整合性記録補完機能を呼び出せません。"};
+   const {data,error}=await supabaseClient.functions.invoke("backfill-answer-integrity",{body:{}});
+   if(error) return {status:"不合格",detail:"原本ハッシュ補完に失敗しました。先生で再ログインして再診断してください。"};
+   if(!data||data.success!==true||Number(data.failed)!==0) return {status:"不合格",detail:"原本 "+(data?.scanned??"不明")+"件を確認、追加 "+(data?.added??0)+"件、失敗 "+(data?.failed??"不明")+"件。"+(data?.errors?.[0]||"")};
+   return {status:"合格",detail:"原本 "+data.scanned+"件を確認。既存 "+data.alreadyRecorded+"件、新規補完 "+data.added+"件、失敗0件。原本・答案・成績データは変更していません。"};
   });
   await execute("ブラウザ側XSS安全表示",async()=>{
    const node=document.createElement("div"),payload="<img src=x on"+"error=alert(1)>";

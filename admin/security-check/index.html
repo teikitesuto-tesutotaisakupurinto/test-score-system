@@ -41,13 +41,13 @@
 <p class="section-label">確認状況</p>
 <div class="results" id="ransomware-results">
 <div class="result"><div class="result-main"><span class="result-name">HTTPS通信</span><span class="result-detail">通信経路の暗号化</span></div><span class="result-status">診断待ち</span></div>
-<div class="result"><div class="result-main"><span class="result-name">不正ログイン対策</span><span class="result-detail">漏えいパスワード保護、ログイン試行制限、多要素認証など</span></div><span class="result-status warn">設定確認が必要</span></div>
-<div class="result"><div class="result-main"><span class="result-name">データベースのアクセス制御（RLS）</span><span class="result-detail">publicテーブルでRLS有効を確認済み。別ユーザー権限での実アクセス検査は未実施</span></div><span class="result-status warn">有効・追加検証</span></div>
-<div class="result"><div class="result-main"><span class="result-name">データの定期バックアップ</span><span class="result-detail">データベースとStorage内の答案ファイルを別々に保護</span></div><span class="result-status warn">設定確認が必要</span></div>
-<div class="result"><div class="result-main"><span class="result-name">バックアップからの復元テスト</span><span class="result-detail">隔離した検証環境で復元できることを確認</span></div><span class="result-status warn">未確認</span></div>
-<div class="result"><div class="result-main"><span class="result-name">不正なファイルのアップロード対策</span><span class="result-detail">許可形式、ファイルサイズ、アクセス権限、検査</span></div><span class="result-status warn">設定確認が必要</span></div>
-<div class="result"><div class="result-main"><span class="result-name">ファイル暗号化・改ざん対策</span><span class="result-detail">保存時の保護、原本の完全性、変更履歴</span></div><span class="result-status warn">実装確認が必要</span></div>
-<div class="result"><div class="result-main"><span class="result-name">感染時のシステム隔離・復旧手順</span><span class="result-detail">アクセス遮断、認証情報の失効、安全なバックアップからの復旧</span></div><span class="result-status warn">手順確認が必要</span></div>
+<div class="result"><div class="result-main"><span class="result-name">不正ログイン対策</span><span class="result-detail">パスワード最小12文字・大小英字/数字/記号、OTP有効期限600秒は設定変更の報告あり。ログイン試行制限の実値と漏えいパスワード保護は未確認（Freeプランでは漏えいパスワード保護を利用不可）。</span></div><span class="result-status warn">一部未設定・要確認</span></div>
+<div class="result"><div class="result-main"><span class="result-name">データベースのアクセス制御（RLS）</span><span class="result-detail">DB実測：publicテーブル39/39でRLS有効、publicビュー7件はsecurity_invoker。4バケットすべて非公開。別ユーザー実アクセス検査は実施報告あり。</span></div><span class="result-status pass">設定確認済み・実アクセス報告あり</span></div>
+<div class="result"><div class="result-main"><span class="result-name">データの定期バックアップ</span><span class="result-detail">Supabase Freeプランでは自動DBバックアップの提供なし。外部の暗号化バックアップ先・定期実行資格情報は未接続。DBとStorageファイルを別々に保護する必要があります。</span></div><span class="result-status fail">自動化未構成</span></div>
+<div class="result"><div class="result-main"><span class="result-name">バックアップからの復元テスト</span><span class="result-detail">利用者から復元テスト実施済みとの報告あり。こちらでは復元先・照合結果を独立確認していません。</span></div><span class="result-status warn">実施報告あり・独立未検証</span></div>
+<div class="result"><div class="result-main"><span class="result-name">不正なファイルのアップロード対策</span><span class="result-detail">4バケット非公開・MIME/サイズ制限、拡張子と実データの署名照合、ZIPのパス traversal/圧縮率/件数/展開サイズ事前検査、回帰テストあり。大量ZIP処理は実施報告あり。</span></div><span class="result-status pass">実装・回帰検査済み</span></div>
+<div class="result"><div class="result-main"><span class="result-name">ファイル暗号化・改ざん対策</span><span class="result-detail">Supabase Storageの保存時暗号化はサービス側管理。原本SHA-256と変更・削除を防ぐDBトリガーを確認。ただし既存答案6件中、ハッシュ記録は3件のみ。</span></div><span class="result-status warn">一部実装・3件不足</span></div>
+<div class="result"><div class="result-main"><span class="result-name">感染時のシステム隔離・復旧手順</span><span class="result-detail">バックアップ・復旧手順書あり。アカウント失効、公開停止、外部バックアップからの隔離復旧を本番相当の訓練で確認する必要があります。</span></div><span class="result-status warn">手順書あり・訓練未実施</span></div>
 </div>
 </section>
 
@@ -61,12 +61,28 @@
 </div>
 </section>
 
+
+<section class="panel">
+<h2>認証・ログイン攻撃対策</h2>
+<p class="panel-desc">CAPTCHAは導入しない方針を維持します。認証のレート制限はSupabase管理画面の実値を確認し、推測で合格にしません。</p>
+<div class="results">
+<div class="result"><div class="result-main"><span class="result-name">ログイン試行回数・認証API制限</span><span class="result-detail">SupabaseのAuthentication → Rate Limitsで実際の設定値を確認する必要があります。アプリ側から設定値を読み取るAPIは利用できません。</span></div><span class="result-status warn">管理画面確認が必要</span></div>
+<div class="result"><div class="result-main"><span class="result-name">漏えいパスワード保護</span><span class="result-detail">Supabase Freeプランでは利用できません。現在のプラン制約として残ります。</span></div><span class="result-status warn">プラン制限</span></div>
+</div>
+<p class="panel-desc"><a class="dashboard-link" href="https://supabase.com/dashboard/project/vwlxcregufhhfzjrnnrr/auth/rate-limits" target="_blank" rel="noopener noreferrer">Rate Limitsを開く</a>　<a class="dashboard-link" href="https://supabase.com/dashboard/project/vwlxcregufhhfzjrnnrr/auth/attack-protection" target="_blank" rel="noopener noreferrer">Attack Protectionを開く</a></p>
+</section>
+<section class="panel">
+<h2>バックアップ・復旧の運用制約</h2>
+<p class="panel-desc">現在はFreeプランであり、Supabaseの自動データベースバックアップやPITRを前提にできません。答案ファイルを含む外部バックアップ先もまだ接続されていません。バックアップ先の契約・資格情報なしに自動化したと表示することはしません。</p>
+<p class="panel-desc"><a class="dashboard-link" href="/docs/security-backup-recovery.md">バックアップ・復旧手順書</a></p>
+</section>
+
 <p class="footnote">管理画面での設定確認：<a class="dashboard-link" href="https://supabase.com/dashboard/project/vwlxcregufhhfzjrnnrr" target="_blank" rel="noopener noreferrer">Supabaseプロジェクト</a>。診断結果は本番環境で実行した検査の範囲に限られ、第三者による侵入テストや完全な安全性を保証するものではありません。</p>
 <footer class="footer">テスト成績システム · SYSTEM SECURITY</footer>
 </main>
 <script src="/vendor/supabase-js-2.120.0.js"></script>
 <script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
-<script src="/admin/security-check/diagnostics.js?v=20261216-3"></script>
+<script src="/admin/security-check/diagnostics.js?v=20261216-4"></script>
 </body>
 </html>

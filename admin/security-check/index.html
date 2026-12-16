@@ -55,9 +55,9 @@
 <h2>サーバー・データベース側の追加検査</h2>
 <p class="panel-desc">これらはブラウザだけでは合格判定できません。専用の検証アカウント・API・復旧環境を用いた検査が必要です。</p>
 <div class="results" id="server-results">
-<div class="result"><div class="result-main"><span class="result-name">SQLインジェクション・IDOR・CSRF</span><span class="result-detail">APIの入力検証、他ユーザーのデータ参照・更新拒否を検証</span></div><span class="result-status warn">別途検査</span></div>
-<div class="result"><div class="result-main"><span class="result-name">Supabase RLS・Storageポリシー</span><span class="result-detail">匿名・生徒・先生の各権限で読み書き可否を検証</span></div><span class="result-status warn">別途検査</span></div>
-<div class="result"><div class="result-main"><span class="result-name">バックアップの隔離・復元</span><span class="result-detail">本番とは分離した環境でDBとファイルの復元を確認</span></div><span class="result-status warn">別途検査</span></div>
+<div class="result"><div class="result-main"><span class="result-name">SQLインジェクション・IDOR・CSRF</span><span class="result-detail">他ユーザーの答案・成績が見えないことは実アカウントで検証済みとの報告あり。SQLi/CSRFの専用侵入テストは未実施。</span></div><span class="result-status warn">一部実施報告あり</span></div>
+<div class="result"><div class="result-main"><span class="result-name">Supabase RLS・Storageポリシー</span><span class="result-detail">DB実測でpublicテーブル39/39 RLS有効、ビュー7件security_invoker、Storage4バケット非公開。実アカウントでの他人データ遮断も検証済みとの報告あり。</span></div><span class="result-status pass">DB設定確認・実アカウント報告あり</span></div>
+<div class="result"><div class="result-main"><span class="result-name">バックアップの隔離・復元</span><span class="result-detail">復元テスト実施済みとの報告あり。外部バックアップの定期自動化は未構成。</span></div><span class="result-status warn">復元実施報告あり・自動化未構成</span></div>
 </div>
 </section>
 

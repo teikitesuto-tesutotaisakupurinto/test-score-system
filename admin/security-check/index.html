@@ -18,7 +18,7 @@
 <a class="back-link" href="/teacher/">採点ホームへ戻る</a>
 </header>
 
-<div class="intro">この診断は読み取り専用です。答案・成績・生徒情報の変更や削除、ハッシュ記録の補完、攻撃コードの送信は行いません。実際に確認できた項目だけを合格とし、未検査・未設定の項目を合格扱いにはしません。</div>
+<div class="intro">自動診断は読み取り専用です。答案・成績・生徒情報は変更しません。ハッシュ記録の補完は、下の専用ボタンを先生が押した場合に限り実行されます。実際に確認できた項目だけを合格とし、未検査・未設定の項目を合格扱いにはしません。</div>
 
 <section class="summary" aria-label="診断概要">
 <div class="stat"><span class="stat-label">合格</span><strong class="stat-value" id="pass-count">0</strong></div>
@@ -49,6 +49,13 @@
 <div class="result"><div class="result-main"><span class="result-name">ファイル暗号化・改ざん対策</span><span class="result-detail">Supabase Storageの保存時暗号化はサービス側管理。原本SHA-256と変更・削除を防ぐDBトリガーを確認。ただし既存答案6件中、ハッシュ記録は3件のみ。</span></div><span class="result-status warn">一部実装・3件不足</span></div>
 <div class="result"><div class="result-main"><span class="result-name">感染時のシステム隔離・復旧手順</span><span class="result-detail">バックアップ・復旧手順書あり。アカウント失効、公開停止、外部バックアップからの隔離復旧を本番相当の訓練で確認する必要があります。</span></div><span class="result-status warn">手順書あり・訓練未実施</span></div>
 </div>
+</section>
+
+<section class="panel">
+<h2>答案原本SHA-256記録の不足分補完</h2>
+<p class="panel-desc">自動診断とは別の、先生が明示的に実行する補修操作です。ログイン中の先生が作成したテストと、共有採点が有効なテストだけを対象にします。原本ファイル・答案・採点結果は変更せず、不足しているSHA-256記録のみ追加します。</p>
+<button class="run-button" type="button" id="repair-integrity">不足しているSHA-256記録を補完</button>
+<p class="panel-desc" id="repair-integrity-status" aria-live="polite">実行前です。必要な場合のみボタンを押してください。</p>
 </section>
 
 <section class="panel">
@@ -83,6 +90,6 @@
 <script src="/vendor/supabase-js-2.120.0.js"></script>
 <script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
-<script src="/admin/security-check/diagnostics.js?v=20261216-6"></script>
+<script src="/admin/security-check/diagnostics.js?v=20261216-7"></script>
 </body>
 </html>

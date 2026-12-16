@@ -5,6 +5,7 @@
  const $=id=>document.getElementById(id);
  const results=$("results"),button=$("run-tests"),passCount=$("pass-count"),issueCount=$("issue-count"),overall=$("overall");
  if(!results||!button||!passCount||!issueCount||!overall)return;
+ let supabaseClient=null;
  const checks=[];
  function addResult(container,name,status,detail){
   const row=document.createElement("div");row.className="result";
@@ -65,7 +66,7 @@
    const profile=await window.getProfile();
    return profile&&profile.role==="teacher"?{status:"合格",detail:"先生権限を確認しました。"}:{status:"不合格",detail:"先生権限を確認できません。"};
   });
-  let supabaseClient=null;
+  supabaseClient=null;
   await execute("Supabase接続",async()=>{
    supabaseClient=window.__APP_SUPABASE_CLIENT__||window.supabaseClient||window.SB;
    if(!supabaseClient||!supabaseClient.auth)return {status:"不合格",detail:"Supabaseクライアントが初期化されていません。"};

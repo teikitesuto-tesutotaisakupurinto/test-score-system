@@ -72,22 +72,17 @@
    const {error}=await supabaseClient.auth.getSession();
    return !error?{status:"合格",detail:"Supabase認証サービスから応答がありました。"}:{status:"不合格",detail:"Supabase認証サービスがエラーを返しました。"};
   });
-  let integritySummary=null;
   await execute("答案原本SHA-256整合性記録",async()=>{
-   if(!supabaseClient?.functions?.invoke)return {status:"検査不能",detail:"整合性記録補完機能を呼び出せません。"};
-   const {data,error}=await supabaseClient.functions.invoke("backfill-answer-integrity",{body:{}});
-   if(error) return {status:"不合格",detail:"原本ハッシュ補完に失敗しました。先生で再ログインして再診断してください。"};
-   integritySummary=data||null;
-   if(!data||data.success!==true||Number(data.failed)!==0) return {status:"不合格",detail:"原本 "+(data?.scanned??"不明")+"件を確認、追加 "+(data?.added??0)+"件、失敗 "+(data?.failed??"不明")+"件。"+(data?.errors?.[0]||"")};
-   return {status:"合格",detail:"原本 "+data.scanned+"件を確認。既存 "+data.alreadyRecorded+"件、新規補完 "+data.added+"件、失敗0件。原本・答案・成績データは変更していません。"};
+   if(!supabaseClient?.from)return {status:"検査不能",detail:"Supabaseデータベース接続を利用できません。"};
+   const {count:answerCount,error:answerError}=await supabaseClient.from("answer_sheets").select("id",{count:"exact",head:true}).not("original_file_path","is",null);
+   if(answerError)return {status:"検査不能",detail:"ログイン中の先生が閲覧できる答案原本の件数を確認できません。データは変更していません。"};
+   const {count:integrityCount,error:integrityError}=await supabaseClient.from("answer_original_integrity").select("answer_sheet_id",{count:"exact",head:true});
+   if(integrityError)return {status:"検査不能",detail:"ログイン中の先生が閲覧できるSHA-256記録の件数を確認できません。データは変更していません。"};
+   const total=Number(answerCount||0),recorded=Number(integrityCount||0),missing=Math.max(0,total-recorded);
+   return missing===0
+    ?{status:"合格",detail:"閲覧可能な答案原本 "+total+" 件に対し、SHA-256記録 "+recorded+" 件を確認しました。読み取りのみ実行しました。"}
+    :{status:"要確認",detail:"閲覧可能な答案原本 "+total+" 件、SHA-256記録 "+recorded+" 件。差分 "+missing+" 件です。読み取りのみ実行し、答案・成績・ファイルは変更していません。"};
   });
-  const ransomwareIntegrityRow=$("ransomware-results")?.querySelectorAll(".result")[6];
-  if(ransomwareIntegrityRow&&integritySummary&&integritySummary.success===true&&Number(integritySummary.failed)===0){
-   const detail=ransomwareIntegrityRow.querySelector(".result-detail");
-   const badge=ransomwareIntegrityRow.querySelector(".result-status");
-   if(detail)detail.textContent="原本SHA-256記録を "+integritySummary.scanned+"/"+integritySummary.scanned+" 件確認（新規補完 "+integritySummary.added+" 件）。既存ファイル・答案・成績データは変更していません。";
-   if(badge){badge.className="result-status pass";badge.textContent="記録補完・確認済み";}
-  }
   await execute("ブラウザ側XSS安全表示",async()=>{
    const node=document.createElement("div"),payload="<img src=x on"+"error=alert(1)>";
    node.textContent=payload;

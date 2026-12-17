@@ -486,6 +486,7 @@ async function uploadModelAnswer() {
           throw uploadError;
 
         }
+        await syncGoogleDriveFile("test-files", path);
 
 
         const {

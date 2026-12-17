@@ -1030,28 +1030,20 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   async function loadItemStatistics() {
     itemStatistics = [];
     questionDetails = [];
-    const subjectId = activeSubjectId || answer?.subject_id || null;
-    if (!subjectId) return;
+    const questionIds = [...new Set(boxes.map(box => box.question_id).filter(Boolean))];
 
     const [statsResult, questionsResult] = await Promise.all([
-      supabaseClient.rpc("get_student_question_average_rates", {
-        p_test_id: testId,
-        p_subject_id: subjectId
-      }),
-      Promise.resolve({ data: [], error: null })
+      supabaseClient.from("item_statistics").select("question_id,score_rate").eq("test_id", testId),
+      questionIds.length
+        ? supabaseClient.from("questions").select("id,question_no,viewpoint").in("id", questionIds)
+        : Promise.resolve({ data: [], error: null })
     ]);
 
     if (statsResult.error) {
-      console.warn("student question average RPC:", statsResult.error);
+      console.warn("item_statistics could not be loaded:", statsResult.error);
     } else {
-      itemStatistics = (statsResult.data || []).map(row => ({
-        layout_box_id: row.layout_box_id,
-        score_rate: Number(row.score_rate),
-        average_score: Number(row.average_score),
-        examinee_count: Number(row.examinee_count)
-      }));
+      itemStatistics = statsResult.data || [];
     }
-
     if (questionsResult.error) {
       console.warn("question details could not be loaded:", questionsResult.error);
     } else {
@@ -1080,8 +1072,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       return;
     }
 
-    const rateByBoxId = new Map(itemStatistics.map(row => [String(row.layout_box_id), Number(row.score_rate)]));
-    const rateByQuestion = new Map(itemStatistics.filter(row => row.question_id).map(row => [String(row.question_id), Number(row.score_rate)]));
+    const rateByQuestion = new Map(itemStatistics.map(row => [String(row.question_id), Number(row.score_rate)]));
     const questionById = new Map(questionDetails.map(row => [String(row.id), row]));
     const fmt = value => formatNumber(value);
     const rateBar = (average, own) => {
@@ -1100,7 +1091,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       const maxPoints = items.reduce((sum, box) => sum + (Number(box.points) || 0), 0);
       const earned = items.reduce((sum, box) => sum + findScore(box.id), 0);
       const avgPoints = items.reduce((sum, box) => {
-        const rate = rateByBoxId.get(String(box.id)) ?? rateByQuestion.get(String(box.question_id));
+        const rate = rateByQuestion.get(String(box.question_id));
         return sum + (Number.isFinite(rate) ? (Number(box.points) || 0) * rate / 100 : 0);
       }, 0);
       const averageRate = maxPoints > 0 ? avgPoints / maxPoints * 100 : 0;
@@ -1114,7 +1105,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       const question = questionById.get(String(box.question_id)) || {};
       const points = Number(box.points) || 0;
       const earned = findScore(box.id);
-      const averageRate = rateByBoxId.get(String(box.id)) ?? rateByQuestion.get(String(box.question_id));
+      const averageRate = rateByQuestion.get(String(box.question_id));
       const ownRate = points > 0 ? earned / points * 100 : 0;
       const average = Number.isFinite(averageRate) ? averageRate : null;
       const number = question.question_no || (box.major_no != null

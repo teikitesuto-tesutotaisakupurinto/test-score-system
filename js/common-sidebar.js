@@ -72,7 +72,8 @@
   management:[
    {group:"生徒管理",icon:"groups",items:[["生徒アカウント管理","/admin/accounts","manage_accounts"],["生徒情報管理","/admin/students","person"],["生徒登録","/admin/students/new","person_add"],["生徒CSV一括登録","/admin/students/import","drive_folder_upload"],["生徒QR管理","/admin/students/qr","qr_code_2"]]},
    {group:"クラス管理",icon:"class",items:[["クラス一覧","/admin/classes","groups"],["クラス新規登録","/admin/classes/new","group_add"]]},
-   {group:"データ管理",icon:"database",items:[["個別テストデータ管理","/admin/data-management/test","manage_search"],["全テストデータ管理","/admin/data-management/all","database"],["データ削除・初期化","/admin/data-management","delete_sweep"],["採点変更履歴","/admin/score-history","history"]]}
+   {group:"データ管理",icon:"database",items:[["個別テストデータ管理","/admin/data-management/test","manage_search"],["全テストデータ管理","/admin/data-management/all","database"],["データ削除・初期化","/admin/data-management","delete_sweep"],["採点変更履歴","/admin/score-history","history"]]},
+   {group:"システム設定",icon:"settings",items:[["Google Drive接続","/admin/google-drive","cloud_upload"]]}
   ],
   student:[
    ["ホーム","/student/","home"],

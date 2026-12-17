@@ -15,10 +15,7 @@
 <article class="check"><span>04</span><div><h3>INSERT・UPDATE・DELETEの権限検査</h3><p>実在行のUPDATE/DELETEと一意な新規行のINSERTを試し、同一トランザクションをROLLBACKします。原本整合性テーブルのUPDATE/DELETEは不変トリガーが先に拒否するため、RLS判定とは分離します。</p><b id="s4" class="status">未実施</b><p id="d4">検査SQLをコピーして実行してください。</p><button id="copy-sql" class="secondary" disabled>生徒権限の検査SQLをコピー</button></div></article>
 <article class="check"><span>05</span><div><h3>最終診断</h3><p>1〜4の結果を集約します。未実施・判定不能が残る場合は「要確認」です。</p><b id="s5" class="status">未実施</b><p id="d5">検査結果を集約します。</p></div></article>
 </div>
-<div class="result-entry"><h3>SQL Editorの実行結果を反映</h3>
-<div class="record"><label for="read-result">01・02 SELECT</label><select id="read-result"><option value="">未確認</option><option value="zero">両テーブルとも0件</option><option value="visible">どちらかで1件以上</option></select></div>
-<div class="record"><label for="write-result">04 DML</label><select id="write-result"><option value="">未確認</option><option value="denied">marking_review_casesのINSERT・UPDATE・DELETEが全てRLS拒否（integrityのINSERTは未検証）</option><option value="allowed">1つ以上の書き込みが成功</option></select></div>
-<button id="apply-results" class="secondary">実行結果を反映</button></div>
+<section class="result-entry"><h3>自動判定について</h3><p>手動で「合格」を選択する操作は廃止しました。生徒RLS・DML検査はサーバー側の検証結果が取得できるまで「要確認」とし、未実施を合格にしません。</p><p>現在、ブラウザだけでは別ユーザーのJWTを安全に偽装できないため、SQL Editorの自己申告結果を合格判定には使用しません。</p></section>
 <div class="actions"><button id="copy-report" class="secondary">検査結果をコピー</button><button id="reset" class="secondary">結果をリセット</button></div>
 </section>
 <p class="notice">重要：検査SQLは必ず最後のROLLBACKまで実行してください。SQL Editorでロール切替に失敗した場合は「判定不能」です。CSRFは別途サーバー側のOrigin検証・実HTTP試験が必要です。このページは完全な安全性を保証するものではありません。</p>

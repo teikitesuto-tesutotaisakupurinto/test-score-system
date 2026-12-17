@@ -93,13 +93,17 @@ function resolveFile(urlPath){if(Object.hasOwn(ALIASES,urlPath))return path.join
 const server=http.createServer(async(req,res)=>{try{
  const parsed=new URL(req.url,"http://localhost"),pathname=decodeURIComponent(parsed.pathname);
  if(req.method==="GET"&&pathname==="/health")return send(res,200,"ok",{"Content-Type":"text/plain; charset=utf-8"});
- if(req.method==="GET"&&pathname==="/drive/status"){
+ if(pathname==="/drive/status"&&(req.method==="GET"||req.method==="OPTIONS")){
+  const origin=req.headers.origin||"";
+  if(!SESSION_ALLOWED_ORIGINS.has(origin))return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
+  const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Vary":"Origin"};
+  if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"content-type","Access-Control-Max-Age":"600"});
   const session=await validateSession(req,res);
-  if(!session||session.role!=="teacher")return send(res,403,JSON.stringify({error:"forbidden"}),{"Content-Type":"application/json"});
+  if(!session||session.role!=="teacher")return send(res,403,JSON.stringify({error:"forbidden"}),{"Content-Type":"application/json",...cors});
   const response=await fetch(SUPABASE_URL+"/rest/v1/google_drive_connection?select=drive_folder_id,connected_at&id=eq.true&limit=1",{headers:{"apikey":SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+SUPABASE_SERVICE_ROLE_KEY}});
-  if(!response.ok)return send(res,503,JSON.stringify({error:"status_unavailable"}),{"Content-Type":"application/json"});
+  if(!response.ok)return send(res,503,JSON.stringify({error:"status_unavailable"}),{"Content-Type":"application/json",...cors});
   const rows=await response.json().catch(()=>[]);
-  return send(res,200,JSON.stringify({connected:Array.isArray(rows)&&rows.length>0,folderId:rows?.[0]?.drive_folder_id||null,connectedAt:rows?.[0]?.connected_at||null}),{"Content-Type":"application/json"});
+  return send(res,200,JSON.stringify({connected:Array.isArray(rows)&&rows.length>0,folderId:rows?.[0]?.drive_folder_id||null,connectedAt:rows?.[0]?.connected_at||null}),{"Content-Type":"application/json",...cors});
  }
 
  if(req.method==="GET"&&pathname==="/auth/google/start"){

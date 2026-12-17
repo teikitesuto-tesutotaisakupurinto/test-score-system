@@ -119,8 +119,9 @@ const server=http.createServer(async(req,res)=>{try{
  }
 
 
- if(pathname==="/drive/sync"&&req.method==="POST"){
+ if(pathname==="/drive/sync"&&(req.method==="POST"||req.method==="OPTIONS")){
   const cors={"Access-Control-Allow-Origin":req.headers.origin===APP_ORIGIN?APP_ORIGIN:NODE_ORIGIN,"Vary":"Origin"};
+  if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});
   try{
    const bearer=(req.headers.authorization||"").match(/^Bearer\\s+(.+)$/i)?.[1];
    if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});

@@ -113,26 +113,33 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,200,JSON.stringify({connected:Array.isArray(rows)&&rows.length>0,folderId:rows?.[0]?.drive_folder_id||null,connectedAt:rows?.[0]?.connected_at||null}),{"Content-Type":"application/json",...cors});
  }
 
- if(req.method==="GET"&&pathname==="/auth/google/start"){
-  const session=await validateSession(req,res);
-  if(!session||session.role!=="teacher")return forbidden(res,"Google Driveの接続には先生アカウントでログインしてください。");
-  if(!GOOGLE_CLIENT_ID||!GOOGLE_CLIENT_SECRET||!GOOGLE_REDIRECT_URI||!GOOGLE_TOKEN_ENCRYPTION_KEY||!SUPABASE_SERVICE_ROLE_KEY)return send(res,503,"Google Drive integration is not configured.",{"Content-Type":"text/plain; charset=utf-8"});
+ if(pathname==="/auth/google/start"&&(req.method==="POST"||req.method==="OPTIONS")){
+  const origin=req.headers.origin||"";
+  if(!SESSION_ALLOWED_ORIGINS.has(origin)||req.headers.host!==new URL(NODE_ORIGIN).host)return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
+  const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
+  if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});
+  const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];
+  if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
+  const userResult=await supa("/auth/v1/user",bearer);
+  if(!userResult.response.ok||!userResult.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json",...cors});
+  const profile=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(userResult.data.id),bearer);
+  if(!profile.response.ok||!Array.isArray(profile.data)||!profile.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json",...cors});
+  const role=profile.data[0].role==="admin"?"teacher":profile.data[0].role;
+  if(role!=="teacher")return send(res,403,JSON.stringify({error:"forbidden"}),{"Content-Type":"application/json",...cors});
+  if(!GOOGLE_CLIENT_ID||!GOOGLE_CLIENT_SECRET||!GOOGLE_REDIRECT_URI||!GOOGLE_TOKEN_ENCRYPTION_KEY||!SUPABASE_SERVICE_ROLE_KEY)return send(res,503,JSON.stringify({error:"google_drive_not_configured"}),{"Content-Type":"application/json",...cors});
   const state=crypto.randomBytes(32).toString("hex");
-  GOOGLE_OAUTH_STATES.set(state,{createdAt:Date.now(),userId:session.user.id});
+  GOOGLE_OAUTH_STATES.set(state,{createdAt:Date.now(),userId:userResult.data.id});
   for(const [key,item] of GOOGLE_OAUTH_STATES)if(Date.now()-item.createdAt>10*60*1000)GOOGLE_OAUTH_STATES.delete(key);
-  const secure=secureRequest(req);
-  res.setHeader("Set-Cookie","google_oauth_state="+state+"; Max-Age=600; Path=/auth/google; HttpOnly; SameSite=Lax"+(secure?"; Secure":""));
   const u=new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.searchParams.set("client_id",GOOGLE_CLIENT_ID);u.searchParams.set("redirect_uri",GOOGLE_REDIRECT_URI);
   u.searchParams.set("response_type","code");u.searchParams.set("scope","https://www.googleapis.com/auth/drive.file");
   u.searchParams.set("access_type","offline");u.searchParams.set("prompt","consent");u.searchParams.set("state",state);
-  res.writeHead(302,{"Location":u.toString(),"Cache-Control":"no-store"});return res.end();
+  return send(res,200,JSON.stringify({authorizationUrl:u.toString()}),{"Content-Type":"application/json",...cors});
  }
  if(req.method==="GET"&&pathname==="/auth/google/callback"){
-  const cookies=parseCookies(req.headers.cookie),state=parsed.searchParams.get("state"),pending=state&&GOOGLE_OAUTH_STATES.get(state);
+  const state=parsed.searchParams.get("state"),pending=state&&GOOGLE_OAUTH_STATES.get(state);
   GOOGLE_OAUTH_STATES.delete(state);
-  res.setHeader("Set-Cookie","google_oauth_state=; Max-Age=0; Path=/auth/google; HttpOnly; SameSite=Lax"+(secureRequest(req)?"; Secure":""));
-  if(!pending||cookies.google_oauth_state!==state||Date.now()-pending.createdAt>10*60*1000)return send(res,400,"Google認証を確認できませんでした。最初からやり直してください。",{"Content-Type":"text/plain; charset=utf-8"});
+  if(!pending||Date.now()-pending.createdAt>10*60*1000)return send(res,400,"Google認証を確認できませんでした。最初からやり直してください。",{"Content-Type":"text/plain; charset=utf-8"});
   if(parsed.searchParams.get("error"))return send(res,400,"Google Driveへの接続がキャンセルされました。",{"Content-Type":"text/plain; charset=utf-8"});
   const code=parsed.searchParams.get("code");if(!code)return send(res,400,"Google authorization code is missing.");
   const tokenResponse=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:GOOGLE_CLIENT_ID,client_secret:GOOGLE_CLIENT_SECRET,redirect_uri:GOOGLE_REDIRECT_URI,grant_type:"authorization_code"})});

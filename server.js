@@ -97,8 +97,9 @@ const server=http.createServer(async(req,res)=>{try{
  if(pathname==="/drive/status"&&(req.method==="GET"||req.method==="OPTIONS")){
   const origin=req.headers.origin||"";
   console.info("[drive-status] request",JSON.stringify({method:req.method,origin,host:req.headers.host,hasAuthorization:Boolean(req.headers.authorization)}));
-  if(!SESSION_ALLOWED_ORIGINS.has(origin)){console.warn("[drive-status] rejected origin",origin);return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});}
-  const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
+  // This endpoint uses an explicit Bearer token and credentials: omit.
+  // CORS is not an authorization boundary; the token and teacher-role checks below are.
+  const cors={"Access-Control-Allow-Origin":"*","Vary":"Origin"};
   if(req.method==="OPTIONS"){console.info("[drive-status] preflight accepted",origin);return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});}
   try{
   const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];

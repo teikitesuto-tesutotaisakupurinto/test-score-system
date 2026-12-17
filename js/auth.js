@@ -32,7 +32,7 @@ async function getSession(){const {data,error}=await getSupabaseClient().auth.ge
 async function syncGoogleDriveFile(bucket,storagePath){
  const session=await getSession();
  if(!session?.access_token)throw new Error("Google Drive同期には再ログインが必要です。");
- const response=await fetch("/drive/sync",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({bucket,path:storagePath})});
+ const response=await fetch("https://test-score-system-node.onrender.com/drive/sync",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({bucket,path:storagePath})});
  const result=await response.json().catch(()=>({}));
  if(!response.ok||!result.ok){
   const messages={google_drive_not_connected:"Google Driveが未接続です。管理コンソールで接続してください。",google_token_refresh_failed:"Google Driveの認証期限が切れています。再接続してください。",source_file_unavailable:"Supabaseに保存したファイルを読み込めませんでした。",file_too_large_for_drive_sync:"25MBを超えるファイルはDrive同期に対応していません。"};

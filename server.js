@@ -95,9 +95,10 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==="GET"&&pathname==="/health")return send(res,200,"ok",{"Content-Type":"text/plain; charset=utf-8"});
  if(pathname==="/drive/status"&&(req.method==="GET"||req.method==="OPTIONS")){
   const origin=req.headers.origin||"";
-  if(!SESSION_ALLOWED_ORIGINS.has(origin))return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
+  console.info("[drive-status] request",JSON.stringify({method:req.method,origin,host:req.headers.host,hasAuthorization:Boolean(req.headers.authorization)}));
+  if(!SESSION_ALLOWED_ORIGINS.has(origin)){console.warn("[drive-status] rejected origin",origin);return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});}
   const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
-  if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});
+  if(req.method==="OPTIONS"){console.info("[drive-status] preflight accepted",origin);return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});}
   const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];
   if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
   const userResult=await supa("/auth/v1/user",bearer);
@@ -115,9 +116,10 @@ const server=http.createServer(async(req,res)=>{try{
 
  if(pathname==="/auth/google/start"&&(req.method==="POST"||req.method==="OPTIONS")){
   const origin=req.headers.origin||"";
-  if(!SESSION_ALLOWED_ORIGINS.has(origin)||req.headers.host!==new URL(NODE_ORIGIN).host)return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
+  console.info("[google-oauth-start] request",JSON.stringify({method:req.method,origin,host:req.headers.host,hasAuthorization:Boolean(req.headers.authorization)}));
+  if(!SESSION_ALLOWED_ORIGINS.has(origin)||req.headers.host!==new URL(NODE_ORIGIN).host){console.warn("[google-oauth-start] rejected origin/host",JSON.stringify({origin,host:req.headers.host}));return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});}
   const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
-  if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});
+  if(req.method==="OPTIONS"){console.info("[google-oauth-start] preflight accepted",origin);return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});}
   const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];
   if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
   const userResult=await supa("/auth/v1/user",bearer);

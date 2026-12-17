@@ -99,6 +99,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!SESSION_ALLOWED_ORIGINS.has(origin)){console.warn("[drive-status] rejected origin",origin);return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});}
   const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
   if(req.method==="OPTIONS"){console.info("[drive-status] preflight accepted",origin);return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});}
+  try{
   const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];
   if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
   const userResult=await supa("/auth/v1/user",bearer);
@@ -112,6 +113,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!response.ok)return send(res,503,JSON.stringify({error:"status_unavailable"}),{"Content-Type":"application/json",...cors});
   const rows=await response.json().catch(()=>[]);
   return send(res,200,JSON.stringify({connected:Array.isArray(rows)&&rows.length>0,folderId:rows?.[0]?.drive_folder_id||null,connectedAt:rows?.[0]?.connected_at||null}),{"Content-Type":"application/json",...cors});
+  }catch(error){console.error("[drive-status] upstream failure",error?.name||"Error",error?.message||"");return send(res,503,JSON.stringify({error:"status_unavailable"}),{"Content-Type":"application/json",...cors});}
  }
 
  if(pathname==="/auth/google/start"&&(req.method==="POST"||req.method==="OPTIONS")){
@@ -120,6 +122,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!SESSION_ALLOWED_ORIGINS.has(origin)||req.headers.host!==new URL(NODE_ORIGIN).host){console.warn("[google-oauth-start] rejected origin/host",JSON.stringify({origin,host:req.headers.host}));return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});}
   const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
   if(req.method==="OPTIONS"){console.info("[google-oauth-start] preflight accepted",origin);return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});}
+  try{
   const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];
   if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
   const userResult=await supa("/auth/v1/user",bearer);
@@ -137,6 +140,7 @@ const server=http.createServer(async(req,res)=>{try{
   u.searchParams.set("response_type","code");u.searchParams.set("scope","https://www.googleapis.com/auth/drive.file");
   u.searchParams.set("access_type","offline");u.searchParams.set("prompt","consent");u.searchParams.set("state",state);
   return send(res,200,JSON.stringify({authorizationUrl:u.toString()}),{"Content-Type":"application/json",...cors});
+  }catch(error){console.error("[google-oauth-start] upstream failure",error?.name||"Error",error?.message||"");return send(res,503,JSON.stringify({error:"oauth_start_unavailable"}),{"Content-Type":"application/json",...cors});}
  }
  if(req.method==="GET"&&pathname==="/auth/google/callback"){
   const state=parsed.searchParams.get("state"),pending=state&&GOOGLE_OAUTH_STATES.get(state);

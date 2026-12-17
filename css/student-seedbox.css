@@ -267,3 +267,75 @@ body:has(#resultSummary) .student-subject-tabs{margin:0 0 16px!important}
  body:has(#resultSummary) .student-result-actions .btn{width:100%;min-width:0}
  body:has(#resultSummary) .student-result-card{padding:15px 12px}
 }
+
+
+/* 2026-12-17 restore centered student home layout (1120px max). */
+body:has(main.student-home){overflow-x:hidden}
+body:has(main.student-home) main.student-home{
+  display:block!important;
+  position:relative!important;
+  inset:auto!important;
+  float:none!important;
+  transform:none!important;
+  width:min(1120px,calc(100% - 48px))!important;
+  max-width:1120px!important;
+  min-width:0!important;
+  margin:0 auto!important;
+  padding:56px 0 42px!important;
+  box-sizing:border-box!important;
+}
+body:has(main.student-home) main.student-home .welcome{
+  width:100%!important;
+  max-width:none!important;
+  margin:0 0 48px!important;
+  text-align:left!important;
+}
+body:has(main.student-home) main.student-home .student-choice-grid{
+  display:grid!important;
+  width:100%!important;
+  max-width:none!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:24px!important;
+  margin:0!important;
+  justify-content:stretch!important;
+  align-items:stretch!important;
+}
+body:has(main.student-home) main.student-home .student-choice{
+  display:flex!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:260px!important;
+  margin:0!important;
+  padding:32px 24px!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  text-align:center!important;
+  box-sizing:border-box!important;
+}
+body:has(main.student-home) main.student-home .choice-icon-image{
+  width:76px!important;height:76px!important;object-fit:contain!important;
+  display:block!important;margin:0 auto 6px!important;filter:none!important;
+}
+body:has(main.student-home) main.student-home .student-choice .choice-title{
+  width:min(245px,100%)!important;margin:14px auto 0!important;
+  text-align:center!important;
+}
+body:has(main.student-home) main.student-home .student-choice .choice-action{
+  width:100%!important;text-align:center!important;
+}
+body:has(main.student-home) main.student-home footer{
+  width:100%!important;margin:48px 0 0!important;text-align:center!important;
+}
+@media(max-width:700px){
+ body:has(main.student-home) main.student-home{
+  width:calc(100% - 28px)!important;padding:34px 0 28px!important;
+ }
+ body:has(main.student-home) main.student-home .welcome{margin-bottom:28px!important}
+ body:has(main.student-home) main.student-home .student-choice-grid{
+  grid-template-columns:1fr!important;gap:16px!important;
+ }
+ body:has(main.student-home) main.student-home .student-choice{
+  min-height:210px!important;padding:24px 18px!important;
+ }
+ body:has(main.student-home) main.student-home .choice-icon-image{width:66px!important;height:66px!important}
+}

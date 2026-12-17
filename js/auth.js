@@ -66,7 +66,32 @@ async function requireStudent(){
  }catch(error){console.error("Student access check:",error);renderAccessDenied("認証を確認できませんでした","安全のため、この画面へのアクセスを停止しました。もう一度ログインしてください。");return null;}
 }
 function redirectByRole(role){role=normalizeRole(role);if(role==="student"){location.replace("/student/");return;}if(role==="teacher"){location.replace("/teacher/");return;}location.replace("/login");}
-async function redirectAfterLogin(){clearAuthCache();const profile=await getProfile();if(!profile)throw new Error("プロフィールを取得できませんでした。");redirectByRole(profile.role);}
+const APP_NODE_SESSION_URL="https://test-score-system-node.onrender.com/auth/session";
+async function syncNodeSession(session){
+ if(!session?.access_token||!session?.refresh_token)return false;
+ const response=await fetch(APP_NODE_SESSION_URL,{method:"POST",mode:"cors",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_token:session.access_token,refresh_token:session.refresh_token,expires_in:session.expires_in||3600})});
+ if(!response.ok)throw new Error("Node session bridge failed ("+response.status+")");
+ return true;
+}
+async function clearNodeSession(){
+ const response=await fetch(APP_NODE_SESSION_URL,{method:"DELETE",mode:"cors",credentials:"include"});
+ if(!response.ok&&response.status!==204)throw new Error("Node session clear failed ("+response.status+")");
+}
+const APP_NODE_AUTH_CLIENT=getSupabaseClient();
+APP_NODE_AUTH_CLIENT.auth.onAuthStateChange((event,session)=>{
+ Promise.resolve().then(async()=>{
+  if(session)await syncNodeSession(session);
+  else if(event==="SIGNED_OUT")await clearNodeSession();
+ }).catch(error=>console.warn("Node service session synchronization failed:",error));
+});
+async function redirectAfterLogin(){
+ clearAuthCache();
+ const session=await getSession();
+ if(session)try{await syncNodeSession(session);}catch(error){console.warn("Node service session synchronization failed:",error);}
+ const profile=await getProfile();
+ if(!profile)throw new Error("プロフィールを取得できませんでした。");
+ redirectByRole(profile.role);
+}
 async function goByRole(){return redirectAfterLogin();}
 async function requireRole(requiredRole){
  try{
@@ -99,7 +124,7 @@ async function requireRole(requiredRole){
 async function login(email,password){
  clearAuthCache();
  const {data,error}=await getSupabaseClient().auth.signInWithPassword({email:String(email||"").trim(),password:String(password||"")});
- if(error)throw error;if(data?.user)APP_AUTH_CACHE.userPromise=Promise.resolve(data.user);return data;
+ if(error)throw error;if(data?.user)APP_AUTH_CACHE.userPromise=Promise.resolve(data.user);if(data?.session)try{await syncNodeSession(data.session);}catch(syncError){console.warn("Node service session synchronization failed:",syncError);}return data;
 }
 let logoutInProgress=false;
 async function signOut(){

@@ -34,7 +34,10 @@ document.addEventListener("DOMContentLoaded",async()=>{
   },{once:true});
  }catch(error){
   console.error("Admin Google Drive:",error);
-  setStatus(error?.message||"Google Driveの接続状態を確認できませんでした。");
+  const message=error instanceof TypeError
+   ?"Nodeサーバーとの通信に失敗しました。CORS・接続先・サーバー応答を確認する必要があります。"
+   :(error?.message||"Google Driveの接続状態を確認できませんでした。");
+  setStatus(message);
   button.disabled=true;
  }
 });

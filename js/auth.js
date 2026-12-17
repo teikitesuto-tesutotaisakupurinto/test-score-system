@@ -28,6 +28,18 @@ function getSupabaseClient(){
  window.__APP_SUPABASE_CLIENT__=client;window.supabaseClient=client;window.SB=client;return client;
 }
 async function getSession(){const {data,error}=await getSupabaseClient().auth.getSession();if(error)throw error;return data?.session||null;}
+
+async function syncGoogleDriveFile(bucket,storagePath){
+ const session=await getSession();
+ if(!session?.access_token)throw new Error("Google Drive同期には再ログインが必要です。");
+ const response=await fetch("/drive/sync",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({bucket,path:storagePath})});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||!result.ok){
+  const messages={google_drive_not_connected:"Google Driveが未接続です。管理コンソールで接続してください。",google_token_refresh_failed:"Google Driveの認証期限が切れています。再接続してください。",source_file_unavailable:"Supabaseに保存したファイルを読み込めませんでした。",file_too_large_for_drive_sync:"25MBを超えるファイルはDrive同期に対応していません。"};
+  throw new Error(messages[result.error]||"Google Driveへの保存に失敗しました（"+(result.error||response.status)+"）。");
+ }
+ return result;
+}
 async function getCurrentUser(){
  if(!APP_AUTH_CACHE.userPromise)APP_AUTH_CACHE.userPromise=(async()=>{const session=await getSession();return session?.user||null;})().catch(e=>{APP_AUTH_CACHE.userPromise=null;throw e;});
  return APP_AUTH_CACHE.userPromise;
@@ -135,4 +147,4 @@ async function signOut(){
 }
 async function logout(){return signOut();}
 
-window.getSession=getSession;window.getCurrentUser=getCurrentUser;window.getProfile=getProfile;window.getStudentForUser=getStudentForUser;window.requireStudent=requireStudent;window.requireRole=requireRole;window.login=login;window.goByRole=goByRole;window.redirectAfterLogin=redirectAfterLogin;window.signOut=signOut;window.logout=logout;window.clearAuthCache=clearAuthCache;window.renderAccessDenied=renderAccessDenied;
+window.syncGoogleDriveFile=syncGoogleDriveFile;window.getSession=getSession;window.getCurrentUser=getCurrentUser;window.getProfile=getProfile;window.getStudentForUser=getStudentForUser;window.requireStudent=requireStudent;window.requireRole=requireRole;window.login=login;window.goByRole=goByRole;window.redirectAfterLogin=redirectAfterLogin;window.signOut=signOut;window.logout=logout;window.clearAuthCache=clearAuthCache;window.renderAccessDenied=renderAccessDenied;

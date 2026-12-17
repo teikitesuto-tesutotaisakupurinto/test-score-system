@@ -506,7 +506,7 @@ async function uploadStorageWithRetry(path, blob, options, label) {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const { error } = await DB.storage.from("test-files").upload(path, blob, { ...options, upsert: true });
-      if (!error) return;
+      if (!error) { await syncGoogleDriveFile("test-files", path); return; }
       lastError = error;
       if (!isRetryableStorageError(error) || attempt === 3) throw error;
     } catch (error) {

@@ -1,0 +1,2 @@
+"use strict";
+(async()=>{try{await fetch("https://test-score-system-node.onrender.com/health",{mode:"no-cors",cache:"no-store"});try{await fetch("https://test-score-system-node.onrender.com/auth/session",{method:"POST",mode:"cors",credentials:"include",headers:{"Content-Type":"application/json"},body:"{}"});parent.postMessage({type:"csrf-allowed"},"*")}catch(e){parent.postMessage({type:"csrf-blocked"},"*")}}catch(e){parent.postMessage({type:"csrf-unknown"},"*")}})();

@@ -228,3 +228,42 @@ body:has(.student-test-grid) .student-test-grid{gap:18px!important}
 body:has(#resultSummary) .student-result-card,body:has(#resultSummary) .result-score-card{min-width:0;max-width:100%}
 body:has(#resultSummary) .student-answer-pages,body:has(#markedPages) .student-answer-pages{max-width:100%;overflow-x:auto}
 @media(max-width:700px){body:has(.student-test-grid) .student-main,body:has(#resultSummary) .student-main,body:has(#answerPages) .student-main,body:has(#markedPages) .student-main{width:calc(100% - 24px)!important}.student-test-card{padding:16px!important}}
+
+/* 2026-12-17 stable centered student layout; replace conflicting width overrides. */
+body:has(.student-test-grid) .student-main,
+body:has(#resultSummary) .student-main,
+body:has(#answerPages) .student-main,
+body:has(#markedPages) .student-main{
+  display:block!important;
+  width:min(1120px,calc(100% - 48px))!important;
+  max-width:1120px!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  padding:28px 0 56px!important;
+  box-sizing:border-box!important;
+  min-width:0!important;
+}
+body:has(.student-test-grid) .student-test-grid{display:flex!important;flex-direction:column!important;gap:20px!important}
+body:has(.student-test-grid) .student-test-card{width:100%!important;min-width:0!important;padding:26px 30px!important;margin:0!important}
+body:has(.student-test-grid) .student-test-scores{width:100%;min-width:0}
+body:has(#resultSummary) .student-result-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+body:has(#resultSummary) #resultSummary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;width:100%;min-width:0;margin:0 0 18px}
+body:has(#resultSummary) #resultSummary>*{min-width:0;max-width:100%;margin:0}
+body:has(#resultSummary) .student-result-card{width:100%;min-width:0;margin:0 0 18px;padding:22px 24px;clear:both}
+body:has(#resultSummary) .student-result-card table{max-width:100%}
+body:has(#resultSummary) .student-result-table-wrap{max-width:100%;overflow-x:auto}
+body:has(#resultSummary) .student-subject-tabs{margin:0 0 16px!important}
+@media(max-width:900px){
+ body:has(#resultSummary) #resultSummary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+ body:has(.student-test-grid) .student-main,
+ body:has(#resultSummary) .student-main,
+ body:has(#answerPages) .student-main,
+ body:has(#markedPages) .student-main{width:calc(100% - 24px)!important;padding:18px 0 36px!important}
+ body:has(.student-test-grid) .student-test-card{padding:18px 16px!important}
+ body:has(#resultSummary) #resultSummary{grid-template-columns:1fr 1fr;gap:8px}
+ body:has(#resultSummary) .student-result-actions{display:grid;grid-template-columns:1fr 1fr}
+ body:has(#resultSummary) .student-result-actions .btn{width:100%;min-width:0}
+ body:has(#resultSummary) .student-result-card{padding:15px 12px}
+}

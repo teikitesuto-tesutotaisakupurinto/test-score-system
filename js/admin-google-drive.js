@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   try{
    response=await fetch(nodeBase+"/drive/status",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
   }catch(statusError){
-   if(statusError instanceof TypeError)throw new Error("Nodeサーバーへの接続は確認できましたが、/drive/status の通信に失敗しました。認証ヘッダー付きリクエストのCORS設定を確認してください。");
+   if(statusError instanceof TypeError){console.error("[Google Drive] /drive/status fetch failed",statusError.name,statusError.message);throw new Error("Nodeの /health は成功しましたが、/drive/status のブラウザ通信が失敗しました。詳細: "+(statusError.message||statusError.name)+"。開発者ツールのConsole/Networkで OPTIONS または GET の失敗理由を確認してください。");}
    throw statusError;
   }
   if(!response.ok){

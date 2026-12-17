@@ -1791,39 +1791,28 @@ async function placeMark(event,target,answer,question,type) {
    SAVE MARK
 ========================================================= */
 
-async function saveMarkObject(
-  mark
-) {
+async function saveMarkObject(mark) {
   try {
-    const { error } = await DB
-      .from("mark_objects")
-      .upsert({
-        id: mark.id,
-        answer_sheet_id: mark.answer_sheet_id,
-        layout_box_id: mark.layout_box_id,
-        question_id: mark.question_id,
-        object_type: mark.object_type,
-        text_value: mark.text_value,
-        color: mark.color,
-        font_size: mark.font_size,
-        font_family: mark.font_family || "sans-serif",
-        stroke_width: mark.stroke_width,
-        x: mark.x,
-        y: mark.y,
-        width: mark.width,
-        height: mark.height,
-        points: mark.points
-      }, { onConflict: "id" });
-
-    if (error) throw error;
+    if(!navigator.onLine){
+      await withOfflineMarkStore("readwrite",store=>store.put({
+        key:"mark_upsert_"+mark.id,kind:"mark_upsert",mark,
+        queued_at:new Date().toISOString()
+      }));
+      setStatus("採点記号を端末に保存しました（未同期）。");
+      return true;
+    }
+    const {error}=await DB.from("mark_objects").upsert({
+      id:mark.id,answer_sheet_id:mark.answer_sheet_id,layout_box_id:mark.layout_box_id,
+      question_id:mark.question_id,object_type:mark.object_type,text_value:mark.text_value,
+      color:mark.color,font_size:mark.font_size,font_family:mark.font_family||"sans-serif",
+      stroke_width:mark.stroke_width,x:mark.x,y:mark.y,width:mark.width,height:mark.height,points:mark.points
+    },{onConflict:"id"});
+    if(error)throw error;
     setStatus("採点記号を保存しました。");
     return true;
-  } catch (error) {
-    console.error("mark save:", error);
-    setStatus(
-      `採点記号を保存できませんでした: ${error.message || "原因不明のエラー"}`,
-      true
-    );
+  }catch(error){
+    console.error("mark save:",error);
+    setStatus("採点記号を保存できませんでした: "+(error.message||"原因不明のエラー"),true);
     return false;
   }
 }
@@ -1847,24 +1836,19 @@ async function deleteMark(
 
 
   try {
-
-    await DB
-      .from(
-        "mark_objects"
-      )
-      .delete()
-      .eq(
-        "id",
-        mark.id
-      );
-
-  } catch (error) {
-
-    console.warn(
-      "mark delete:",
-      error
-    );
-
+    if(!navigator.onLine){
+      await withOfflineMarkStore("readwrite",store=>store.put({
+        key:"mark_delete_"+mark.id,kind:"mark_delete",mark_id:mark.id,
+        queued_at:new Date().toISOString()
+      }));
+      setStatus("採点記号の削除を端末に保存しました（未同期）。");
+    }else{
+      const {error}=await DB.from("mark_objects").delete().eq("id",mark.id);
+      if(error)throw error;
+    }
+  }catch(error){
+    console.warn("mark delete:",error);
+    setStatus("採点記号の削除を保存できませんでした。",true);
   }
 
 
@@ -2433,17 +2417,31 @@ async function syncOfflineMarks(){
   let count=0;
   for(const row of rows){
     try{
-      const {error}=await DB.rpc("save_answer_marking",{p_answer_sheet_id:row.answer_sheet_id,p_layout_box_id:row.layout_box_id,p_question_id:row.question_id,p_score:row.score,p_marks:row.marks});
-      if(error)throw error;
+      if(row.kind==="mark_upsert"){
+        const mark=row.mark;
+        const {error}=await DB.from("mark_objects").upsert({
+          id:mark.id,answer_sheet_id:mark.answer_sheet_id,layout_box_id:mark.layout_box_id,
+          question_id:mark.question_id,object_type:mark.object_type,text_value:mark.text_value,
+          color:mark.color,font_size:mark.font_size,font_family:mark.font_family||"sans-serif",
+          stroke_width:mark.stroke_width,x:mark.x,y:mark.y,width:mark.width,height:mark.height,points:mark.points
+        },{onConflict:"id"});
+        if(error)throw error;
+      }else if(row.kind==="mark_delete"){
+        const {error}=await DB.from("mark_objects").delete().eq("id",row.mark_id);
+        if(error)throw error;
+      }else{
+        const {error}=await DB.rpc("save_answer_marking",{p_answer_sheet_id:row.answer_sheet_id,p_layout_box_id:row.layout_box_id,p_question_id:row.question_id,p_score:row.score,p_marks:row.marks});
+        if(error)throw error;
+        const existing=findScore(row.answer_sheet_id,row.layout_box_id);
+        if(existing)Object.assign(existing,{score:row.score,status:"marked",marked_by:teacherUserId,marked_at:new Date().toISOString(),offline_pending:false});
+      }
       await deleteOfflineMark(row.key);
       count++;
-      const existing=findScore(row.answer_sheet_id,row.layout_box_id);
-      if(existing)Object.assign(existing,{score:row.score,status:"marked",marked_by:teacherUserId,marked_at:new Date().toISOString(),offline_pending:false});
     }catch(e){console.error("オフライン採点同期を保留:",e);break;}
   }
   if(count){
     updateProgress();updateAllCardTotals();
-    setStatus("オフライン採点 "+count+"件を同期しました。");
+    setStatus("オフライン採点データ "+count+"件を同期しました。");
     if(!sharedMarkingEnabled&&isAllMarked()&&!finalized)await finalizeAnswerStatuses();
   }
 }

@@ -152,8 +152,8 @@ const server=http.createServer(async(req,res)=>{try{
    const oldRows=await old.json().catch(()=>[]),oldId=oldRows?.[0]?.drive_file_id;
    const boundary="----DriveSync"+crypto.randomBytes(12).toString("hex");
    const meta={name,...(oldId?{}:{parents:[conn.drive_folder_id]})};
-   const pre=Buffer.from("--"+boundary+"\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n"+JSON.stringify(meta)+"\\r\\n--"+boundary+"\\r\\nContent-Type: "+mime+"\\r\\n\\r\\n");
-   const post=Buffer.from("\\r\\n--"+boundary+"--");
+   const pre=Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+boundary+"\r\nContent-Type: "+mime+"\r\n\r\n");
+   const post=Buffer.from("\r\n--"+boundary+"--");
    const url=oldId?"https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(oldId)+"?uploadType=multipart&fields=id,name":"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name";
    const up=await fetch(url,{method:oldId?"PATCH":"POST",headers:{"Authorization":"Bearer "+tk.access_token,"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([pre,bytes,post])});
    const df=await up.json().catch(()=>null);

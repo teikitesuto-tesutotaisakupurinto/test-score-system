@@ -15,7 +15,7 @@ async function initAccountManagement(){
   document.getElementById("togglePasswordVisibility").addEventListener("change",e=>{const t=e.target.checked?"text":"password";document.getElementById("accountPassword").type=t;document.getElementById("accountPasswordConfirm").type=t;});
   for(const id of ["closeAccountDialog","cancelAccountDialog"])document.getElementById(id).addEventListener("click",()=>document.getElementById("accountDialog").close());
   document.getElementById("logoutButton").addEventListener("click",()=>logout());
-  await loadAccountData();
+  await Promise.all([loadAccountData(),loadGoogleDriveStatus()]);
  }catch(error){setAccountMessage(error.message||"アカウント情報を読み込めませんでした。",true);}
 }
 async function loadAccountData(){
@@ -93,3 +93,28 @@ async function submitAccountAction(event){
 function setDialogMessage(message,error){const el=document.getElementById("dialogMessage");el.textContent=message;el.className="account-message "+(error?"error":"success");}
 function setAccountMessage(message,error=false){const el=document.getElementById("accountMessage");if(el){el.textContent=message;el.className="account-message "+(error?"error":"");}}
 function esc(value){return String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");}
+
+const GOOGLE_DRIVE_NODE_ORIGIN="https://test-score-system-node.onrender.com";
+async function loadGoogleDriveStatus(){
+ const status=document.getElementById("driveConnectionStatus"),connect=document.getElementById("driveConnectButton"),folder=document.getElementById("driveFolderLink");
+ if(!status||!connect||!folder)return;
+ try{
+  const response=await fetch(GOOGLE_DRIVE_NODE_ORIGIN+"/drive/status",{method:"GET",mode:"cors",credentials:"include",cache:"no-store"});
+  if(response.status===401||response.status===403)throw new Error("ログイン状態を確認できません。管理コンソールから再ログインしてください。");
+  if(!response.ok)throw new Error("接続状態を取得できませんでした。");
+  const data=await response.json();
+  if(data.connected){
+   status.textContent="接続済み";
+   connect.textContent="Google Driveを再接続";
+   folder.href="https://drive.google.com/drive/folders/"+encodeURIComponent(data.folderId);
+   folder.hidden=false;
+  }else{
+   status.textContent="未接続";
+   connect.textContent="Google Driveを接続";
+   folder.hidden=true;
+  }
+ }catch(error){
+  status.textContent=error.message||"接続状態を確認できませんでした。";
+  folder.hidden=true;
+ }
+}

@@ -110,7 +110,14 @@ function cspMeta(html, inlineHashes, handlerHashes, vendorScriptHash) {
 
 fs.rmSync(path.dirname(OUT), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const sourceFiles = walk(ROOT);
+// The original-answer viewer is teacher-only. Do not publish the student route or its loader.
+const STUDENT_PRIVATE_FILES = new Set([
+  "student/tests/answer.html",
+  "js/student/answer.js"
+]);
+const sourceFiles = walk(ROOT).filter(file =>
+  !STUDENT_PRIVATE_FILES.has(path.relative(ROOT, file).split(path.sep).join("/"))
+);
 for (const source of sourceFiles) {
   const rel = path.relative(ROOT, source);
   if (rel.startsWith("supabase" + path.sep) || rel.startsWith(".github" + path.sep) ||

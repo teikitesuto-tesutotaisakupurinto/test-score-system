@@ -1,6 +1,7 @@
 "use strict";
 const http=require("node:http");
 const fs=require("node:fs");
+const crypto=require("node:crypto");
 const path=require("node:path");
 const ROOT=__dirname;
 const PORT=Number(process.env.PORT||3000);
@@ -11,6 +12,29 @@ const CONFIG=fs.readFileSync(path.join(ROOT,"js/config.js"),"utf8");
 const SUPABASE_URL=(process.env.SUPABASE_URL||CONFIG.match(/const SUPABASE_URL\s*=\s*["']([^"']+)/)?.[1]||"").replace(/\/$/,"");
 const SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY||CONFIG.match(/const SUPABASE_PUBLISHABLE_KEY\s*=\s*["']([^"']+)/)?.[1]||"";
 if(!SUPABASE_URL||!SUPABASE_KEY)throw new Error("Supabase URL / Publishable Key is not configured.");
+const GOOGLE_CLIENT_ID=process.env.GOOGLE_CLIENT_ID||"";
+const GOOGLE_CLIENT_SECRET=process.env.GOOGLE_CLIENT_SECRET||"";
+const GOOGLE_REDIRECT_URI=process.env.GOOGLE_REDIRECT_URI||"";
+const GOOGLE_TOKEN_ENCRYPTION_KEY=process.env.GOOGLE_TOKEN_ENCRYPTION_KEY||"";
+const SUPABASE_SERVICE_ROLE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY||"";
+const GOOGLE_OAUTH_STATES=new Map();
+function encryptGoogleToken(value){
+ const key=Buffer.from(GOOGLE_TOKEN_ENCRYPTION_KEY,"hex");
+ if(key.length!==32)throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY must be 64 hex characters");
+ const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv("aes-256-gcm",key,iv);
+ const encrypted=Buffer.concat([cipher.update(value,"utf8"),cipher.final()]);
+ return [iv.toString("hex"),cipher.getAuthTag().toString("hex"),encrypted.toString("hex")].join(".");
+}
+async function saveGoogleConnection(refreshToken,folderId){
+ if(!SUPABASE_SERVICE_ROLE_KEY)throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing");
+ const encrypted=encryptGoogleToken(refreshToken);
+ const response=await fetch(SUPABASE_URL+"/rest/v1/google_drive_connection?on_conflict=id",{
+  method:"POST",headers:{"apikey":SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},
+  body:JSON.stringify({id:true,refresh_token_encrypted:encrypted,drive_folder_id:folderId,updated_at:new Date().toISOString()})
+ });
+ if(!response.ok)throw new Error("Google Drive token storage failed ("+response.status+")");
+}
+
 const PUBLIC_PATHS=new Set(["/","/login","/login.html","/admin/login","/admin/login/","/admin/login.html","/403","/403.html","/health","/auth/session"]);
 const PUBLIC_ASSETS=new Set(["/404-logo.svg","/css/common.css","/css/login.css","/js/config.js","/js/auth.js","/js/login.js","/js/admin-login.js"]);
 const ADMIN_DENY_PREFIXES=["/admin/answers","/admin/marking","/admin/results"];
@@ -69,6 +93,39 @@ function resolveFile(urlPath){if(Object.hasOwn(ALIASES,urlPath))return path.join
 const server=http.createServer(async(req,res)=>{try{
  const parsed=new URL(req.url,"http://localhost"),pathname=decodeURIComponent(parsed.pathname);
  if(req.method==="GET"&&pathname==="/health")return send(res,200,"ok",{"Content-Type":"text/plain; charset=utf-8"});
+ if(req.method==="GET"&&pathname==="/auth/google/start"){
+  const session=await validateSession(req,res);
+  if(!session||session.role!=="teacher")return forbidden(res,"Google Driveの接続には先生アカウントでログインしてください。");
+  if(!GOOGLE_CLIENT_ID||!GOOGLE_CLIENT_SECRET||!GOOGLE_REDIRECT_URI||!GOOGLE_TOKEN_ENCRYPTION_KEY||!SUPABASE_SERVICE_ROLE_KEY)return send(res,503,"Google Drive integration is not configured.",{"Content-Type":"text/plain; charset=utf-8"});
+  const state=crypto.randomBytes(32).toString("hex");
+  GOOGLE_OAUTH_STATES.set(state,{createdAt:Date.now(),userId:session.user.id});
+  for(const [key,item] of GOOGLE_OAUTH_STATES)if(Date.now()-item.createdAt>10*60*1000)GOOGLE_OAUTH_STATES.delete(key);
+  const secure=secureRequest(req);
+  res.setHeader("Set-Cookie","google_oauth_state="+state+"; Max-Age=600; Path=/auth/google; HttpOnly; SameSite=Lax"+(secure?"; Secure":""));
+  const u=new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.searchParams.set("client_id",GOOGLE_CLIENT_ID);u.searchParams.set("redirect_uri",GOOGLE_REDIRECT_URI);
+  u.searchParams.set("response_type","code");u.searchParams.set("scope","https://www.googleapis.com/auth/drive.file");
+  u.searchParams.set("access_type","offline");u.searchParams.set("prompt","consent");u.searchParams.set("state",state);
+  res.writeHead(302,{"Location":u.toString(),"Cache-Control":"no-store"});return res.end();
+ }
+ if(req.method==="GET"&&pathname==="/auth/google/callback"){
+  const cookies=parseCookies(req.headers.cookie),state=parsed.searchParams.get("state"),pending=state&&GOOGLE_OAUTH_STATES.get(state);
+  GOOGLE_OAUTH_STATES.delete(state);
+  res.setHeader("Set-Cookie","google_oauth_state=; Max-Age=0; Path=/auth/google; HttpOnly; SameSite=Lax"+(secureRequest(req)?"; Secure":""));
+  if(!pending||cookies.google_oauth_state!==state||Date.now()-pending.createdAt>10*60*1000)return send(res,400,"Google認証を確認できませんでした。最初からやり直してください。",{"Content-Type":"text/plain; charset=utf-8"});
+  if(parsed.searchParams.get("error"))return send(res,400,"Google Driveへの接続がキャンセルされました。",{"Content-Type":"text/plain; charset=utf-8"});
+  const code=parsed.searchParams.get("code");if(!code)return send(res,400,"Google authorization code is missing.");
+  const tokenResponse=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:GOOGLE_CLIENT_ID,client_secret:GOOGLE_CLIENT_SECRET,redirect_uri:GOOGLE_REDIRECT_URI,grant_type:"authorization_code"})});
+  const tokens=await tokenResponse.json().catch(()=>null);
+  if(!tokenResponse.ok||!tokens?.access_token)return send(res,502,"Google認証トークンを取得できませんでした。",{"Content-Type":"text/plain; charset=utf-8"});
+  if(!tokens.refresh_token)return send(res,502,"更新トークンが返されませんでした。Google側の同意設定を確認してください。",{"Content-Type":"text/plain; charset=utf-8"});
+  const folderResponse=await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name",{method:"POST",headers:{"Authorization":"Bearer "+tokens.access_token,"Content-Type":"application/json"},body:JSON.stringify({name:"答案採点システム",mimeType:"application/vnd.google-apps.folder"})});
+  const folder=await folderResponse.json().catch(()=>null);
+  if(!folderResponse.ok||!folder?.id)return send(res,502,"Google Drive専用フォルダを作成できませんでした。",{"Content-Type":"text/plain; charset=utf-8"});
+  await saveGoogleConnection(tokens.refresh_token,folder.id);
+  res.writeHead(302,{"Location":APP_ORIGIN+"/teacher/?google_drive=connected","Cache-Control":"no-store"});return res.end();
+ }
+
  if(pathname==="/auth/session"&&(req.method==="DELETE"||req.method==="POST")){
   const origin=req.headers.origin||"";
   if(!SESSION_ALLOWED_ORIGINS.has(origin)||req.headers.host!==new URL(NODE_ORIGIN).host)return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});

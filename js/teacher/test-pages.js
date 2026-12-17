@@ -3194,6 +3194,7 @@ instruction:
           throw error;
 
         }
+        await syncGoogleDriveFile("test-files", path);
 
 
         uploaded.push({

@@ -118,6 +118,50 @@ const server=http.createServer(async(req,res)=>{try{
   }catch(error){console.error("[drive-status] upstream failure",error?.name||"Error",error?.message||"");return send(res,503,JSON.stringify({error:"status_unavailable"}),{"Content-Type":"application/json",...cors});}
  }
 
+
+ if(pathname==="/drive/sync"&&req.method==="POST"){
+  const cors={"Access-Control-Allow-Origin":req.headers.origin===APP_ORIGIN?APP_ORIGIN:NODE_ORIGIN,"Vary":"Origin"};
+  try{
+   const bearer=(req.headers.authorization||"").match(/^Bearer\\s+(.+)$/i)?.[1];
+   if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
+   const user=await supa("/auth/v1/user",bearer);
+   if(!user.response.ok||!user.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json",...cors});
+   const profile=await supa("/rest/v1/profiles?select=role&id=eq."+encodeURIComponent(user.data.id),bearer);
+   const role=profile.data?.[0]?.role==="admin"?"teacher":profile.data?.[0]?.role;
+   if(role!=="teacher")return send(res,403,JSON.stringify({error:"forbidden"}),{"Content-Type":"application/json",...cors});
+   const body=await readBody(req),bucket=String(body.bucket||""),storagePath=String(body.path||"");
+   if(!["test-files","student-answers"].includes(bucket)||!storagePath||storagePath.startsWith("/")||storagePath.split("/").includes(".."))return send(res,400,JSON.stringify({error:"invalid_file_reference"}),{"Content-Type":"application/json",...cors});
+   if(!SUPABASE_SERVICE_ROLE_KEY)return send(res,503,JSON.stringify({error:"storage_unavailable"}),{"Content-Type":"application/json",...cors});
+   const q=await fetch(SUPABASE_URL+"/rest/v1/google_drive_connection?select=refresh_token_encrypted,drive_folder_id&id=eq.true&limit=1",{headers:{"apikey":SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+SUPABASE_SERVICE_ROLE_KEY}});
+   const rows=await q.json().catch(()=>[]),conn=rows?.[0];
+   if(!q.ok||!conn?.refresh_token_encrypted||!conn?.drive_folder_id)return send(res,409,JSON.stringify({error:"google_drive_not_connected"}),{"Content-Type":"application/json",...cors});
+   const [iv,tag,ciphertext]=conn.refresh_token_encrypted.split(".");
+   const decipher=crypto.createDecipheriv("aes-256-gcm",Buffer.from(GOOGLE_TOKEN_ENCRYPTION_KEY,"hex"),Buffer.from(iv,"hex"));
+   decipher.setAuthTag(Buffer.from(tag,"hex"));
+   const refresh=Buffer.concat([decipher.update(Buffer.from(ciphertext,"hex")),decipher.final()]).toString("utf8");
+   const tr=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:GOOGLE_CLIENT_ID,client_secret:GOOGLE_CLIENT_SECRET,refresh_token:refresh,grant_type:"refresh_token"})});
+   const tk=await tr.json().catch(()=>null);
+   if(!tr.ok||!tk?.access_token)return send(res,502,JSON.stringify({error:"google_token_refresh_failed"}),{"Content-Type":"application/json",...cors});
+   const src=await fetch(SUPABASE_URL+"/storage/v1/object/"+encodeURIComponent(bucket)+"/"+storagePath.split("/").map(encodeURIComponent).join("/"),{headers:{"apikey":SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+SUPABASE_SERVICE_ROLE_KEY}});
+   if(!src.ok)return send(res,502,JSON.stringify({error:"source_file_unavailable"}),{"Content-Type":"application/json",...cors});
+   const bytes=Buffer.from(await src.arrayBuffer());
+   if(bytes.length>25*1024*1024)return send(res,413,JSON.stringify({error:"file_too_large_for_drive_sync"}),{"Content-Type":"application/json",...cors});
+   const mime=src.headers.get("content-type")||"application/octet-stream",name=storagePath.split("/").pop()||"file";
+   const old=await fetch(SUPABASE_URL+"/rest/v1/google_drive_files?select=drive_file_id&storage_bucket=eq."+encodeURIComponent(bucket)+"&storage_path=eq."+encodeURIComponent(storagePath)+"&limit=1",{headers:{"apikey":SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+SUPABASE_SERVICE_ROLE_KEY}});
+   const oldRows=await old.json().catch(()=>[]),oldId=oldRows?.[0]?.drive_file_id;
+   const boundary="----DriveSync"+crypto.randomBytes(12).toString("hex");
+   const meta={name,...(oldId?{}:{parents:[conn.drive_folder_id]})};
+   const pre=Buffer.from("--"+boundary+"\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n"+JSON.stringify(meta)+"\\r\\n--"+boundary+"\\r\\nContent-Type: "+mime+"\\r\\n\\r\\n");
+   const post=Buffer.from("\\r\\n--"+boundary+"--");
+   const url=oldId?"https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(oldId)+"?uploadType=multipart&fields=id,name":"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name";
+   const up=await fetch(url,{method:oldId?"PATCH":"POST",headers:{"Authorization":"Bearer "+tk.access_token,"Content-Type":"multipart/related; boundary="+boundary},body:Buffer.concat([pre,bytes,post])});
+   const df=await up.json().catch(()=>null);
+   if(!up.ok||!df?.id)return send(res,502,JSON.stringify({error:"google_drive_upload_failed",status:up.status}),{"Content-Type":"application/json",...cors});
+   const ix=await fetch(SUPABASE_URL+"/rest/v1/google_drive_files?on_conflict=storage_bucket,storage_path",{method:"POST",headers:{"apikey":SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({storage_bucket:bucket,storage_path:storagePath,drive_file_id:df.id,file_name:name,mime_type:mime,file_size:bytes.length,updated_at:new Date().toISOString()})});
+   if(!ix.ok)return send(res,502,JSON.stringify({error:"drive_index_save_failed"}),{"Content-Type":"application/json",...cors});
+   return send(res,200,JSON.stringify({ok:true,driveFileId:df.id,size:bytes.length}),{"Content-Type":"application/json",...cors});
+  }catch(error){console.error("[drive-sync]",error?.message||error);return send(res,500,JSON.stringify({error:"drive_sync_failed"}),{"Content-Type":"application/json",...cors});}
+ }
  if(pathname==="/auth/google/start"&&(req.method==="POST"||req.method==="OPTIONS")){
   const origin=req.headers.origin||"";
   console.info("[google-oauth-start] request",JSON.stringify({method:req.method,origin,host:req.headers.host,hasAuthorization:Boolean(req.headers.authorization)}));

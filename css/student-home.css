@@ -8,7 +8,7 @@ body:has(.student-home) .student-home .welcome{margin:0 0 42px!important}
 body:has(.student-home) .student-home .welcome h1{font-size:clamp(27px,3vw,34px);line-height:1.35;letter-spacing:.03em}
 .student-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:24px!important}
 .student-choice{width:100%;min-width:0;min-height:250px!important;padding:28px 24px!important;align-items:center}
-.choice-icon-image{display:block;width:76px;height:76px;object-fit:contain;margin:0 auto 4px;filter:brightness(0) saturate(100%) invert(48%) sepia(84%) saturate(1132%) hue-rotate(337deg) brightness(102%) contrast(101%)}
+.choice-icon-image{display:block;width:76px;height:76px;object-fit:contain;margin:0 auto 4px;filter:none}
 .student-choice .choice-title{margin-top:12px!important}
 .student-home footer{margin-top:44px!important}
 @media(max-width:700px){

@@ -130,8 +130,6 @@ const server=http.createServer(async(req,res)=>{try{
   const state=crypto.randomBytes(32).toString("hex");
   GOOGLE_OAUTH_STATES.set(state,{createdAt:Date.now(),userId:userResult.data.id});
   for(const [key,item] of GOOGLE_OAUTH_STATES)if(Date.now()-item.createdAt>10*60*1000)GOOGLE_OAUTH_STATES.delete(key);
-  const secure=secureRequest(req);
-  res.setHeader("Set-Cookie","google_oauth_state="+state+"; Max-Age=600; Path=/auth/google; HttpOnly; SameSite=Lax"+(secure?"; Secure":""));
   const u=new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.searchParams.set("client_id",GOOGLE_CLIENT_ID);u.searchParams.set("redirect_uri",GOOGLE_REDIRECT_URI);
   u.searchParams.set("response_type","code");u.searchParams.set("scope","https://www.googleapis.com/auth/drive.file");
@@ -139,10 +137,9 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,200,JSON.stringify({authorizationUrl:u.toString()}),{"Content-Type":"application/json",...cors});
  }
  if(req.method==="GET"&&pathname==="/auth/google/callback"){
-  const cookies=parseCookies(req.headers.cookie),state=parsed.searchParams.get("state"),pending=state&&GOOGLE_OAUTH_STATES.get(state);
+  const state=parsed.searchParams.get("state"),pending=state&&GOOGLE_OAUTH_STATES.get(state);
   GOOGLE_OAUTH_STATES.delete(state);
-  res.setHeader("Set-Cookie","google_oauth_state=; Max-Age=0; Path=/auth/google; HttpOnly; SameSite=Lax"+(secureRequest(req)?"; Secure":""));
-  if(!pending||cookies.google_oauth_state!==state||Date.now()-pending.createdAt>10*60*1000)return send(res,400,"Google認証を確認できませんでした。最初からやり直してください。",{"Content-Type":"text/plain; charset=utf-8"});
+  if(!pending||Date.now()-pending.createdAt>10*60*1000)return send(res,400,"Google認証を確認できませんでした。最初からやり直してください。",{"Content-Type":"text/plain; charset=utf-8"});
   if(parsed.searchParams.get("error"))return send(res,400,"Google Driveへの接続がキャンセルされました。",{"Content-Type":"text/plain; charset=utf-8"});
   const code=parsed.searchParams.get("code");if(!code)return send(res,400,"Google authorization code is missing.");
   const tokenResponse=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:GOOGLE_CLIENT_ID,client_secret:GOOGLE_CLIENT_SECRET,redirect_uri:GOOGLE_REDIRECT_URI,grant_type:"authorization_code"})});

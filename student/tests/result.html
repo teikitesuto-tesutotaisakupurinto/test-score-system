@@ -19,8 +19,10 @@
   href="/css/common.css?v=20261209-finalfix"
 >
 
-<link rel="stylesheet" href="/css/student-seedbox.css?v=20261217-width900">
-<link rel="stylesheet" href="/css/student-result.css?v=20261217-width900-original-icon">
+<link
+  rel="stylesheet"
+  href="/css/student-result.css?v=20261212-report-download-enable1"
+>
 
 
 
@@ -85,7 +87,7 @@
 </div>
 
 
-<div class="student-result-actions"><a href="/student/tests" class="btn">テスト一覧へ戻る</a><button id="downloadPdfButton" class="btn btn-primary download-disabled" type="button" disabled aria-disabled="true" title="ダウンロード許可を確認しています"><img class="download-action-icon" src="/assets/download-report.svg?v=20261217-original-svg" alt="" aria-hidden="true"><span id="downloadPdfButtonLabel">成績表PDF</span></button></div>
+<div class="student-result-actions"><a href="/student/tests" class="btn">テスト一覧へ戻る</a><button id="downloadPdfButton" class="btn btn-primary download-disabled" type="button" disabled aria-disabled="true" title="ダウンロード許可を確認しています">成績表PDF</button></div>
 
 <section id="previousComparison" class="student-result-card" style="display:none"></section>
 
@@ -102,11 +104,17 @@
 
 
 
-<nav id="answerSubjectTabs" class="student-subject-tabs answer-subject-tabs" aria-label="教科の切り替え" hidden></nav>
 <section
   id="markedAnswerCard"
   class="student-result-card hidden-before-publish"
 >
+
+
+<div class="student-result-card-heading">
+  <div class="student-result-card-title">採点済み答案</div>
+</div>
+
+
 <div
   id="markedPages"
   class="student-answer-pages"
@@ -116,13 +124,12 @@
 
 </section>
 
-<section id="questionResultsCard" class="student-result-card" style="display:none"><div id="questionResults"></div></section>
 
 </main>
 
 
 <script
-src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
+src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
 ></script>
 
 
@@ -136,10 +143,10 @@ src="/js/auth.js?v=20261212-student-school-context"
 ></script>
 
 
-<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js';"></script>
 
 <script
-src="/js/student/result.js?v=20261217-original-icon"
+src="/js/student/result.js?v=20261212-blank-capture-fix1"
 ></script>
 
 

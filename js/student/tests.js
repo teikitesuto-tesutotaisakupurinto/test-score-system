@@ -285,9 +285,7 @@
         ${scoreHtml}
 
         <div class="student-test-actions">
-          ${(test.has_uploaded_answer || test.results_published)
-            ? '<a href="/student/tests/answer.html?test=' + encodeURIComponent(test.id) + '" class="btn btn-primary">答案を見る</a>'
-            : ''}
+
           ${test.results_published
             ? '<a href="/student/tests/result.html?test=' + encodeURIComponent(test.id) + '" class="btn">成績を見る</a>'
             : ''}

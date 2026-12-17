@@ -9,13 +9,13 @@ document.addEventListener("DOMContentLoaded",async()=>{
   if(!auth)return;
   const session=await getSession();
   if(!session)throw new Error("管理コンソールのログイン状態を確認できません。管理コンソールへログインし直してください。");
-  const nodeBase="https://test-score-system-node.onrender.com";
+  const nodeBase="";
   setStatus("Google Drive接続状態を確認しています…");
   let response;
   try{
    response=await fetch(nodeBase+"/drive/status",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
   }catch(statusError){
-   if(statusError instanceof TypeError){console.error("[Google Drive] /drive/status fetch failed",statusError.name,statusError.message);throw new Error("Nodeの /health は成功しましたが、/drive/status のブラウザ通信が失敗しました。詳細: "+(statusError.message||statusError.name)+"。開発者ツールのConsole/Networkで OPTIONS または GET の失敗理由を確認してください。");}
+   if(statusError instanceof TypeError){console.error("[Google Drive] /drive/status fetch failed",statusError.name,statusError.message);throw new Error("同一サイト経由の /drive/status 通信に失敗しました。ページを再読み込みして再試行してください。");}
    throw statusError;
   }
   if(!response.ok){
@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
  }catch(error){
   console.error("Admin Google Drive:",error);
   const message=error instanceof TypeError
-   ?"Nodeサーバーとの通信に失敗しました。CORS・接続先・サーバー応答を確認する必要があります。"
+   ?"Google Drive接続サーバーとの通信に失敗しました。同じページを再読み込みしてください。"
    :(error?.message||"Google Driveの接続状態を確認できませんでした。");
   setStatus(message);
   button.disabled=true;

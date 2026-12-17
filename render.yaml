@@ -4,6 +4,13 @@ services:
     runtime: static
     buildCommand: npm ci && npm run build:security
     staticPublishPath: .security-build/public
+    routes:
+      - type: rewrite
+        source: /drive/*
+        destination: https://test-score-system-node.onrender.com/drive/*
+      - type: rewrite
+        source: /auth/google/*
+        destination: https://test-score-system-node.onrender.com/auth/google/*
     headers:
       - path: /*
         name: Strict-Transport-Security

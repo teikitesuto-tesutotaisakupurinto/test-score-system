@@ -115,8 +115,7 @@ body:has(#resultSummary) .student-subject-tabs .student-subject-tab{
 
 /* Download icon from the supplied design */
 .student-result-actions #downloadPdfButton{display:inline-flex;align-items:center;justify-content:center;gap:9px}
-.download-action-icon{width:21px;height:21px;object-fit:contain;flex:0 0 auto;filter:brightness(0) invert(1)}
-#downloadPdfButton.download-disabled .download-action-icon,
-#downloadPdfButton:disabled .download-action-icon{filter:grayscale(1);opacity:.65}
+.download-action-icon{width:21px;height:21px;object-fit:contain;flex:0 0 auto;filter:none!important;opacity:1!important}
+#downloadPdfButton.download-disabled .download-action-icon,#downloadPdfButton:disabled .download-action-icon{filter:none!important;opacity:1!important}
 
 .download-action-icon{width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:8px}

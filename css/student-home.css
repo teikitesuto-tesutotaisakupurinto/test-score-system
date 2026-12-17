@@ -19,3 +19,13 @@ body:has(.student-home) .student-home .welcome h1{font-size:clamp(27px,3vw,34px)
  .student-choice{min-height:205px!important;padding:22px 18px!important}
  .choice-icon-image{width:64px;height:64px}
 }
+
+/* 2026-12-17 responsive correction: override legacy portal sizing */
+body:has(.student-home){overflow-x:hidden;background:linear-gradient(118deg,#0739b9 0%,#087fe8 56%,#00a9ed 100%) fixed!important}
+body:has(.student-home) .student-home{width:min(900px,calc(100% - 40px))!important;max-width:900px!important;margin:0 auto!important;padding:42px 0 36px!important;min-height:calc(100vh - 76px)}
+body:has(.student-home) .student-home .welcome{margin:0 0 36px!important}
+body:has(.student-home) .student-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:22px!important}
+body:has(.student-home) .student-choice{width:100%;min-width:0;min-height:230px!important;padding:26px 20px!important}
+body:has(.student-home) .choice-icon-image{width:70px;height:70px;object-fit:contain;filter:none!important}
+body:has(.student-home) .student-home footer{margin-top:34px!important;padding-top:18px!important}
+@media(max-width:700px){body:has(.student-home) .student-home{width:calc(100% - 28px)!important;padding:30px 0 24px!important}body:has(.student-home) .student-choice-grid{grid-template-columns:1fr!important;gap:14px!important}body:has(.student-home) .student-choice{min-height:190px!important;padding:22px 18px!important}}

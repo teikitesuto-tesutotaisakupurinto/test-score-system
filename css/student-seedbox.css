@@ -220,3 +220,11 @@ body:has(#markedPages) .student-answer-pages{padding:12px!important}
  body:has(#markedPages) .student-main{width:calc(100% - 24px)!important;padding-left:0!important;padding-right:0!important}
  body:has(.student-test-grid) .student-test-card{padding:17px!important}
 }
+
+/* 2026-12-17 final student content width correction */
+body:has(.student-test-grid) .student-main,body:has(#resultSummary) .student-main,body:has(#answerPages) .student-main,body:has(#markedPages) .student-main{width:min(900px,calc(100% - 40px))!important;max-width:900px!important;margin-left:auto!important;margin-right:auto!important;padding-left:0!important;padding-right:0!important}
+body:has(.student-test-grid) .student-test-card{padding:24px 28px!important}
+body:has(.student-test-grid) .student-test-grid{gap:18px!important}
+body:has(#resultSummary) .student-result-card,body:has(#resultSummary) .result-score-card{min-width:0;max-width:100%}
+body:has(#resultSummary) .student-answer-pages,body:has(#markedPages) .student-answer-pages{max-width:100%;overflow-x:auto}
+@media(max-width:700px){body:has(.student-test-grid) .student-main,body:has(#resultSummary) .student-main,body:has(#answerPages) .student-main,body:has(#markedPages) .student-main{width:calc(100% - 24px)!important}.student-test-card{padding:16px!important}}

@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   if(!auth)return;
   const session=await getSession();
   if(!session)throw new Error("管理コンソールのログイン状態を確認できません。管理コンソールへログインし直してください。");
+  const nodeBase="https://test-score-system-node.onrender.com";
   setStatus("Google Drive接続状態を確認しています…");
   let response;
   try{

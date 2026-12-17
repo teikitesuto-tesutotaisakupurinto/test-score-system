@@ -1298,6 +1298,7 @@ async function prepareMissingAnswerCrops() {
             contentType: blob.type || "image/png", cacheControl: "31536000", upsert: true
           });
           if (uploadError) throw uploadError;
+          await syncGoogleDriveFile("student-answers", path);
           uploadedPaths.push(path);
           newRows.push({
             answer_sheet_id: answerId, layout_box_id: question.id,

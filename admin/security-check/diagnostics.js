@@ -114,7 +114,19 @@
      await run();
     }
    }catch(error){
-    integrityRepairStatus.textContent="補完に失敗しました。ログイン状態を確認して再試行してください。";
+    let detail=String(error&&error.message||error||"不明なエラー");
+    try{
+     const context=error&&error.context;
+     if(context){
+      let payload=null;
+      if(typeof context.clone==="function")payload=await context.clone().json().catch(()=>null);
+      else if(typeof context.json==="function")payload=await context.json().catch(()=>null);
+      if(payload&&typeof payload.error==="string")detail=payload.error;
+      else if(payload&&typeof payload.message==="string")detail=payload.message;
+      else if(context.status)detail="HTTP "+context.status+"："+detail;
+     }
+    }catch(_){}
+    integrityRepairStatus.textContent="補完に失敗しました："+detail.slice(0,180);
    }finally{integrityRepairButton.disabled=false;}
   });
  }

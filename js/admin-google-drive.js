@@ -9,8 +9,26 @@ document.addEventListener("DOMContentLoaded",async()=>{
   if(!auth)return;
   const session=await getSession();
   if(!session)throw new Error("管理コンソールのログイン状態を確認できません。管理コンソールへログインし直してください。");
+  setStatus("Nodeサーバーの稼働を確認しています…");
+  const nodeBase="https://test-score-system-node.onrender.com";
+  let health;
+  try{
+   const healthResponse=await fetch(nodeBase+"/health",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store"});
+   if(!healthResponse.ok)throw new Error("Nodeサーバーの稼働確認に失敗しました（HTTP "+healthResponse.status+"）。");
+   health=await healthResponse.json();
+   if(!health?.ok)throw new Error("Nodeサーバーのヘルスチェック応答が不正です。");
+  }catch(healthError){
+   if(healthError instanceof TypeError)throw new Error("Nodeサーバーの /health に接続できません。Nodeサービスの起動状態・DNS・CORSを確認してください。");
+   throw healthError;
+  }
   setStatus("接続状態を確認しています…");
-  const response=await fetch("https://test-score-system-node.onrender.com/drive/status",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
+  let response;
+  try{
+   response=await fetch(nodeBase+"/drive/status",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
+  }catch(statusError){
+   if(statusError instanceof TypeError)throw new Error("Nodeサーバーは応答していますが、/drive/status の通信に失敗しました。認証ヘッダー付きリクエストのCORS設定を確認してください。");
+   throw statusError;
+  }
   if(!response.ok){
    if(response.status===403)throw new Error("先生アカウントの権限を確認できません（HTTP 403）。");
    if(response.status===503)throw new Error("NodeサーバーからSupabaseへの接続に失敗しました。サーバーログを確認してください（HTTP 503）。");

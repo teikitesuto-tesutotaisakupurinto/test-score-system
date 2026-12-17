@@ -1,0 +1,26 @@
+"use strict";
+document.addEventListener("DOMContentLoaded",async()=>{
+ const status=document.getElementById("driveStatus");
+ const button=document.getElementById("connectDriveButton");
+ const setStatus=(message)=>{status.textContent=message;};
+ document.getElementById("logoutButton")?.addEventListener("click",()=>logout());
+ try{
+  const auth=await requireRole("teacher");
+  if(!auth)return;
+  const session=await getSession();
+  if(!session)throw new Error("管理コンソールのログイン状態を確認できません。管理コンソールへログインし直してください。");
+  await syncNodeSession(session);
+  const response=await fetch("https://test-score-system-node.onrender.com/drive/status",{method:"GET",mode:"cors",credentials:"include",cache:"no-store"});
+  if(!response.ok){
+   if(response.status===403)throw new Error("Nodeサービス側のログイン同期に失敗しました。ページを再読み込みして、改善しない場合は少し時間をおいて再試行してください。");
+   throw new Error("Google Driveの接続状態を取得できませんでした（HTTP "+response.status+"）。");
+  }
+  const data=await response.json();
+  setStatus(data.connected?"接続済み：Google Driveの専用フォルダが登録されています。":"未接続：Google Driveを接続してください。");
+  button.disabled=false;
+ }catch(error){
+  console.error("Admin Google Drive:",error);
+  setStatus(error?.message||"Google Driveの接続状態を確認できませんでした。");
+  button.disabled=true;
+ }
+});

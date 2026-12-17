@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const response=await fetch("https://test-score-system-node.onrender.com/drive/status",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
   if(!response.ok){
    if(response.status===403)throw new Error("先生アカウントの権限を確認できません（HTTP 403）。");
+   if(response.status===503)throw new Error("NodeサーバーからSupabaseへの接続に失敗しました。サーバーログを確認してください（HTTP 503）。");
    throw new Error("Google Driveの接続状態を取得できませんでした（HTTP "+response.status+"）。");
   }
   const data=await response.json();
@@ -24,7 +25,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
    try{
     const start=await fetch("https://test-score-system-node.onrender.com/auth/google/start",{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
     const result=await start.json().catch(()=>({}));
-    if(!start.ok||!result.authorizationUrl)throw new Error(result.error==="google_drive_not_configured"?"Google Drive連携のサーバー設定が不足しています。":"Google認証を開始できませんでした（HTTP "+start.status+"）。");
+    if(!start.ok||!result.authorizationUrl)throw new Error(result.error==="google_drive_not_configured"?"Google Drive連携のサーバー設定が不足しています。":start.status===503?"Google認証の開始処理でサーバー接続エラーが発生しました（HTTP 503）。":"Google認証を開始できませんでした（HTTP "+start.status+"）。");
     location.assign(result.authorizationUrl);
    }catch(startError){
     console.error("Google Drive OAuth start:",startError);

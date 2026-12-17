@@ -5,7 +5,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#202124;font-family:Arial,"Noto Sans JP",sans-serif}
 main{max-width:620px;margin:64px auto;padding:32px;background:#fff;border:1px solid #dadce0;border-radius:12px}
 h1{font-size:22px;margin:0 0 12px}p{line-height:1.7;color:#5f6368}
-a{display:inline-block;margin-top:16px;padding:12px 20px;background:#1a73e8;color:#fff;text-decoration:none;border-radius:6px;font-weight:600}
+button{display:inline-block;margin-top:16px;padding:12px 20px;background:#1a73e8;color:#fff;border:0;text-decoration:none;border-radius:6px;font-weight:600;cursor:pointer}
 #status{padding:12px;background:#f1f3f4;border-radius:6px;color:#202124}
 .note{font-size:13px;margin-top:20px}
 </style></head>
@@ -13,10 +13,14 @@ a{display:inline-block;margin-top:16px;padding:12px 20px;background:#1a73e8;colo
 <p id="status">接続状態を確認しています…</p>
 <p>答案・採点済み答案・テストPDFなどの保存先としてGoogle Driveを接続します。</p>
 <p>接続には、ファイル保存専用のGoogleアカウントでログインしてください。</p>
-<a href="/auth/google/start">Google Driveを接続</a>
+<form action="https://test-score-system-node.onrender.com/auth/google/start" method="get"><button type="submit">Google Driveを接続</button></form>
 <p class="note">接続後、専用フォルダ「答案採点システム」を作成します。既存の答案・成績データは変更しません。</p>
 </main><script>
-fetch("/drive/status",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
- document.getElementById("status").textContent=d.connected?"接続済み：Google Driveの専用フォルダが登録されています。":"未接続：Google Driveを接続してください。";
-}).catch(()=>{document.getElementById("status").textContent="ログイン状態を確認できません。NodeサービスのURLでログイン済みか確認してください。";});
+if(location.hostname==="test-score-system.onrender.com"){
+ location.replace("https://test-score-system-node.onrender.com/teacher/google-drive");
+}else{
+ fetch("/drive/status",{credentials:"same-origin"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+  document.getElementById("status").textContent=d.connected?"接続済み：Google Driveの専用フォルダが登録されています。":"未接続：Google Driveを接続してください。";
+ }).catch(()=>{document.getElementById("status").textContent="ログイン状態を確認できません。Nodeサービスでログイン済みか確認してください。";});
+}
 </script></body></html>

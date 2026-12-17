@@ -12,12 +12,26 @@ document.addEventListener("DOMContentLoaded",async()=>{
   setStatus("接続状態を確認しています…");
   const response=await fetch("https://test-score-system-node.onrender.com/drive/status",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
   if(!response.ok){
-   if(response.status===403)throw new Error("Nodeサービス側のログイン同期に失敗しました。ページを再読み込みして、改善しない場合は少し時間をおいて再試行してください。");
+   if(response.status===403)throw new Error("先生アカウントの権限を確認できません（HTTP 403）。");
    throw new Error("Google Driveの接続状態を取得できませんでした（HTTP "+response.status+"）。");
   }
   const data=await response.json();
   setStatus(data.connected?"接続済み：Google Driveの専用フォルダが登録されています。":"未接続：Google Driveを接続してください。");
   button.disabled=false;
+  button.addEventListener("click",async()=>{
+   button.disabled=true;
+   setStatus("Googleアカウントへの接続を開始しています…");
+   try{
+    const start=await fetch("https://test-score-system-node.onrender.com/auth/google/start",{method:"POST",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
+    const result=await start.json().catch(()=>({}));
+    if(!start.ok||!result.authorizationUrl)throw new Error(result.error==="google_drive_not_configured"?"Google Drive連携のサーバー設定が不足しています。":"Google認証を開始できませんでした（HTTP "+start.status+"）。");
+    location.assign(result.authorizationUrl);
+   }catch(startError){
+    console.error("Google Drive OAuth start:",startError);
+    setStatus(startError?.message||"Google認証を開始できませんでした。");
+    button.disabled=false;
+   }
+  },{once:true});
  }catch(error){
   console.error("Admin Google Drive:",error);
   setStatus(error?.message||"Google Driveの接続状態を確認できませんでした。");

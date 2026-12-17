@@ -1,6 +1,9 @@
 
 "use strict";
 
+function setDownloadButtonLabel(value) { const label = document.getElementById("downloadPdfButtonLabel"); if (label) label.textContent = value; }
+
+
 /* =========================================================
    生徒用 成績・採点済み答案
 
@@ -91,7 +94,7 @@
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
     if (!test || !student || test.student_report_download_enabled !== true) return;
-    if (button) { button.disabled = true; button.textContent = "PDFを作成しています..."; }
+    if (button) { button.disabled = true; setDownloadButtonLabel("PDFを作成しています..."); }
     try {
       if (!multiSubjectReport) await loadMultiSubjectReport();
       await loadReportSupplementalData();
@@ -293,7 +296,7 @@
         button.disabled = !allowed;
         button.setAttribute("aria-disabled", String(!allowed));
         button.classList.toggle("download-disabled", !allowed);
-        button.textContent = "成績表PDF";
+        setDownloadButtonLabel("成績表PDF");
       }
     }
   }

@@ -3,6 +3,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
  const status=document.getElementById("driveStatus");
  const button=document.getElementById("connectDriveButton");
  const setStatus=(message)=>{status.textContent=message;};
+ document.getElementById("logoutButton")?.addEventListener("click",()=>logout());
  try{
   const auth=await requireRole("teacher");
   if(!auth)return;

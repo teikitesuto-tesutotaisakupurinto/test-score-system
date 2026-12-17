@@ -112,3 +112,9 @@ body:has(#resultSummary) .student-subject-tabs .student-subject-tab{
 #markedAnswerCard{padding-top:0!important}
 #markedPages .student-answer-full-page{margin:0 0 12px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;max-width:none!important}
 #markedPages .student-full-page-frame{max-width:none!important}
+
+/* Download icon from the supplied design */
+.student-result-actions #downloadPdfButton{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.download-action-icon{width:21px;height:21px;object-fit:contain;flex:0 0 auto;filter:brightness(0) invert(1)}
+#downloadPdfButton.download-disabled .download-action-icon,
+#downloadPdfButton:disabled .download-action-icon{filter:grayscale(1);opacity:.65}

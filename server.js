@@ -98,7 +98,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!SESSION_ALLOWED_ORIGINS.has(origin))return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
   const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
   if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});
-  const bearer=(req.headers.authorization||"").match(/^Bearer\\s+(.+)$/i)?.[1];
+  const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];
   if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
   const userResult=await supa("/auth/v1/user",bearer);
   if(!userResult.response.ok||!userResult.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json",...cors});

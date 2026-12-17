@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, ".security-build", "public");
 const SUPABASE_ORIGIN = "https://vwlxcregufhhfzjrnnrr.supabase.co";
+const NODE_ORIGIN = "https://test-score-system-node.onrender.com";
 const assets = [
   ["@supabase/supabase-js", "dist/umd/supabase.js", "supabase-js-2.120.0.js"],
   ["jspdf", "dist/jspdf.umd.min.js", "jspdf-4.2.1.js"],
@@ -91,7 +92,7 @@ function cspMeta(html, inlineHashes, handlerHashes, vendorScriptHash) {
     "style-src-attr 'none'",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + SUPABASE_ORIGIN,
-    "connect-src 'self' " + SUPABASE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",
+    "connect-src 'self' " + SUPABASE_ORIGIN + " " + NODE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",
     "worker-src 'self' blob:",
     "media-src 'self' blob:",
     "manifest-src 'self'",
@@ -199,7 +200,7 @@ for (const sourceHtml of htmlFiles) {
     "style-src-attr " + (styleAttributeHashes.length ? ["'unsafe-hashes'", ...styleAttributeHashes.map(x => "'sha256-" + x + "'")].join(" ") : "'none'"),
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + SUPABASE_ORIGIN,
-    "connect-src 'self' " + SUPABASE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",
+    "connect-src 'self' " + SUPABASE_ORIGIN + " " + NODE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",
     "worker-src 'self' blob:", "media-src 'self' blob:", "manifest-src 'self'",
     "frame-src 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
     "upgrade-insecure-requests"

@@ -45,6 +45,7 @@
  const menus={
   teacher:[
    ["ホーム","/teacher","dashboard"],
+   ["Google Drive接続","/teacher/google-drive","cloud_upload"],
    {group:"テスト管理",icon:"assignment",items:[
     ["テスト登録","/teacher/tests/new"],
     ["テスト一覧","/teacher/tests","list_alt"]

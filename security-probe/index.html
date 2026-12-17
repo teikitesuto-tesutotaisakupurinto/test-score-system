@@ -17,7 +17,7 @@
 </div>
 <div class="result-entry"><h3>SQL Editorの実行結果を反映</h3>
 <div class="record"><label for="read-result">01・02 SELECT</label><select id="read-result"><option value="">未確認</option><option value="zero">両テーブルとも0件</option><option value="visible">どちらかで1件以上</option></select></div>
-<div class="record"><label for="write-result">04 DML</label><select id="write-result"><option value="">未確認</option><option value="denied">INSERT・UPDATE・DELETEが全てRLS拒否</option><option value="allowed">1つ以上の書き込みが成功</option></select></div>
+<div class="record"><label for="write-result">04 DML</label><select id="write-result"><option value="">未確認</option><option value="denied">marking_review_casesのINSERT・UPDATE・DELETEが全てRLS拒否（integrityのINSERTは未検証）</option><option value="allowed">1つ以上の書き込みが成功</option></select></div>
 <button id="apply-results" class="secondary">実行結果を反映</button></div>
 <div class="actions"><button id="copy-report" class="secondary">検査結果をコピー</button><button id="reset" class="secondary">結果をリセット</button></div>
 </section>

@@ -96,10 +96,17 @@ const server=http.createServer(async(req,res)=>{try{
  if(pathname==="/drive/status"&&(req.method==="GET"||req.method==="OPTIONS")){
   const origin=req.headers.origin||"";
   if(!SESSION_ALLOWED_ORIGINS.has(origin))return send(res,403,JSON.stringify({error:"origin_forbidden"}),{"Content-Type":"application/json"});
-  const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Vary":"Origin"};
-  if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"content-type","Access-Control-Max-Age":"600"});
-  const session=await validateSession(req,res);
-  if(!session||session.role!=="teacher")return send(res,403,JSON.stringify({error:"forbidden"}),{"Content-Type":"application/json",...cors});
+  const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
+  if(req.method==="OPTIONS")return send(res,204,"",{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Max-Age":"600"});
+  const bearer=(req.headers.authorization||"").match(/^Bearer\s+(.+)$/i)?.[1];
+  if(!bearer)return send(res,401,JSON.stringify({error:"authentication_required"}),{"Content-Type":"application/json",...cors});
+  const userResult=await supa("/auth/v1/user",bearer);
+  if(!userResult.response.ok||!userResult.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json",...cors});
+  const profile=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(userResult.data.id),bearer);
+  if(!profile.response.ok||!Array.isArray(profile.data)||!profile.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json",...cors});
+  const role=profile.data[0].role==="admin"?"teacher":profile.data[0].role;
+  if(role!=="teacher")return send(res,403,JSON.stringify({error:"forbidden"}),{"Content-Type":"application/json",...cors});
+  if(!SUPABASE_SERVICE_ROLE_KEY)return send(res,503,JSON.stringify({error:"status_unavailable"}),{"Content-Type":"application/json",...cors});
   const response=await fetch(SUPABASE_URL+"/rest/v1/google_drive_connection?select=drive_folder_id,connected_at&id=eq.true&limit=1",{headers:{"apikey":SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+SUPABASE_SERVICE_ROLE_KEY}});
   if(!response.ok)return send(res,503,JSON.stringify({error:"status_unavailable"}),{"Content-Type":"application/json",...cors});
   const rows=await response.json().catch(()=>[]);

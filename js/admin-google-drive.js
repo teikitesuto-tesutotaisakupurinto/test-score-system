@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   const session=await getSession();
   if(!session)throw new Error("管理コンソールのログイン状態を確認できません。管理コンソールへログインし直してください。");
   setStatus("接続状態を確認しています…");
-  const response=await fetch("https://test-score-system-node.onrender.com/drive/status",{method:"GET",mode:"cors",credentials:"include",cache:"no-store"});
+  const response=await fetch("https://test-score-system-node.onrender.com/drive/status",{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}});
   if(!response.ok){
    if(response.status===403)throw new Error("Nodeサービス側のログイン同期に失敗しました。ページを再読み込みして、改善しない場合は少し時間をおいて再試行してください。");
    throw new Error("Google Driveの接続状態を取得できませんでした（HTTP "+response.status+"）。");

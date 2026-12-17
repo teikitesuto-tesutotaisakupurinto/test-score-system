@@ -142,10 +142,10 @@ const server=http.createServer(async(req,res)=>{try{
   const cors={"Access-Control-Allow-Origin":corsOrigin,"Access-Control-Allow-Credentials":"true","Vary":"Origin"};
   if(req.method==="DELETE"){const cookies=parseCookies(req.headers.cookie);if(cookies.app_access)SESSION_CACHE.delete(cookies.app_access);return send(res,204,"",{"Set-Cookie":clearCookies(secureRequest(req)),...cors});}
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||""))return send(res,415,JSON.stringify({error:"json_required"}),{"Content-Type":"application/json",...cors});
-  const body=await readBody(req);if(typeof body.access_token!=="string"||typeof body.refresh_token!=="string")return send(res,400,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json"});
-  const verified=await supa("/auth/v1/user",body.access_token);if(!verified.response.ok||!verified.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json"});
-  const p=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(verified.data.id),body.access_token);if(!p.response.ok||!Array.isArray(p.data)||!p.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json"});
-  const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies});
+  const body=await readBody(req);if(typeof body.access_token!=="string"||typeof body.refresh_token!=="string")return send(res,400,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json",...cors});
+  const verified=await supa("/auth/v1/user",body.access_token);if(!verified.response.ok||!verified.data?.id)return send(res,401,JSON.stringify({error:"invalid_session"}),{"Content-Type":"application/json",...cors});
+  const p=await supa("/rest/v1/profiles?select=id,role&id=eq."+encodeURIComponent(verified.data.id),body.access_token);if(!p.response.ok||!Array.isArray(p.data)||!p.data[0])return send(res,403,JSON.stringify({error:"profile_required"}),{"Content-Type":"application/json",...cors});
+  const cookies=cookieHeaders(body.access_token,body.refresh_token,body.expires_in,secureRequest(req));return send(res,204,"",{"Set-Cookie":cookies,...cors});
  }
  if(pathname==="/auth/session"&&req.method==="OPTIONS"){
   const origin=req.headers.origin||"";

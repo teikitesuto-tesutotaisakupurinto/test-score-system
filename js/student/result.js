@@ -306,31 +306,16 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function loadJsPdfLibrary() {
     if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
-    const sources = [
-      "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js",
-      "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
-      "https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js"
-    ];
-    const errors = [];
-    for (const src of sources) {
-      try {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src = src;
-          script.async = true;
-          script.crossOrigin = "anonymous";
-          script.onload = resolve;
-          script.onerror = () => reject(new Error("読み込み失敗: " + src));
-          document.head.appendChild(script);
-        });
-        if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
-        errors.push("ライブラリが公開されませんでした: " + src);
-      } catch (error) {
-        errors.push(error?.message || String(error));
-      }
-    }
-    console.error("jsPDF load failed:", errors);
-    throw new Error("PDF作成ライブラリを読み込めませんでした。通信制限で外部CDNに接続できない可能性があります。");
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/vendor/jspdf-4.2.1.js";
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("端末内のPDF作成ライブラリーを読み込めませんでした。"));
+      document.head.appendChild(script);
+    });
+    if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+    throw new Error("PDF作成ライブラリーの初期化に失敗しました。");
   }
 
   async function loadQrStickerLogoDataUrl() {

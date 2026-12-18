@@ -111,6 +111,15 @@ function cspMeta(html, inlineHashes, handlerHashes, vendorScriptHash) {
 
 fs.rmSync(path.dirname(OUT), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
+// Self-host the Japanese PDF font so student browsers never need a cross-origin font request.
+const japaneseFontResponse = await fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf");
+if (!japaneseFontResponse.ok) throw new Error("Could not download the pinned Japanese PDF font during the security build: HTTP " + japaneseFontResponse.status);
+const japaneseFontBytes = Buffer.from(await japaneseFontResponse.arrayBuffer());
+if (japaneseFontBytes.length < 1000000) throw new Error("Japanese PDF font asset is unexpectedly small.");
+const japaneseFontPath = path.join(OUT, "vendor", "NotoSansJP.ttf");
+fs.mkdirSync(path.dirname(japaneseFontPath), { recursive: true });
+fs.writeFileSync(japaneseFontPath, japaneseFontBytes);
+integrityMap["/vendor/NotoSansJP.ttf"] = "sha384-" + sha(japaneseFontBytes, "sha384");
 // The original-answer viewer is teacher-only. Do not publish the student route or its loader.
 const STUDENT_PRIVATE_FILES = new Set([
   "student/tests/answer.html",

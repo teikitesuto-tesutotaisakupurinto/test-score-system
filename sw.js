@@ -11,6 +11,7 @@ const SHELL=[
   "/js/auth.js",
   "/js/common-sidebar.js",
   "/vendor/supabase-js-2.120.0.js",
+  "/vendor/jspdf-4.2.1.js",
   "/css/common.css",
   "/js/config.js",
   "/js/auth.js",
@@ -24,7 +25,6 @@ self.addEventListener("install",event=>{
       try{const response=await fetch(path,{cache:"reload"});if(response.ok)await cache.put(path,response.clone());}catch(_){}
     }
     const externalAssets=[
-      "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js",
       "https://cdn.jsdelivr.net/gh/open-webui/open-webui@main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
       "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
     ];

@@ -2814,6 +2814,7 @@ async function applyBulkMark(type) {
   try {
     for (const card of selected) {
       const answer = card._answer;
+      let pendingSync=!navigator.onLine;
       const markArea = card.querySelector(".answer-image-area");
       const rect = markArea?.getBoundingClientRect() || { width: 220, height: 60 };
       const fittedSize = Math.max(10, Math.min(rect.width * 0.94, rect.height * 0.94));
@@ -2843,15 +2844,16 @@ async function applyBulkMark(type) {
           if (result.error) throw result.error;
         }catch(saveError){
           if(saveError instanceof TypeError||/network|fetch|connection|timeout|通信|接続/i.test(String(saveError?.message||""))){
+            pendingSync=true;
             await enqueueOfflineMark({answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,score:scoreValue,marks:buildMarksForAnswerQuestion(answer,question)});
           }else throw saveError;
         }
       }
       const existing = findScore(answer.id, question.id);
-      const row = { answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, marked_by: teacherUserId, score: scoreValue, status: "marked", offline_pending:!navigator.onLine, marked_at: new Date().toISOString() };
+      const row = { answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, marked_by: teacherUserId, score: scoreValue, status: "marked", offline_pending:pendingSync, marked_at: new Date().toISOString() };
       if (existing) Object.assign(existing, row); else scores.push(row);
       answer.status = "marking";
-      if (card._scoreState) { card._scoreState.textContent = navigator.onLine ? "採点済み" : "端末に保存（未同期）"; card._scoreState.className = navigator.onLine ? "score-status marked" : "score-status pending"; }
+      if (card._scoreState) { card._scoreState.textContent = pendingSync ? "端末に保存（未同期）" : "採点済み"; card._scoreState.className = pendingSync ? "score-status pending" : "score-status marked"; }
       if (card._scoreInput) card._scoreInput.value = String(scoreValue);
       card.querySelector(".answer-select").checked = false; card.classList.remove("selected");
       const area = card.querySelector(".answer-image-area"); if (area) { area.querySelectorAll(".mark-object").forEach(el => el.remove()); renderMarksForCard(area, answer, question); }

@@ -2362,7 +2362,7 @@ async function quickScore(
 ========================================================= */
 
 const OFFLINE_MARK_DB="test-score-offline-v1";
-const OFFLINE_MARK_DB_VERSION=3;
+const OFFLINE_MARK_DB_VERSION=4;
 const OFFLINE_MARK_STORE="pending";
 
 function openOfflineMarkDb(){
@@ -2374,6 +2374,8 @@ function openOfflineMarkDb(){
       if(!db.objectStoreNames.contains(OFFLINE_MARK_STORE)){
         db.createObjectStore(OFFLINE_MARK_STORE,{keyPath:"key"});
       }
+      if(!db.objectStoreNames.contains("session")) db.createObjectStore("session",{keyPath:"key"});
+      if(!db.objectStoreNames.contains("assets")) db.createObjectStore("assets",{keyPath:"key"});
     };
     req.onsuccess=()=>{
       const db=req.result;
@@ -2422,6 +2424,71 @@ async function getOfflineMarks(){
 }
 async function deleteOfflineMark(key){
   await withOfflineMarkStore("readwrite",store=>store.delete(key));
+}
+async function withOfflineStore(storeName,mode,operation){
+  const db=await openOfflineMarkDb();
+  try{return await new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,mode);let result;
+    try{result=operation(tx.objectStore(storeName));}catch(error){try{tx.abort();}catch(_){}reject(error);return;}
+    tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error||new Error("端末内データの保存に失敗しました。"));tx.onabort=()=>reject(tx.error||new Error("端末内データの保存が中断されました。"));
+  });}finally{db.close();}
+}
+async function offlinePut(store,key,value){return withOfflineStore(store,"readwrite",target=>target.put({key,...value}));}
+async function offlineGet(store,key){return withOfflineStore(store,"readonly",target=>new Promise((resolve,reject)=>{const req=target.get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);}));}
+async function offlineGetAll(store){return withOfflineStore(store,"readonly",target=>new Promise((resolve,reject)=>{const req=target.getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);}));}
+async function cacheOfflineAsset(key,url){
+  if(!url)return false;
+  try{const response=await fetch(url,{credentials:"omit",cache:"force-cache"});if(!response.ok)throw new Error("HTTP "+response.status);const blob=await response.blob();await offlinePut("assets",key,{blob,contentType:blob.type||"image/png",savedAt:Date.now()});return true;}
+  catch(error){console.warn("オフライン画像キャッシュ失敗:",key,error);return false;}
+}
+async function offlineAssetUrl(key){const row=await offlineGet("assets",key);return row?.blob?URL.createObjectURL(row.blob):null;}
+async function registerMarkingServiceWorker(){
+  if(!("serviceWorker" in navigator))return;
+  try{
+    await navigator.serviceWorker.register("/sw.js",{scope:"/"});await navigator.serviceWorker.ready;
+    const cache=await caches.open("test-score-marking-shell-v1");
+    const pageUrl=new URL("/teacher/marking/mark",location.origin).href;
+    const response=await fetch(pageUrl,{cache:"reload"});if(response.ok)await cache.put(pageUrl,response.clone());
+    await cache.addAll(["/css/common.css","/js/config.js","/js/auth.js","/js/teacher/marking.js","/js/common-sidebar.js"]);
+  }catch(error){console.warn("採点画面のオフライン準備に失敗:",error);}
+}
+async function persistOfflineSessionState(){
+  if(!testId||!subjectId||!answers.length||!questions.length)return false;
+  const modelRows=[...modelPages.entries()].map(([key,page])=>[key,{...page,preloadedImage:undefined}]);
+  const snapshot={testId,subjectId,teacherUserId,sharedMarkingEnabled,test,answers,questions,scores,marks,pages:[...pages.entries()],templatePages:[...templatePages.entries()],modelPages:modelRows,regions:[...regions.entries()],savedAt:Date.now()};
+  await offlinePut("session","marking:"+testId+":"+subjectId,{snapshot});
+  return true;
+}
+async function saveOfflineSessionSnapshot(){
+  if(!navigator.onLine||!DB||!answers.length||!questions.length)return false;
+  setStatus("オフライン用データを端末に準備しています...");
+  const pageRows=[];for(const [answerId,list] of pages)for(const page of list)pageRows.push({answerId,page});
+  const paths=[...new Set(pageRows.map(x=>x.page.file_path).filter(Boolean))],urlMap=new Map();
+  for(let i=0;i<paths.length;i+=100){const chunk=paths.slice(i,i+100);const {data,error}=await DB.storage.from("test-files").createSignedUrls(chunk,1800);if(error)throw error;(data||[]).forEach(row=>urlMap.set(row.path,row.signedUrl));}
+  const jobs=[];
+  for(const {answerId,page} of pageRows){const url=urlMap.get(page.file_path);if(url)jobs.push(cacheOfflineAsset("original:"+answerId+":"+Number(page.page_no),url));}
+  for(const [key,region] of regions){if(region.image_path&&region.signedUrl)jobs.push(cacheOfflineAsset("crop:"+key,region.signedUrl));}
+  for(const [key,page] of modelPages){if(page.signedUrl)jobs.push(cacheOfflineAsset("model:"+key,page.signedUrl));}
+  const results=await Promise.all(jobs),failed=results.filter(x=>!x).length;
+  await persistOfflineSessionState();
+  if(failed)throw new Error("画像 "+failed+" 件を端末に保存できませんでした。オンラインのまま再試行してください。");
+  setStatus("オフライン採点の準備が完了しました。答案・模範解答・採点データを端末に保存しました。");return true;
+}
+async function restoreOfflineSessionSnapshot(){
+  const row=await offlineGet("session","marking:"+testId+":"+subjectId),snap=row?.snapshot;
+  if(!snap)throw new Error("この教科のオフライン用データがありません。オンラインで採点画面を開き、事前準備を完了してください。");
+  teacherUserId=snap.teacherUserId;test=snap.test;answers=snap.answers||[];questions=snap.questions||[];scores=snap.scores||[];marks=snap.marks||[];sharedMarkingEnabled=!!snap.sharedMarkingEnabled;
+  pages=new Map(snap.pages||[]);templatePages=new Map(snap.templatePages||[]);regions=new Map(snap.regions||[]);modelPages=new Map();
+  for(const [key,page] of snap.modelPages||[]){const url=await offlineAssetUrl("model:"+key);if(url){const image=new Image();image.src=url;image.alt="模範解答";await waitForMarkingImage(image);page.preloadedImage=image;}modelPages.set(key,page);}
+  for(const [key,region] of regions)region.signedUrl=await offlineAssetUrl("crop:"+key);
+  for(const answer of answers)for(const page of pages.get(answer.id)||[]){const url=await offlineAssetUrl("original:"+answer.id+":"+Number(page.page_no));if(url){const image=new Image();image.src=url;image.alt="答案原本";await waitForMarkingImage(image);originalAnswerImageCache.set(answer.id+":"+Number(page.page_no),Promise.resolve(image));}}
+  for(const pending of await getOfflineMarks()){
+    if(pending.kind==="mark_upsert"){marks=marks.filter(mark=>mark.id!==pending.mark.id);marks.push(pending.mark);}
+    else if(pending.kind==="mark_delete")marks=marks.filter(mark=>mark.id!==pending.mark_id);
+    else{const existing=findScore(pending.answer_sheet_id,pending.layout_box_id);if(existing)Object.assign(existing,{score:pending.score,status:"marked",offline_pending:true});else scores.push({answer_sheet_id:pending.answer_sheet_id,layout_box_id:pending.layout_box_id,question_id:pending.question_id,score:pending.score,status:"marked",offline_pending:true});}
+  }
+  if(!answers.length||!questions.length)throw new Error("保存済みの答案または採点枠がありません。オンラインで再準備してください。");
+  questionIndex=0;activeAnswerIndex=0;answerPageIndex=0;await renderQuestion();setStatus("オフライン採点中です。集計・成績処理はオンライン復旧後に行えます。");
 }
 async function syncOfflineMarks(){
   if(!navigator.onLine||!DB)return;

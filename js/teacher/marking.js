@@ -1853,7 +1853,10 @@ async function deleteMark(
     }
   }catch(error){
     console.warn("mark delete:",error);
-    setStatus("採点記号の削除を保存できませんでした。",true);
+    if(error instanceof TypeError||/network|fetch|connection|timeout|通信|接続/i.test(String(error?.message||""))){
+      try{await withOfflineMarkStore("readwrite",store=>store.put({key:"mark_delete_"+mark.id,kind:"mark_delete",mark_id:mark.id,queued_at:new Date().toISOString()}));setStatus("通信が切れたため削除内容を端末に保存しました（未同期）。");}
+      catch(queueError){setStatus("削除を端末に保存できませんでした。通信回復後に再試行してください。",true);}
+    }else setStatus("採点記号の削除を保存できませんでした。",true);
   }
 
 

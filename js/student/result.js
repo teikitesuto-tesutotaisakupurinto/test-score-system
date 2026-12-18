@@ -1735,6 +1735,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       .reduce((sum, row) => sum + (Number(row.score) || 0), 0);
   }
 
+  // Backward-compatible global entry point for older student report download handlers.
+  window.downloadStudentReportRasterPdf = downloadStudentReportPdf;
+
   initialize();
 
 })();

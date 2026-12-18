@@ -455,6 +455,106 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     return window.html2canvas;
   }
 
+  let studentReportFontBase64Promise = null;
+
+  async function getStudentReportFontBase64() {
+    if (!studentReportFontBase64Promise) {
+      studentReportFontBase64Promise = (async () => {
+        const response = await fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf", { mode: "cors", cache: "force-cache" });
+        if (!response.ok) throw new Error("日本語PDFフォントを取得できませんでした。通信を確認して再試行してください。");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        return btoa(binary);
+      })().catch(error => { studentReportFontBase64Promise = null; throw error; });
+    }
+    return studentReportFontBase64Promise;
+  }
+
+  async function downloadStudentReportPdfFile() {
+    const jsPDF = await loadJsPdfLibrary();
+    const fontBase64 = await getStudentReportFontBase64();
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    pdf.addFileToVFS("NotoSansJP.ttf", fontBase64);
+    pdf.addFont("NotoSansJP.ttf", "NotoSansJP", "normal");
+    pdf.setFont("NotoSansJP", "normal");
+    pdf.setLineWidth(0.2);
+    const pageW = 210, left = 7, right = 203, width = right-left;
+    const ink = [25,25,25], blue = [80,184,213], pale = [245,248,250];
+    const text = (value,x,y,size=7,opts={}) => {
+      pdf.setFontSize(size); pdf.setTextColor(...(opts.color||ink));
+      pdf.text(String(value ?? ""),x,y,{align:opts.align||"left",maxWidth:opts.maxWidth});
+    };
+    const cell = (x,y,w,h,value,opts={}) => {
+      if (opts.fill) { pdf.setFillColor(...opts.fill); pdf.rect(x,y,w,h,"F"); }
+      pdf.setDrawColor(45,45,45); pdf.rect(x,y,w,h);
+      text(value,x+w/2,y+h/2+1.1,opts.size||6.3,{align:"center",color:opts.color||ink,maxWidth:w-1.2});
+    };
+    const fmt = value => value == null || value === "" ? "" : formatNumber(value);
+    const date = value => {
+      if (!value) return "";
+      const m=String(value).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      return m ? m[1]+"/"+String(m[2]).padStart(2,"0")+"/"+String(m[3]).padStart(2,"0") : String(value);
+    };
+    const overall = multiSubjectReport?.overall || {};
+    const subjects = Array.isArray(multiSubjectReport?.subjects) ? multiSubjectReport.subjects : [];
+    const issued = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+    text(issued,right,10,7,{align:"right"});
+    const identity = [
+      ["教場",student.school_location||student.branch_name||""],["学年",student.grade||test.grade||""],
+      ["クラス",student.class_name||test.class_name||""],["氏名",student.name||""],
+      ["性別",student.gender||""],["在学校",student.school_name||""]
+    ];
+    const iw=width/6;
+    identity.forEach((item,i)=>{cell(left+i*iw,13,iw,6,item[0],{fill:blue,color:[255,255,255],size:6.2});cell(left+i*iw,19,iw,9,item[1],{size:6.4});});
+    text("テスト名　"+(test.name||""),left+5,34,10);
+    text("実施日　"+date(test.test_date),left+5,40,7.5);
+    text("●今回の成績",left,47,8);
+    const headers=["科目","配点","得点","受験者平均点","偏差値","順位 / 受験者数"];
+    const widths=[36,22,22,39,25,52];
+    let x=left; let y=49; const hh=7;
+    headers.forEach((h,i)=>{cell(x,y,widths[i],hh,h,{fill:blue,color:[255,255,255],size:6.2});x+=widths[i];});
+    const rows=subjects.map(r=>[r.subject_name,"("+fmt(r.max_score)+")",fmt(r.score),fmt(r.average_score),fmt(r.standard_score),r.student_rank==null?"":fmt(r.student_rank)+" / "+fmt(r.examinee_count)]);
+    rows.push(["総合計","("+fmt(overall.max_score||test.max_score)+")",fmt(overall.score),fmt(overall.average_score),fmt(overall.standard_score),overall.student_rank==null?"":fmt(overall.student_rank)+" / "+fmt(overall.examinee_count)]);
+    y+=hh;
+    rows.forEach((row,ri)=>{x=left;row.forEach((v,i)=>{cell(x,y,widths[i],6.2,v,{fill:ri===rows.length-1?pale:null,size:6.1});x+=widths[i];});y+=6.2;});
+    y+=3;text("●度数分布表（あなたの得点の位置を★で表示）",left,y,7.5);y+=2;
+    const panels=(Array.isArray(reportDistributions?.subjects)?reportDistributions.subjects:[]).map(p=>({title:p.subject_name,max:Number(p.max_score||0),own:p.own_score==null?null:Number(p.own_score),buckets:Array.isArray(p.distribution)?p.distribution:[]}));
+    if(reportDistributions?.overall){const p=reportDistributions.overall;panels.push({title:"総合",max:Number(p.max_score||overall.max_score||0),own:p.own_score==null?null:Number(p.own_score),buckets:Array.isArray(p.distribution)?p.distribution:[]});}
+    const colW=(width-5)/2, panelH=28;
+    panels.slice(0,6).forEach((p,i)=>{
+      const col=i%2,row=Math.floor(i/2), px=left+col*(colW+5), py=y+row*panelH;
+      text("【"+p.title+"】",px,py+4,6.5);
+      const buckets=p.buckets.slice().sort((a,b)=>Number(b.bucket_no)-Number(a.bucket_no));
+      const peak=Math.max(1,...buckets.map(b=>Number(b.count||0)));
+      buckets.slice(0,10).forEach((b,j)=>{
+        const yy=py+7+j*1.85, n=Number(b.bucket_no), own=p.max>0&&p.own!=null?Math.min(9,Math.max(0,Math.floor(p.own/p.max*10))):-1;
+        text(String(Math.floor(n*p.max/10))+"-"+String(Math.ceil((n+1)*p.max/10)),px,yy+1.2,4.7);
+        const bx=px+18,bw=colW-27;
+        pdf.setDrawColor(170,170,170);pdf.rect(bx,yy,bw,1.35);
+        const count=Number(b.count||0);pdf.setFillColor(18,63,189);if(count>0)pdf.rect(bx,yy,Math.max(.5,bw*count/peak),1.35,"F");
+        text(String(count)+(own===n?" ★":""),px+colW-7,yy+1.2,4.8,{align:"right",color:own===n?[190,0,0]:ink});
+      });
+    });
+    y+=Math.ceil(Math.min(panels.length,6)/2)*panelH+3;
+    text("◆過去の成績推移（偏差値）◆",pageW/2,y,7.5,{align:"center"});y+=2;
+    const order=["国語","数学","社会","理科","英語"];
+    subjects.forEach(r=>{if(r.subject_name&&!order.includes(r.subject_name))order.push(r.subject_name);});
+    const histHeaders=["実施日","テスト名称",...order,"総合偏差値","位 / 人中"];
+    const hw=width/histHeaders.length;
+    histHeaders.forEach((h,i)=>cell(left+i*hw,y,hw,6,h,{fill:blue,color:[255,255,255],size:5.1}));
+    y+=6;
+    (Array.isArray(reportHistory)?reportHistory:[]).slice(0,4).forEach(r=>{
+      const d=r.subjects||{};
+      const vals=[date(r.test_date),r.name||"",...order.map(n=>d[n]?.standard_score==null?"":fmt(d[n].standard_score)),r.overall?.standard_score==null?"":fmt(r.overall.standard_score),r.overall?.student_rank==null?"":fmt(r.overall.student_rank)+" / "+fmt(r.overall.examinee_count)];
+      vals.forEach((v,i)=>cell(left+i*hw,y,hw,7,v,{size:4.7}));y+=7;
+    });
+    while(y<286){pdf.setDrawColor(220,220,220);pdf.line(left,y,right,y);y+=7;}
+    const filename=(String(test.name||"成績表")+"_"+String(student.name||"生徒")+"_"+date(test.test_date)).replace(/[\\/:*?"<>|]/g,"_")+".pdf";
+    pdf.save(filename);
+  }
+
   async function printStudentReportPdf() {
     const report = buildStudentReportElement();
     const reportCss = Array.from(document.querySelectorAll("style"))
@@ -509,7 +609,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         throw new Error("オフライン用の成績表データが保存されていません。オンラインで一度成績表を開いてください。");
       }
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
-      await printStudentReportPdf();
+      await downloadStudentReportPdfFile();
     } catch (error) {
       console.error("student report PDF:",error);
       showError(error && error.message ? error.message : "成績表PDFを作成できませんでした。");

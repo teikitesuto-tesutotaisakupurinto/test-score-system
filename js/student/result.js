@@ -194,7 +194,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function saveStudentOfflineSnapshot(auth) {
     if (!student || !test || !testId) return false;
-    const originalSubjectId = activeSubjectId;
+    const originalSubjectId = answerSheets.some(sheet =>
+      String(sheet.subject_id || "__default__") === String(activeSubjectId || "")
+    ) ? String(activeSubjectId) : String(answerSheets[0]?.subject_id || "__default__");
     const subjectSnapshots = [];
     let imageCache = { imageAssets: [], cropAssetCount: 0 };
     if (answerSheets.length) {

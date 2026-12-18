@@ -75,6 +75,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   const STUDENT_OFFLINE_DB_VERSION = 1;
   let studentOfflineDbPromise = null;
   let studentOfflineImageUrls = [];
+  let studentOfflineMode = false;
 
   function openStudentOfflineDb() {
     if (studentOfflineDbPromise) return studentOfflineDbPromise;
@@ -246,6 +247,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         if (!crop?.blob) return false;
       }
     }
+    studentOfflineMode = true;
     student = snapshot.student;
     test = snapshot.test;
     answer = snapshot.answer;
@@ -333,7 +335,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function loadQrStickerLogoDataUrl() {
     try {
-      if (navigator.onLine === false) {
+      if (studentOfflineMode || navigator.onLine === false) {
         const cachedLogo = await studentOfflineGet("assets", "logo:" + String(testId));
         if (!cachedLogo?.blob) throw new Error("端末に保存されたロゴがありません。");
         const bitmap = await createImageBitmap(cachedLogo.blob);
@@ -696,6 +698,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         return;
       }
 
+      studentOfflineMode = false;
       const auth = await requireStudent();
       if (!auth) {
         const { data: localSession } = await supabaseClient.auth.getSession();
@@ -974,6 +977,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       button.className = "student-subject-tab";
       button.textContent = subject.name || "教科";
       button.dataset.subjectId = String(subject.id);
+      if (studentOfflineMode && String(subject.id) !== String(activeSubjectId || "")) button.disabled = true;
       button.setAttribute("aria-pressed", String(String(subject.id) === String(activeSubjectId || "")));
       button.addEventListener("click", () => selectAnswerSubject(String(subject.id)));
       nav.appendChild(button);

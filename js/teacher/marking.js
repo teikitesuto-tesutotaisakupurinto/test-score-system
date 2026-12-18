@@ -307,6 +307,10 @@ function setupEvents() {
         questions.length - 1
       ) {
 
+        if (sharedMarkingEnabled && !navigator.onLine) {
+          setStatus("オフライン中は担当問題の確定・次の担当問題の取得はできません。採点内容は端末に保存されています。",true);
+          return;
+        }
         if (sharedMarkingEnabled) {
           try {
             await advanceSharedMarkingQuestion();
@@ -2628,7 +2632,7 @@ async function saveCardScore(
     updateProgress();
     updateAllCardTotals();
 
-    if (sharedMarkingEnabled && isQuestionMarked(question)) {
+    if (navigator.onLine && sharedMarkingEnabled && isQuestionMarked(question)) {
       await advanceSharedMarkingQuestion();
     } else {
       if (!sharedMarkingEnabled && isAllMarked() && !finalized) {

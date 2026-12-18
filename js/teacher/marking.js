@@ -2835,8 +2835,14 @@ async function applyBulkMark(type) {
       if(!navigator.onLine){
         await enqueueOfflineMark({answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,score:scoreValue,marks:buildMarksForAnswerQuestion(answer,question)});
       }else{
-        const result = await DB.rpc("save_answer_marking", { p_answer_sheet_id: answer.id, p_layout_box_id: question.id, p_question_id: question.questionId || null, p_score: scoreValue, p_marks: buildMarksForAnswerQuestion(answer, question) });
-        if (result.error) throw result.error;
+        try{
+          const result = await DB.rpc("save_answer_marking", { p_answer_sheet_id: answer.id, p_layout_box_id: question.id, p_question_id: question.questionId || null, p_score: scoreValue, p_marks: buildMarksForAnswerQuestion(answer, question) });
+          if (result.error) throw result.error;
+        }catch(saveError){
+          if(saveError instanceof TypeError||/network|fetch|connection|timeout|通信|接続/i.test(String(saveError?.message||""))){
+            await enqueueOfflineMark({answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,score:scoreValue,marks:buildMarksForAnswerQuestion(answer,question)});
+          }else throw saveError;
+        }
       }
       const existing = findScore(answer.id, question.id);
       const row = { answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, marked_by: teacherUserId, score: scoreValue, status: "marked", offline_pending:!navigator.onLine, marked_at: new Date().toISOString() };

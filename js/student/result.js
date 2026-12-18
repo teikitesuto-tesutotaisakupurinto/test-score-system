@@ -455,63 +455,48 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     return window.html2canvas;
   }
 
-  async function downloadStudentReportRasterPdf(jsPDF) {
-    const html2canvas = await loadHtml2CanvasLibrary();
-    const logoDataUrl = await loadQrStickerLogoDataUrl();
-    const wrapper = document.createElement("div");
-    // html2canvasの画面外固定要素クリッピングを避け、A4比率に近い794px幅で描画する。
-    wrapper.style.cssText = "position:fixed;left:0;top:0;width:794px;padding:18px 20px 20px;background:#fff;box-sizing:border-box;z-index:2147483000;";
-    const header = document.createElement("div");
-    header.style.cssText = "height:42px;display:flex;justify-content:flex-end;align-items:center;gap:12px;background:#fff;box-sizing:border-box;";
-    const issued = document.createElement("div");
-    issued.textContent = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
-    issued.style.cssText = "font-family:'Yu Gothic',Meiryo,sans-serif;font-size:12px;color:#111;white-space:nowrap;";
-    const logo = document.createElement("img");
-    logo.src = logoDataUrl;
-    logo.alt = "塾ロゴ";
-    logo.style.cssText = "max-width:145px;max-height:38px;object-fit:contain;";
-    header.append(issued,logo);
+  async function printStudentReportPdf() {
     const report = buildStudentReportElement();
-    report.style.setProperty("width","100%","important");
-    report.style.setProperty("max-width","100%","important");
-    report.style.setProperty("min-width","0","important");
-    report.style.setProperty("margin","0","important");
-    report.style.setProperty("background","#fff","important");
-    report.querySelector(".report-issued")?.remove();
-    wrapper.append(header,report);
-    document.body.appendChild(wrapper);
+    const reportCss = Array.from(document.querySelectorAll("style"))
+      .map(node => node.textContent || "").join("\n");
+    const reportStyle = Array.from(document.querySelectorAll("style"))
+      .find(node => (node.textContent || "").includes(".formal-student-report .report-dist-table"));
+    const printCss = reportStyle?.textContent || "";
+    const frame = document.createElement("iframe");
+    frame.setAttribute("title", "成績表PDF印刷");
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;";
+    const issued = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+    const safeTitle = String(test.name || "成績表").replace(/[&<>"]/g, "");
+    const docHtml = "<!doctype html><html lang='ja'><head><meta charset='utf-8'><title>" + safeTitle + "</title>" +
+      "<style>@page{size:A4 portrait;margin:7mm 7mm 7mm 7mm}html,body{margin:0;padding:0;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{width:196mm}.print-head{height:13mm;display:flex;align-items:flex-start;justify-content:flex-end;gap:8mm;font-size:9pt;white-space:nowrap}.formal-student-report{width:196mm!important;max-width:196mm!important;font-size:8.5pt!important;line-height:1.2!important}.formal-student-report .report-identity{font-size:7.5pt}.formal-student-report .report-main-table{font-size:7.5pt}.formal-student-report .report-dist-table{font-size:6.5pt}.formal-student-report .report-history-table{font-size:6.5pt}.formal-student-report th,.formal-student-report td{padding:1.1mm 0.7mm!important}.formal-student-report .report-identity th{height:6mm}.formal-student-report .report-identity td{height:8mm}.formal-student-report .report-section-title,.formal-student-report .report-history-title{margin:2mm 0 1mm}.formal-student-report .report-distribution-layout td{padding:0 2mm 1mm 0}.formal-student-report .report-dist-table th,.formal-student-report .report-dist-table td{height:4mm;padding:.35mm .5mm!important}.formal-student-report .report-history-table th,.formal-student-report .report-history-table td{height:6mm;padding:.6mm .5mm!important}.formal-student-report .report-bar-track{height:2.4mm}.formal-student-report .report-bar{height:1.8mm}.formal-student-report .report-star{color:#c00}.formal-student-report .report-test-name{font-size:10pt;margin:1mm 0}.formal-student-report .report-test-date{font-size:8pt;margin-bottom:1.5mm}" + printCss + "@media screen{body{margin:0 auto;padding:8mm 0}}@media print{body{width:auto}.formal-student-report{break-inside:avoid}}</style></head><body>" +
+      "<div class='print-head'><span>" + issued + "</span></div>" + report.outerHTML + "</body></html>";
+    document.body.appendChild(frame);
     try {
-      if (document.fonts?.ready) await document.fonts.ready;
-      const canvas = await html2canvas(wrapper, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-        useCORS: false,
-        logging: false,
-        width: wrapper.scrollWidth,
-        height: wrapper.scrollHeight,
-        windowWidth: Math.max(window.innerWidth, wrapper.scrollWidth)
+      const frameDoc = frame.contentDocument;
+      frameDoc.open();
+      frameDoc.write(docHtml);
+      frameDoc.close();
+      await new Promise((resolve, reject) => {
+        const started = Date.now();
+        const check = () => {
+          if (frame.contentDocument?.readyState === "complete") resolve();
+          else if (Date.now() - started > 8000) reject(new Error("印刷用成績表の準備に失敗しました。"));
+          else requestAnimationFrame(check);
+        };
+        check();
       });
-      if (!canvas.width || !canvas.height) throw new Error("成績表画像を作成できませんでした。");
-      const doc = new jsPDF({ orientation:"portrait",unit:"mm",format:"a4",compress:true });
-      const margin = 5, availableW = 210 - margin * 2, availableH = 297 - margin * 2;
-      const fit = Math.min(availableW / canvas.width, availableH / canvas.height);
-      const imageW = canvas.width * fit, imageH = canvas.height * fit;
-      const x = (210 - imageW) / 2, y = (297 - imageH) / 2;
-      doc.addImage(canvas.toDataURL("image/jpeg",0.96),"JPEG",x,y,imageW,imageH,undefined,"FAST");
-      const safe = value => String(value || "成績表").replace(/[\\/:*?"<>|]/g,"_");
-      doc.save(safe(test.name) + "_" + safe(student.name || "生徒") + "_成績表.pdf");
+      await frame.contentWindow.document.fonts?.ready;
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
     } finally {
-      wrapper.remove();
-      document.querySelectorAll("style").forEach(style => {
-        if (style.textContent.includes(".formal-student-report .report-dist-table")) style.remove();
-      });
+      setTimeout(() => frame.remove(), 1000);
     }
   }
 
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
     if (!test || !student || test.student_report_download_enabled !== true) return;
-    if (button) { button.disabled = true; setDownloadButtonLabel("PDFを作成しています..."); }
+    if (button) { button.disabled = true; setDownloadButtonLabel("PDFを準備しています..."); }
     try {
       if (!multiSubjectReport) await loadMultiSubjectReport();
       if (navigator.onLine !== false) {

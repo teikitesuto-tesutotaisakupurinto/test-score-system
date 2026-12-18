@@ -602,11 +602,14 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       if (navigator.onLine !== false) {
         try { await loadReportSupplementalData(); }
         catch (reportLoadError) {
-          if (!reportDistributions) throw reportLoadError;
-          console.warn("Using cached student report supplements:",reportLoadError);
+          // 補助RPCの通信失敗はPDF本体のダウンロードを妨げない。
+          console.warn("Student report supplements unavailable; creating PDF without distribution/history:", reportLoadError);
+          reportDistributions = reportDistributions || { subjects: [], overall: null };
+          reportHistory = Array.isArray(reportHistory) ? reportHistory : [];
         }
       } else if (!reportDistributions) {
-        throw new Error("オフライン用の成績表データが保存されていません。オンラインで一度成績表を開いてください。");
+        reportDistributions = { subjects: [], overall: null };
+        reportHistory = [];
       }
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
       await downloadStudentReportPdfFile();
@@ -826,8 +829,14 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
       await Promise.all([loadMultiSubjectReport(), loadAnswer(), loadStandardScores()]);
       renderSummary();
-      await loadReportSupplementalData();
-
+      try {
+        await loadReportSupplementalData();
+      } catch (supplementalError) {
+        // 度数分布・過去推移は補助情報。通信失敗で成績・答案画面全体をエラーにしない。
+        console.warn("student report supplemental data unavailable:", supplementalError);
+        reportDistributions = reportDistributions || { subjects: [], overall: null };
+        reportHistory = Array.isArray(reportHistory) ? reportHistory : [];
+      }
 
     } catch (error) {
 

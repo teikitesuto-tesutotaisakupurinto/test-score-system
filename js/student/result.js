@@ -745,7 +745,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   function buildStudentReportElement() {
     const report = document.createElement("article");
     report.className = "formal-student-report";
-    report.style.cssText = "display:block;box-sizing:border-box;width:100%;max-width:none;margin:0;padding:0;background:#fff;color:#172b4d;font-family:'Noto Sans JP','Yu Gothic',Meiryo,sans-serif;font-size:13px;line-height:1.45;";
+    report.style.cssText = "display:block;box-sizing:border-box;width:100%;max-width:none;margin:0;padding:0;background:#fff;color:#111;font-family:'Noto Sans JP','Yu Gothic',Meiryo,sans-serif;font-size:12px;line-height:1.25;";
     const safe = value => escapeHtml(value == null ? "" : String(value));
     const fmt = value => value == null || value === "" ? "" : formatNumber(value);
     const date = value => {
@@ -809,13 +809,15 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       return "<tr><td>" + date(row.test_date) + "</td><td class='history-name'>" + safe(row.name) + "<br>" + safe(row.class_name || "") + "</td>" + cells + "<td>" + (row.overall?.standard_score == null ? "" : fmt(row.overall.standard_score)) + "</td><td>" + rank + "</td></tr>";
     });
     while (historyRows.length < 4) historyRows.push("<tr class='report-history-empty'>" + new Array(subjectOrder.length + 4).fill("<td>&nbsp;</td>").join("") + "</tr>");
+    const issued = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
     const identity = [
-      ["教場",""],["学年",student.grade || test.grade || ""],["クラス",student.class_name || test.class_name || ""],
-      ["氏名",student.name || ""],["性別",""],["在学校",student.school_name || ""]
+      ["教場",student.school_location || student.branch_name || ""],["学年",student.grade || test.grade || ""],["クラス",student.class_name || test.class_name || ""],
+      ["氏名",student.name || ""],["性別",student.gender || ""],["在学校",student.school_name || ""]
     ];
     const identityHtml = identity.map(item => "<th>" + safe(item[0]) + "</th>").join("");
     const identityValues = identity.map(item => "<td>" + safe(item[1]) + "</td>").join("");
-    report.innerHTML =      "<table class='report-identity'><thead><tr>" + identityHtml + "</tr></thead><tbody><tr>" + identityValues + "</tr></tbody></table>" +
+    report.innerHTML = "<div class='report-issued'>" + safe(issued) + "</div>" +
+      "<table class='report-identity'><thead><tr>" + identityHtml + "</tr></thead><tbody><tr>" + identityValues + "</tr></tbody></table>" +
       "<div class='report-test-name'>テスト名　" + safe(test.name) + "</div>" +
       "<div class='report-test-date'>実施日　" + date(test.test_date) + "</div>" +
       "<div class='report-section-title'>●今回の成績</div>" +
@@ -830,32 +832,35 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     const reportStyle = document.createElement("style");
     reportStyle.textContent = `
       .formal-student-report *{box-sizing:border-box}
-      .formal-student-report .report-identity,.formal-student-report .report-main-table,.formal-student-report .report-dist-table,.formal-student-report .report-history-table{width:100%;border-collapse:collapse;table-layout:fixed;margin:5px 0 12px}
-      .formal-student-report th,.formal-student-report td{border:1px solid #aeb9c7;padding:5px 4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
-      .formal-student-report th{background:#edf2f7;color:#243b53;font-weight:700}
-      .formal-student-report .report-identity{font-size:10px;margin-top:0}
-      .formal-student-report .report-identity th{background:#e5edf7}
-      .formal-student-report .report-test-name{font-size:17px;font-weight:750;margin:9px 0 3px}
-      .formal-student-report .report-test-date{font-size:11px;margin-bottom:8px}
-      .formal-student-report .report-section-title,.formal-student-report .report-history-title{font-size:13px;font-weight:750;margin:12px 0 5px;color:#173f72}
-      .formal-student-report .report-main-table{font-size:10px}
-      .formal-student-report .report-main-table td:first-child{text-align:left;font-weight:700}
-      .formal-student-report .report-main-table .total-row{background:#f1f5f9;font-weight:750}
-      .formal-student-report .report-distribution-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;width:100%}
+      .formal-student-report .report-issued{text-align:right;height:18px;font-size:10px;color:#111;padding-right:2px}
+      .formal-student-report table{border-collapse:collapse;table-layout:fixed;width:100%;margin:0}
+      .formal-student-report th,.formal-student-report td{border:1px solid #333;padding:3px 3px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+      .formal-student-report th{background:#50b8d5;color:#fff;font-weight:700}
+      .formal-student-report .report-identity{font-size:10px;margin-bottom:8px}
+      .formal-student-report .report-identity th{height:21px}
+      .formal-student-report .report-identity td{height:29px;font-weight:600}
+      .formal-student-report .report-test-name{font-size:15px;font-weight:750;margin:5px 0 3px;padding-left:22px}
+      .formal-student-report .report-test-date{font-size:11px;margin:0 0 8px;padding-left:22px;text-decoration:underline;text-underline-offset:3px}
+      .formal-student-report .report-section-title,.formal-student-report .report-history-title{font-size:12px;font-weight:750;margin:8px 0 4px;color:#111}
+      .formal-student-report .report-main-table{font-size:10px;margin:0 0 8px}
+      .formal-student-report .report-main-table td:first-child{text-align:center;font-weight:700}
+      .formal-student-report .report-main-table .total-row{font-weight:750;background:#f5f5f5}
+      .formal-student-report .report-distribution-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:7px;align-items:start;width:100%}
       .formal-student-report .report-distribution{min-width:0;break-inside:avoid}
-      .formal-student-report .report-distribution-title{font-size:11px;font-weight:700;margin:3px 0}
-      .formal-student-report .report-dist-table{font-size:9px;margin:2px 0 8px}
-      .formal-student-report .report-dist-table th,.formal-student-report .report-dist-table td{padding:3px 3px}
-      .formal-student-report .report-dist-table .range{width:30%;text-align:left}
-      .formal-student-report .report-dist-table .count{width:18%}
-      .formal-student-report .report-dist-table .bar-cell{width:52%}
-      .formal-student-report .report-bar-track{height:7px;width:100%;background:#edf1f5;border-radius:4px;overflow:hidden}
-      .formal-student-report .report-bar{display:block;height:7px;background:#4d83bd;border-radius:4px}
-      .formal-student-report .report-star{font-weight:800;color:#b7791f}
-      .formal-student-report .report-history-table{font-size:8px;margin-top:5px}
-      .formal-student-report .report-history-table th,.formal-student-report .report-history-table td{padding:4px 2px}
+      .formal-student-report .report-distribution-title{font-size:10px;font-weight:750;margin:2px 0}
+      .formal-student-report .report-dist-table{font-size:8px;margin:0 0 2px}
+      .formal-student-report .report-dist-table th,.formal-student-report .report-dist-table td{padding:2px 2px;height:15px}
+      .formal-student-report .report-dist-table .range{width:32%;text-align:center}
+      .formal-student-report .report-dist-table .count{width:17%}
+      .formal-student-report .report-dist-table .bar-cell{width:51%;background-image:repeating-linear-gradient(to right,transparent 0,transparent calc(20% - 1px),#777 calc(20% - 1px),#777 20%);border-left:1px solid #333}
+      .formal-student-report .report-bar-track{height:9px;width:100%;background:transparent;overflow:hidden}
+      .formal-student-report .report-bar{display:block;height:7px;margin-top:1px;background:#123fbd;border-radius:0}
+      .formal-student-report .report-star{font-weight:900;color:#d00000;font-size:10px;margin-left:2px}
+      .formal-student-report .report-history-title{text-align:center;margin-top:9px;margin-bottom:4px}
+      .formal-student-report .report-history-table{font-size:8px;margin-top:0}
+      .formal-student-report .report-history-table th,.formal-student-report .report-history-table td{padding:3px 2px;height:22px}
       .formal-student-report .report-history-table .history-name{text-align:left}
-      .formal-student-report .report-history-empty td{height:18px}
+      .formal-student-report .report-history-empty td{height:20px}
     `;
     report.prepend(reportStyle);
     return report;

@@ -349,6 +349,73 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     }
   }
 
+  async function loadHtml2CanvasLibrary() {
+    if (typeof window.html2canvas === "function") return window.html2canvas;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/vendor/html2canvas-1.4.1.js";
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("PDF画像化ライブラリーを読み込めませんでした。"));
+      document.head.appendChild(script);
+    });
+    if (typeof window.html2canvas !== "function") throw new Error("PDF画像化ライブラリーを初期化できませんでした。");
+    return window.html2canvas;
+  }
+
+  async function downloadStudentReportRasterPdf(jsPDF) {
+    const html2canvas = await loadHtml2CanvasLibrary();
+    const logoDataUrl = await loadQrStickerLogoDataUrl();
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = "position:fixed;left:-12000px;top:0;width:1100px;padding:34px;background:#fff;box-sizing:border-box;z-index:-1;";
+    const header = document.createElement("div");
+    header.style.cssText = "height:78px;display:flex;justify-content:flex-end;align-items:flex-start;background:#fff;";
+    const logo = document.createElement("img");
+    logo.src = logoDataUrl;
+    logo.alt = "塾ロゴ";
+    logo.style.cssText = "max-width:190px;max-height:68px;object-fit:contain;";
+    header.appendChild(logo);
+    const report = buildStudentReportElement();
+    report.style.cssText += ";width:100%;max-width:none;margin:0;background:#fff;";
+    wrapper.append(header, report);
+    document.body.appendChild(wrapper);
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      const canvas = await html2canvas(wrapper, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: false,
+        logging: false,
+        width: wrapper.scrollWidth,
+        height: wrapper.scrollHeight,
+        windowWidth: Math.max(window.innerWidth, wrapper.scrollWidth)
+      });
+      if (!canvas.width || !canvas.height) throw new Error("成績表画像を作成できませんでした。");
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+      const pageWidth = 200;
+      const pageHeight = 285;
+      const mmPerPixel = pageWidth / canvas.width;
+      const sliceHeight = Math.max(1, Math.floor(pageHeight / mmPerPixel));
+      let pageIndex = 0;
+      for (let top = 0; top < canvas.height; top += sliceHeight) {
+        const height = Math.min(sliceHeight, canvas.height - top);
+        const slice = document.createElement("canvas");
+        slice.width = canvas.width;
+        slice.height = height;
+        const context = slice.getContext("2d");
+        if (!context) throw new Error("成績表PDFのページを作成できませんでした。");
+        context.drawImage(canvas, 0, top, canvas.width, height, 0, 0, canvas.width, height);
+        if (pageIndex > 0) doc.addPage();
+        doc.addImage(slice.toDataURL("image/png"), "PNG", 5, 6, pageWidth, height * mmPerPixel, undefined, "FAST");
+        pageIndex++;
+      }
+      const safe = value => String(value || "成績表").replace(/[\\/:*?"<>|]/g, "_");
+      doc.save(safe(test.name) + "_" + safe(student.name || "生徒") + "_成績表.pdf");
+    } finally {
+      wrapper.remove();
+    }
+  }
+
   async function downloadStudentReportPdf() {
     const button = document.getElementById("downloadPdfButton");
     if (!test || !student || test.student_report_download_enabled !== true) return;
@@ -399,8 +466,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         }
       }
       if (!fontBytes) {
-        console.error("Noto Sans JP download failed:", fontErrors);
-        throw new Error("日本語フォントを取得できませんでした。通信制限またはCDN接続を確認してください。");
+        console.warn("Noto Sans JP download failed; creating a browser-rendered PDF:", fontErrors);
+        await downloadStudentReportRasterPdf(window.jspdf.jsPDF);
+        return;
       }
       let binary = "";
       const chunkSize = 0x8000;

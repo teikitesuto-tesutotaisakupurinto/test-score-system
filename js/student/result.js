@@ -217,7 +217,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     };
     await studentOfflinePut("snapshots", snapshot);
     const status = document.getElementById("studentOfflineStatus");
-    if (status) status.textContent = "オフライン準備完了：成績表・答案画像をこの端末に保存しました。";
+    if (status) status.textContent = "オフライン準備完了：成績表PDF用データ・答案原本・クロップ画像をこの端末に保存しました。";
     return true;
   }
 
@@ -226,6 +226,13 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     if (!userId) return false;
     const snapshot = await studentOfflineGet("snapshots", studentOfflineSnapshotKey(userId));
     if (!snapshot?.offlineReady || String(snapshot.userId) !== String(userId)) return false;
+    if (snapshot.answer) {
+      const expectedCrops = (snapshot.boxes || []).filter(box => ["answer","minor","subtotal","total"].includes(String(box.box_role || "").toLowerCase()));
+      for (const box of expectedCrops) {
+        const crop = await studentOfflineGet("assets", "crop:" + String(snapshot.answer.id) + ":" + String(box.id));
+        if (!crop?.blob) return false;
+      }
+    }
     student = snapshot.student;
     test = snapshot.test;
     answer = snapshot.answer;
@@ -278,7 +285,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       reportDownloadButton.title = allowed ? "保存済みデータから成績表PDFを作成" : "オフライン用の成績表データが不足しています";
     }
     const status = document.getElementById("studentOfflineStatus");
-    if (status) status.textContent = "オフライン表示中：保存済みの成績・答案画像を使用しています。";
+    if (status) status.textContent = "オフライン表示中：保存済みの成績・答案原本・クロップ画像を使用しています。";
     return true;
   }
 

@@ -92,7 +92,7 @@ function cspMeta(html, inlineHashes, handlerHashes, vendorScriptHash) {
     "style-src-attr 'none'",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: " + SUPABASE_ORIGIN,
-    "connect-src 'self' https://cdn.jsdelivr.net https://raw.githubusercontent.com https://huggingface.co " + SUPABASE_ORIGIN + " " + NODE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",
+    "connect-src 'self' " + SUPABASE_ORIGIN + " " + NODE_ORIGIN + " wss://vwlxcregufhhfzjrnnrr.supabase.co",
     "worker-src 'self' blob:",
     "media-src 'self' blob:",
     "manifest-src 'self'",

@@ -2454,11 +2454,14 @@ async function registerMarkingServiceWorker(){
     await cache.addAll(["/css/common.css","/js/config.js","/js/auth.js","/js/teacher/marking.js","/js/common-sidebar.js"]);
   }catch(error){console.warn("採点画面のオフライン準備に失敗:",error);}
 }
-async function persistOfflineSessionState(){
+async function persistOfflineSessionState(markReady=false){
   if(!testId||!subjectId||!answers.length||!questions.length)return false;
-  const modelRows=[...modelPages.entries()].map(([key,page])=>[key,{...page,preloadedImage:undefined}]);
-  const snapshot={testId,subjectId,teacherUserId,sharedMarkingEnabled,test,answers,questions,scores,marks,pages:[...pages.entries()],templatePages:[...templatePages.entries()],modelPages:modelRows,regions:[...regions.entries()],savedAt:Date.now()};
-  await offlinePut("session","marking:"+testId+":"+subjectId,{snapshot});
+  const key="marking:"+testId+":"+subjectId;
+  const previous=await offlineGet("session",key);
+  if(!markReady&&!previous?.snapshot?.offlineReady)return false;
+  const modelRows=[...modelPages.entries()].map(([modelKey,page])=>[modelKey,{...page,preloadedImage:undefined}]);
+  const snapshot={testId,subjectId,teacherUserId,sharedMarkingEnabled,test,answers,questions,scores,marks,pages:[...pages.entries()],templatePages:[...templatePages.entries()],modelPages:modelRows,regions:[...regions.entries()],savedAt:Date.now(),offlineReady:true};
+  await offlinePut("session",key,{snapshot});
   return true;
 }
 async function saveOfflineSessionSnapshot(){
@@ -2472,8 +2475,8 @@ async function saveOfflineSessionSnapshot(){
   for(const [key,region] of regions){if(region.image_path&&region.signedUrl)jobs.push(cacheOfflineAsset("crop:"+key,region.signedUrl));}
   for(const [key,page] of modelPages){if(page.signedUrl)jobs.push(cacheOfflineAsset("model:"+key,page.signedUrl));}
   const results=await Promise.all(jobs),failed=results.filter(x=>!x).length;
-  await persistOfflineSessionState();
   if(failed)throw new Error("画像 "+failed+" 件を端末に保存できませんでした。オンラインのまま再試行してください。");
+  await persistOfflineSessionState(true);
   setStatus("オフライン採点の準備が完了しました。答案・模範解答・採点データを端末に保存しました。");return true;
 }
 async function restoreOfflineSessionSnapshot(){

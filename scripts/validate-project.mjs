@@ -45,6 +45,7 @@ if (fs.existsSync(renderPath)) {
   const render = fs.readFileSync(renderPath, "utf8");
   for (const match of render.matchAll(/^\s*destination:\s*["']?([^\s"'#]+)["']?\s*$/gm)) {
     const destination = match[1];
+    if (/^https?:\/\//i.test(destination)) continue;
     const target = path.join(root, destination.replace(/^\//, ""));
     if (!fs.existsSync(target)) failures.push(`Missing Render route destination: ${destination}`);
   }

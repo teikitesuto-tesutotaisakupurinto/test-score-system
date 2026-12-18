@@ -118,7 +118,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   }
 
   async function registerStudentOfflineShell() {
-    if (!("serviceWorker" in navigator)) return;
+    if (!("serviceWorker" in navigator)) {
+      throw new Error("このブラウザーではオフライン保存を利用できません。");
+    }
     try {
       const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       const installing = registration.installing || registration.waiting;
@@ -137,6 +139,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       await navigator.serviceWorker.ready;
     } catch (error) {
       console.warn("Student offline shell registration:", error);
+      throw new Error("オフライン画面の保存に失敗しました。ブラウザーのサイトデータ利用設定を確認してください。");
     }
   }
 

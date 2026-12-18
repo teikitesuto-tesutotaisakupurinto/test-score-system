@@ -745,6 +745,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   function buildStudentReportElement() {
     const report = document.createElement("article");
     report.className = "formal-student-report";
+    report.style.cssText = "display:block;box-sizing:border-box;width:100%;max-width:none;margin:0;padding:0;background:#fff;color:#172b4d;font-family:'Noto Sans JP','Yu Gothic',Meiryo,sans-serif;font-size:13px;line-height:1.45;";
     const safe = value => escapeHtml(value == null ? "" : String(value));
     const fmt = value => value == null || value === "" ? "" : formatNumber(value);
     const date = value => {
@@ -826,6 +827,37 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       "<table class='report-history-table'><thead><tr><th style='width:13%'>実施日</th><th style='width:25%'>テスト名称</th>" +
       subjectOrder.map(name => "<th>" + safe(name) + "</th>").join("") +
       "<th>総合偏差値</th><th style='width:13%'>位 / 人中</th></tr></thead><tbody>" + historyRows.join("") + "</tbody></table>";
+    const reportStyle = document.createElement("style");
+    reportStyle.textContent = `
+      .formal-student-report *{box-sizing:border-box}
+      .formal-student-report .report-identity,.formal-student-report .report-main-table,.formal-student-report .report-dist-table,.formal-student-report .report-history-table{width:100%;border-collapse:collapse;table-layout:fixed;margin:5px 0 12px}
+      .formal-student-report th,.formal-student-report td{border:1px solid #aeb9c7;padding:5px 4px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+      .formal-student-report th{background:#edf2f7;color:#243b53;font-weight:700}
+      .formal-student-report .report-identity{font-size:10px;margin-top:0}
+      .formal-student-report .report-identity th{background:#e5edf7}
+      .formal-student-report .report-test-name{font-size:17px;font-weight:750;margin:9px 0 3px}
+      .formal-student-report .report-test-date{font-size:11px;margin-bottom:8px}
+      .formal-student-report .report-section-title,.formal-student-report .report-history-title{font-size:13px;font-weight:750;margin:12px 0 5px;color:#173f72}
+      .formal-student-report .report-main-table{font-size:10px}
+      .formal-student-report .report-main-table td:first-child{text-align:left;font-weight:700}
+      .formal-student-report .report-main-table .total-row{background:#f1f5f9;font-weight:750}
+      .formal-student-report .report-distribution-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;width:100%}
+      .formal-student-report .report-distribution{min-width:0;break-inside:avoid}
+      .formal-student-report .report-distribution-title{font-size:11px;font-weight:700;margin:3px 0}
+      .formal-student-report .report-dist-table{font-size:9px;margin:2px 0 8px}
+      .formal-student-report .report-dist-table th,.formal-student-report .report-dist-table td{padding:3px 3px}
+      .formal-student-report .report-dist-table .range{width:30%;text-align:left}
+      .formal-student-report .report-dist-table .count{width:18%}
+      .formal-student-report .report-dist-table .bar-cell{width:52%}
+      .formal-student-report .report-bar-track{height:7px;width:100%;background:#edf1f5;border-radius:4px;overflow:hidden}
+      .formal-student-report .report-bar{display:block;height:7px;background:#4d83bd;border-radius:4px}
+      .formal-student-report .report-star{font-weight:800;color:#b7791f}
+      .formal-student-report .report-history-table{font-size:8px;margin-top:5px}
+      .formal-student-report .report-history-table th,.formal-student-report .report-history-table td{padding:4px 2px}
+      .formal-student-report .report-history-table .history-name{text-align:left}
+      .formal-student-report .report-history-empty td{height:18px}
+    `;
+    report.prepend(reportStyle);
     return report;
   }
 
@@ -833,31 +865,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
     try {
 
-      await registerStudentOfflineShell();
-      const online = navigator.onLine !== false;
-      if (!online) {
-        const { data: sessionData } = await supabaseClient.auth.getSession();
-        const restored = await restoreStudentOfflineSnapshot(sessionData?.session);
-        if (!restored) {
-          showError("この成績表はまだ端末に保存されていません。通信がある状態で一度このページを開いてください。");
-          return;
-        }
-        document.getElementById("logoutButton")?.addEventListener("click", async () => { await logout(); });
-        document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
-        return;
-      }
-
-      studentOfflineMode = false;
+      // 生徒画面ではオフライン準備・端末保存を実行しない。オフライン採点は教師画面側で行う。
       const auth = await requireStudent();
-      if (!auth) {
-        const { data: localSession } = await supabaseClient.auth.getSession();
-        if (await restoreStudentOfflineSnapshot(localSession?.session)) {
-          document.getElementById("logoutButton")?.addEventListener("click", async () => { await logout(); });
-          document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
-          return;
-        }
-        return;
-      }
+      if (!auth) return;
       student = auth.student;
 
 
@@ -909,31 +919,12 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
       await Promise.all([loadMultiSubjectReport(), loadAnswer(), loadStandardScores()]);
       renderSummary();
-      try {
-        await loadReportSupplementalData();
-        await saveStudentOfflineSnapshot(auth);
-      } catch (offlineSaveError) {
-        console.warn("Student offline preparation:", offlineSaveError);
-        const status = document.getElementById("studentOfflineStatus");
-        if (status) status.textContent = "オフライン準備未完了：" + (offlineSaveError?.message || "端末保存に失敗しました。");
-      }
+      await loadReportSupplementalData();
 
 
     } catch (error) {
 
       console.error("student result:", error);
-      try {
-        const { data: localSession } = await supabaseClient.auth.getSession();
-        if (await restoreStudentOfflineSnapshot(localSession?.session)) {
-          const status = document.getElementById("studentOfflineStatus");
-          if (status) status.textContent = "通信に接続できないため、端末に保存済みの成績・答案画像を表示しています。";
-          document.getElementById("logoutButton")?.addEventListener("click", async () => { await logout(); });
-          document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
-          return;
-        }
-      } catch (offlineRestoreError) {
-        console.warn("Student offline fallback:", offlineRestoreError);
-      }
       showError(error.message || "成績を表示できませんでした。");
 
     }

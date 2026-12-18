@@ -147,28 +147,31 @@ async function initialize() {
 
   try {
 
-    DB =
-      window.supabaseClient ||
-      window.SB;
-
-
-    if (!DB) {
-
-      throw new Error(
-        "Supabase Clientが初期化されていません。"
-      );
-
-    }
-
-
-    const params =
-      new URLSearchParams(
-        location.search
-      );
-
-
+    DB = window.supabaseClient || window.SB || null;
+    registerMarkingServiceWorker();
+    const params = new URLSearchParams(location.search);
     testId = params.get("test");
     subjectId = params.get("subject");
+    if (!testId) throw new Error("テストIDがありません。");
+    if (!navigator.onLine) {
+      const session = typeof getSession === "function" ? await getSession().catch(()=>null) : null;
+      if (!session?.user?.id) throw new Error("オフライン採点には、オンラインでログイン済みの先生セッションが必要です。");
+      if (!subjectId || subjectId === "all") {
+        const saved = await offlineGetAll("session");
+        const candidates = saved.map(row=>row.snapshot).filter(snap=>snap?.testId===testId&&snap.teacherUserId===session.user.id);
+        candidates.sort((a,b)=>(a.savedAt||0)-(b.savedAt||0));
+        if (!candidates.length) throw new Error("このテストのオフライン用データがありません。オンラインで事前準備を完了してください。");
+        subjectId = candidates[0].subjectId;
+      }
+      const saved = await offlineGet("session","marking:"+testId+":"+subjectId);
+      if (!saved?.snapshot || saved.snapshot.teacherUserId !== session.user.id) throw new Error("この先生アカウント用のオフライン採点データがありません。オンラインで事前準備してください。");
+      teacherUserId=session.user.id;
+      releaseAuthGate();
+      setupEvents();setupMarkToolbar();setupNavigationLinks();
+      await restoreOfflineSessionSnapshot();
+      return;
+    }
+    if (!DB) throw new Error("Supabase Clientが初期化されていません。");
     if (!testId) throw new Error("テストIDがありません。");
     if (subjectId === "all") {
       const { data: subjects, error: subjectError } = await DB.from("test_subjects")
@@ -542,12 +545,8 @@ function renderNoQuestionsState() {
 ========================================================= */
 
 async function loadEverything() {
-
-  setStatus(
-    "採点データを読み込んでいます..."
-  );
-
-
+  if(!navigator.onLine){await restoreOfflineSessionSnapshot();return;}
+  setStatus("採点データを読み込んでいます...");
   await loadTest();
 
   // 答案一覧と設問枠は互いに独立しているため同時取得する。
@@ -614,7 +613,11 @@ async function loadEverything() {
 
   // 前回の採点完了後に画面を開き直した場合も、成績処理を自動で再確認する。
   if (!sharedMarkingEnabled && isAllMarked() && !finalized) await finalizeAnswerStatuses();
-
+  // 集計・確定処理とは分離し、採点画面と必要画像だけを端末へ事前保存する。
+  if(navigator.onLine){
+    try{await saveOfflineSessionSnapshot();}
+    catch(cacheError){console.warn("オフライン事前保存が未完了:",cacheError);setStatus(cacheError.message||"オフライン用データの保存に失敗しました。",true);}
+  }
 }
 
 

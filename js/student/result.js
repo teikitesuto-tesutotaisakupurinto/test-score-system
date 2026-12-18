@@ -509,10 +509,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         throw new Error("オフライン用の成績表データが保存されていません。オンラインで一度成績表を開いてください。");
       }
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
-      await loadJsPdfLibrary();
-      // 日本語文字化けを防ぐため、外部フォントをjsPDFへ埋め込む経路は使わず、
-      // ブラウザーで描画した日本語レイアウトを1ページ画像としてPDF化する。
-      await downloadStudentReportRasterPdf(window.jspdf.jsPDF);
+      await printStudentReportPdf();
     } catch (error) {
       console.error("student report PDF:",error);
       showError(error && error.message ? error.message : "成績表PDFを作成できませんでした。");

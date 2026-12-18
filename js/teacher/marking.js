@@ -2471,9 +2471,12 @@ async function saveOfflineSessionSnapshot(){
   const paths=[...new Set(pageRows.map(x=>x.page.file_path).filter(Boolean))],urlMap=new Map();
   for(let i=0;i<paths.length;i+=100){const chunk=paths.slice(i,i+100);const {data,error}=await DB.storage.from("test-files").createSignedUrls(chunk,1800);if(error)throw error;(data||[]).forEach(row=>urlMap.set(row.path,row.signedUrl));}
   const jobs=[];
-  for(const {answerId,page} of pageRows){const url=urlMap.get(page.file_path);if(url)jobs.push(cacheOfflineAsset("original:"+answerId+":"+Number(page.page_no),url));}
+  for(const {answerId,page} of pageRows){
+    const url=urlMap.get(page.file_path);
+    jobs.push(url?cacheOfflineAsset("original:"+answerId+":"+Number(page.page_no),url):Promise.resolve(false));
+  }
   for(const [key,region] of regions){if(region.image_path&&region.signedUrl)jobs.push(cacheOfflineAsset("crop:"+key,region.signedUrl));}
-  for(const [key,page] of modelPages){if(page.signedUrl)jobs.push(cacheOfflineAsset("model:"+key,page.signedUrl));}
+  for(const [key,page] of modelPages){jobs.push(page.signedUrl?cacheOfflineAsset("model:"+key,page.signedUrl):Promise.resolve(false));}
   const results=await Promise.all(jobs),failed=results.filter(x=>!x).length;
   if(failed)throw new Error("画像 "+failed+" 件を端末に保存できませんでした。オンラインのまま再試行してください。");
   await persistOfflineSessionState(true);

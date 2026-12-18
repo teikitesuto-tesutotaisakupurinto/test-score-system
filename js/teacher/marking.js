@@ -2849,7 +2849,7 @@ async function applyBulkMark(type) {
       saved++;
     }
     updateProgress(); updateAllCardTotals(); if(navigator.onLine)await persistOfflineSessionState(); setStatus(saved + "件を一括採点しました。"+(navigator.onLine?"":" 端末に保存済み（未同期）"));
-    if (sharedMarkingEnabled && isQuestionMarked(question)) {
+    if (navigator.onLine && sharedMarkingEnabled && isQuestionMarked(question)) {
       await advanceSharedMarkingQuestion();
     } else {
       activeAnswerIndex = Math.max(...selected.map(card => Number(card.dataset.index)));

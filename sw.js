@@ -25,13 +25,6 @@ self.addEventListener("install",event=>{
     for(const path of SHELL){
       try{const response=await fetch(path,{cache:"reload"});if(response.ok)await cache.put(path,response.clone());}catch(_){}
     }
-    const externalAssets=[
-      "https://cdn.jsdelivr.net/gh/open-webui/open-webui@main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",
-      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
-    ];
-    for(const asset of externalAssets){
-      try{const response=await fetch(asset,{mode:"cors",cache:"reload",credentials:"omit"});if(response.ok)await cache.put(asset,response.clone());}catch(_){}
-    }
     await self.skipWaiting();
   })());
 });
@@ -64,11 +57,9 @@ self.addEventListener("fetch",event=>{
     return;
   }
   const sameOrigin=url.origin===self.location.origin;
-  const externalAsset=["cdnjs.cloudflare.com","cdn.jsdelivr.net","raw.githubusercontent.com","huggingface.co"].includes(url.hostname);
-  const supabaseSdk=url.hostname==="cdn.jsdelivr.net"&&url.pathname.includes("/npm/@supabase/supabase-js@");
-  if(!sameOrigin&&!supabaseSdk&&!externalAsset)return;
+  if(!sameOrigin)return;
   event.respondWith((async()=>{
-    const cache=await caches.open(sameOrigin||externalAsset?SHELL_CACHE:RUNTIME_CACHE);
+    const cache=await caches.open(SHELL_CACHE);
     const cached=await cache.match(request,{ignoreSearch:true});
     if(cached)return cached;
     try{

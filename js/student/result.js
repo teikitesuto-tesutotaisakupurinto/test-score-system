@@ -71,6 +71,203 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     );
 
 
+  const STUDENT_OFFLINE_DB = "test-score-student-offline-v1";
+  const STUDENT_OFFLINE_DB_VERSION = 1;
+  let studentOfflineDbPromise = null;
+  let studentOfflineImageUrls = [];
+
+  function openStudentOfflineDb() {
+    if (studentOfflineDbPromise) return studentOfflineDbPromise;
+    studentOfflineDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(STUDENT_OFFLINE_DB, STUDENT_OFFLINE_DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("snapshots")) db.createObjectStore("snapshots", { keyPath: "key" });
+        if (!db.objectStoreNames.contains("assets")) db.createObjectStore("assets", { keyPath: "key" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("オフライン保存領域を開けません。"));
+    });
+    return studentOfflineDbPromise;
+  }
+
+  async function studentOfflinePut(storeName, value) {
+    const db = await openStudentOfflineDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).put(value);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || new Error("オフラインデータを保存できません。"));
+      tx.onabort = () => reject(tx.error || new Error("オフライン保存が中断されました。"));
+    });
+  }
+
+  async function studentOfflineGet(storeName, key) {
+    const db = await openStudentOfflineDb();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction(storeName, "readonly").objectStore(storeName).get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("オフラインデータを読み込めません。"));
+    });
+  }
+
+  function studentOfflineSnapshotKey(userId) {
+    return "result:" + String(userId) + ":" + String(testId);
+  }
+
+  async function registerStudentOfflineShell() {
+    if (!("serviceWorker" in navigator)) return;
+    try {
+      await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    } catch (error) {
+      console.warn("Student offline shell registration:", error);
+    }
+  }
+
+  async function cacheStudentAnswerImages() {
+    const imageAssets = [];
+    for (const page of pages) {
+      if (!page?.id || !page.signedUrl) throw new Error("答案画像の保存先URLがありません。");
+      const response = await fetch(page.signedUrl, { cache: "no-store", credentials: "omit" });
+      if (!response.ok) throw new Error("答案画像を端末に保存できませんでした（" + response.status + "）。");
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("答案画像が空のため保存できません。");
+      const key = "page:" + String(answer.id) + ":" + String(page.id);
+      await studentOfflinePut("assets", { key, blob, savedAt: Date.now() });
+      imageAssets.push({ key, pageId: page.id, pageNo: page.page_no });
+      // クロップ画像も端末に保存する。表示時の切り出し座標は現在の答案枠設定から再現する。
+      try {
+        const bitmap = await createImageBitmap(blob);
+        const rects = boxes.filter(box => Number(box.page_no) === Number(page.page_no) &&
+          ["answer","minor","subtotal","total"].includes(String(box.box_role || "").toLowerCase()));
+        for (const box of rects) {
+          const rect = mapStudentCropRect(box, page);
+          const sx = Math.max(0, Math.floor(rect.x));
+          const sy = Math.max(0, Math.floor(rect.y));
+          const sw = Math.min(bitmap.width - sx, Math.ceil(rect.width));
+          const sh = Math.min(bitmap.height - sy, Math.ceil(rect.height));
+          if (sw <= 0 || sh <= 0) continue;
+          const canvas = document.createElement("canvas");
+          canvas.width = sw; canvas.height = sh;
+          const context = canvas.getContext("2d");
+          if (!context) continue;
+          context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+          const cropBlob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+          if (cropBlob?.size) {
+            await studentOfflinePut("assets", {
+              key: "crop:" + String(answer.id) + ":" + String(box.id),
+              blob: cropBlob,
+              savedAt: Date.now()
+            });
+          }
+        }
+        bitmap.close?.();
+      } catch (cropError) {
+        console.warn("Student crop image cache:", cropError);
+      }
+    }
+    return imageAssets;
+  }
+
+  async function saveStudentOfflineSnapshot(auth) {
+    if (!student || !test || !testId || !answer) return false;
+    const imageAssets = await cacheStudentAnswerImages();
+    if (!imageAssets.length || imageAssets.length !== pages.length) {
+      throw new Error("答案画像をすべて端末に保存できなかったため、オフライン準備を完了できません。");
+    }
+    let logoBlob = null;
+    try {
+      const { data, error } = await supabaseClient.storage.from("test-files").download("qr-branding/qr-logo");
+      if (!error && data?.size) {
+        logoBlob = data;
+        await studentOfflinePut("assets", {
+          key: "logo:" + String(testId),
+          blob: data,
+          savedAt: Date.now()
+        });
+      }
+    } catch (logoError) {
+      console.warn("Student report logo cache:", logoError);
+    }
+    const snapshot = {
+      key: studentOfflineSnapshotKey(auth?.user?.id || auth?.userId || student.id),
+      userId: auth?.user?.id || auth?.userId || null,
+      student,
+      test,
+      answer,
+      answerSheets,
+      answerSubjectRows,
+      activeSubjectId,
+      pages: pages.map(({ signedUrl, ...page }) => page),
+      imageAssets,
+      scores, marks, boxes, answerRegions,
+      itemStatistics, questionDetails,
+      multiSubjectReport, standardStats,
+      reportDistributions, reportHistory,
+      savedAt: Date.now(),
+      offlineReady: true
+    };
+    await studentOfflinePut("snapshots", snapshot);
+    const status = document.getElementById("studentOfflineStatus");
+    if (status) status.textContent = "オフライン準備完了：成績表・答案画像をこの端末に保存しました。";
+    return true;
+  }
+
+  async function restoreStudentOfflineSnapshot(session) {
+    const userId = session?.user?.id;
+    if (!userId) return false;
+    const snapshot = await studentOfflineGet("snapshots", studentOfflineSnapshotKey(userId));
+    if (!snapshot?.offlineReady || String(snapshot.userId) !== String(userId)) return false;
+    student = snapshot.student;
+    test = snapshot.test;
+    answer = snapshot.answer;
+    answerSheets = snapshot.answerSheets || [];
+    answerSubjectRows = snapshot.answerSubjectRows || [];
+    activeSubjectId = snapshot.activeSubjectId || null;
+    scores = snapshot.scores || [];
+    marks = snapshot.marks || [];
+    boxes = snapshot.boxes || [];
+    answerRegions = snapshot.answerRegions || [];
+    itemStatistics = snapshot.itemStatistics || [];
+    questionDetails = snapshot.questionDetails || [];
+    multiSubjectReport = snapshot.multiSubjectReport || null;
+    standardStats = snapshot.standardStats || null;
+    reportDistributions = snapshot.reportDistributions || null;
+    reportHistory = snapshot.reportHistory || [];
+    pages = [];
+    for (const page of snapshot.pages || []) {
+      const asset = await studentOfflineGet("assets", "page:" + String(answer.id) + ":" + String(page.id));
+      if (!asset?.blob) return false;
+      const url = URL.createObjectURL(asset.blob);
+      studentOfflineImageUrls.push(url);
+      pages.push({ ...page, signedUrl: url });
+    }
+    if (!pages.length) return false;
+    document.getElementById("studentName").textContent = student.name || "生徒";
+    setText("testName", test.name || "テスト名未設定");
+    setText("testMeta", [
+      test.subject ? "教科：" + test.subject : "",
+      test.grade ? "学年：" + test.grade : "",
+      test.class_name ? "クラス：" + test.class_name : "",
+      test.test_date ? "実施日：" + formatDate(test.test_date) : ""
+    ].filter(Boolean).join(" ／ "));
+    renderSummary();
+    renderAnswerSubjectTabs();
+    renderQuestionResults();
+    await renderMarkedPages();
+    const reportDownloadButton = document.getElementById("downloadPdfButton");
+    const allowed = test.student_report_download_enabled === true && !!multiSubjectReport && !!reportDistributions;
+    if (reportDownloadButton) {
+      reportDownloadButton.disabled = !allowed;
+      reportDownloadButton.setAttribute("aria-disabled", String(!allowed));
+      reportDownloadButton.classList.toggle("download-disabled", !allowed);
+      reportDownloadButton.title = allowed ? "保存済みデータから成績表PDFを作成" : "オフライン用の成績表データが不足しています";
+    }
+    const status = document.getElementById("studentOfflineStatus");
+    if (status) status.textContent = "オフライン表示中：保存済みの成績・答案画像を使用しています。";
+    return true;
+  }
+
   async function loadJsPdfLibrary() {
     if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
     const sources = [
@@ -102,6 +299,17 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function loadQrStickerLogoDataUrl() {
     try {
+      if (navigator.onLine === false) {
+        const cachedLogo = await studentOfflineGet("assets", "logo:" + String(testId));
+        if (!cachedLogo?.blob) throw new Error("端末に保存されたロゴがありません。");
+        const bitmap = await createImageBitmap(cachedLogo.blob);
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width; canvas.height = bitmap.height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("ロゴ画像を変換できませんでした。");
+        context.drawImage(bitmap, 0, 0); bitmap.close?.();
+        return canvas.toDataURL("image/png");
+      }
       const { data, error } = await supabaseClient.storage.from("test-files").download("qr-branding/qr-logo");
       if (error) throw error;
       if (!data) throw new Error("QRシール用ロゴが保存されていません。");
@@ -126,7 +334,11 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     if (button) { button.disabled = true; setDownloadButtonLabel("PDFを作成しています..."); }
     try {
       if (!multiSubjectReport) await loadMultiSubjectReport();
-      await loadReportSupplementalData();
+      if (navigator.onLine !== false) {
+        await loadReportSupplementalData();
+      } else if (!reportDistributions) {
+        throw new Error("オフライン用の成績表データが保存されていません。オンラインで一度成績表を開いてください。");
+      }
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
       await loadJsPdfLibrary();
 
@@ -432,19 +644,23 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
     try {
 
-      const auth =
-        await requireStudent();
-
-
-      if (!auth) {
-
+      await registerStudentOfflineShell();
+      const online = navigator.onLine !== false;
+      if (!online) {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const restored = await restoreStudentOfflineSnapshot(sessionData?.session);
+        if (!restored) {
+          showError("この成績表はまだ端末に保存されていません。通信がある状態で一度このページを開いてください。");
+          return;
+        }
+        document.getElementById("logoutButton")?.addEventListener("click", async () => { await logout(); });
+        document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
         return;
-
       }
 
-
-      student =
-        auth.student;
+      const auth = await requireStudent();
+      if (!auth) return;
+      student = auth.student;
 
 
       document.getElementById(
@@ -495,6 +711,14 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
       await Promise.all([loadMultiSubjectReport(), loadAnswer(), loadStandardScores()]);
       renderSummary();
+      try {
+        await loadReportSupplementalData();
+        await saveStudentOfflineSnapshot(auth);
+      } catch (offlineSaveError) {
+        console.warn("Student offline preparation:", offlineSaveError);
+        const status = document.getElementById("studentOfflineStatus");
+        if (status) status.textContent = "オフライン準備未完了：" + (offlineSaveError?.message || "端末保存に失敗しました。");
+      }
 
 
     } catch (error) {

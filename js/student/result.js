@@ -119,6 +119,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     if (!("serviceWorker" in navigator)) return;
     try {
       await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
     } catch (error) {
       console.warn("Student offline shell registration:", error);
     }
@@ -126,6 +127,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function cacheStudentAnswerImages() {
     const imageAssets = [];
+    let cropAssetCount = 0;
     for (const page of pages) {
       if (!page?.id || !page.signedUrl) throw new Error("答案画像の保存先URLがありません。");
       const response = await fetch(page.signedUrl, { cache: "no-store", credentials: "omit" });
@@ -159,20 +161,24 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
               blob: cropBlob,
               savedAt: Date.now()
             });
+            cropAssetCount++;
           }
         }
         bitmap.close?.();
       } catch (cropError) {
-        console.warn("Student crop image cache:", cropError);
+        throw new Error("答案クロップ画像を端末に保存できませんでした: " + (cropError?.message || cropError));
       }
     }
-    return imageAssets;
+    const expectedCrops = boxes.filter(box => ["answer","minor","subtotal","total"].includes(String(box.box_role || "").toLowerCase())).length;
+    if (cropAssetCount < expectedCrops) throw new Error("クロップ画像の保存が不足しています（" + cropAssetCount + "/" + expectedCrops + "）。");
+    return { imageAssets, cropAssetCount };
   }
 
   async function saveStudentOfflineSnapshot(auth) {
-    if (!student || !test || !testId || !answer) return false;
-    const imageAssets = await cacheStudentAnswerImages();
-    if (!imageAssets.length || imageAssets.length !== pages.length) {
+    if (!student || !test || !testId) return false;
+    const imageCache = answer ? await cacheStudentAnswerImages() : { imageAssets: [], cropAssetCount: 0 };
+    const imageAssets = imageCache.imageAssets;
+    if (answer && (!imageAssets.length || imageAssets.length !== pages.length)) {
       throw new Error("答案画像をすべて端末に保存できなかったため、オフライン準備を完了できません。");
     }
     let logoBlob = null;
@@ -187,8 +193,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         });
       }
     } catch (logoError) {
-      console.warn("Student report logo cache:", logoError);
+      throw new Error("成績表PDFに必要な塾ロゴを端末に保存できませんでした: " + (logoError?.message || logoError));
     }
+    if (!logoBlob) throw new Error("成績表PDFに必要な塾ロゴが保存されていません。");
     const snapshot = {
       key: studentOfflineSnapshotKey(auth?.user?.id || auth?.userId || student.id),
       userId: auth?.user?.id || auth?.userId || null,
@@ -200,6 +207,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       activeSubjectId,
       pages: pages.map(({ signedUrl, ...page }) => page),
       imageAssets,
+      cropAssetCount: imageCache.cropAssetCount,
       scores, marks, boxes, answerRegions,
       itemStatistics, questionDetails,
       multiSubjectReport, standardStats,
@@ -235,14 +243,16 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     reportDistributions = snapshot.reportDistributions || null;
     reportHistory = snapshot.reportHistory || [];
     pages = [];
-    for (const page of snapshot.pages || []) {
-      const asset = await studentOfflineGet("assets", "page:" + String(answer.id) + ":" + String(page.id));
-      if (!asset?.blob) return false;
-      const url = URL.createObjectURL(asset.blob);
-      studentOfflineImageUrls.push(url);
-      pages.push({ ...page, signedUrl: url });
+    if (answer) {
+      for (const page of snapshot.pages || []) {
+        const asset = await studentOfflineGet("assets", "page:" + String(answer.id) + ":" + String(page.id));
+        if (!asset?.blob) return false;
+        const url = URL.createObjectURL(asset.blob);
+        studentOfflineImageUrls.push(url);
+        pages.push({ ...page, signedUrl: url });
+      }
+      if (answer && !pages.length) return false;
     }
-    if (!pages.length) return false;
     document.getElementById("studentName").textContent = student.name || "生徒";
     setText("testName", test.name || "テスト名未設定");
     setText("testMeta", [
@@ -253,8 +263,12 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     ].filter(Boolean).join(" ／ "));
     renderSummary();
     renderAnswerSubjectTabs();
-    renderQuestionResults();
-    await renderMarkedPages();
+    if (answer && pages.length) {
+      renderQuestionResults();
+      await renderMarkedPages();
+    } else {
+      showNoResult();
+    }
     const reportDownloadButton = document.getElementById("downloadPdfButton");
     const allowed = test.student_report_download_enabled === true && !!multiSubjectReport && !!reportDistributions;
     if (reportDownloadButton) {

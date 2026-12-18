@@ -118,7 +118,20 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   async function registerStudentOfflineShell() {
     if (!("serviceWorker" in navigator)) return;
     try {
-      await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      const installing = registration.installing || registration.waiting;
+      if (installing && installing.state !== "activated") {
+        await new Promise(resolve => {
+          const finish = () => {
+            if (installing.state === "activated" || installing.state === "redundant") {
+              installing.removeEventListener("statechange", finish);
+              resolve();
+            }
+          };
+          installing.addEventListener("statechange", finish);
+          finish();
+        });
+      }
       await navigator.serviceWorker.ready;
     } catch (error) {
       console.warn("Student offline shell registration:", error);
@@ -356,7 +369,11 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     try {
       if (!multiSubjectReport) await loadMultiSubjectReport();
       if (navigator.onLine !== false) {
-        await loadReportSupplementalData();
+        try { await loadReportSupplementalData(); }
+        catch (reportLoadError) {
+          if (!reportDistributions) throw reportLoadError;
+          console.warn("Using cached student report supplements:", reportLoadError);
+        }
       } else if (!reportDistributions) {
         throw new Error("オフライン用の成績表データが保存されていません。オンラインで一度成績表を開いてください。");
       }
@@ -680,7 +697,15 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       }
 
       const auth = await requireStudent();
-      if (!auth) return;
+      if (!auth) {
+        const { data: localSession } = await supabaseClient.auth.getSession();
+        if (await restoreStudentOfflineSnapshot(localSession?.session)) {
+          document.getElementById("logoutButton")?.addEventListener("click", async () => { await logout(); });
+          document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
+          return;
+        }
+        return;
+      }
       student = auth.student;
 
 
@@ -744,16 +769,20 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
     } catch (error) {
 
-      console.error(
-        "student result:",
-        error
-      );
-
-
-      showError(
-        error.message ||
-        "成績を表示できませんでした。"
-      );
+      console.error("student result:", error);
+      try {
+        const { data: localSession } = await supabaseClient.auth.getSession();
+        if (await restoreStudentOfflineSnapshot(localSession?.session)) {
+          const status = document.getElementById("studentOfflineStatus");
+          if (status) status.textContent = "通信に接続できないため、端末に保存済みの成績・答案画像を表示しています。";
+          document.getElementById("logoutButton")?.addEventListener("click", async () => { await logout(); });
+          document.getElementById("downloadPdfButton")?.addEventListener("click", downloadStudentReportPdf);
+          return;
+        }
+      } catch (offlineRestoreError) {
+        console.warn("Student offline fallback:", offlineRestoreError);
+      }
+      showError(error.message || "成績を表示できませんでした。");
 
     }
 

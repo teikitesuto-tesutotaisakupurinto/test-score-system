@@ -460,7 +460,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   async function getStudentReportFontBase64() {
     if (!studentReportFontBase64Promise) {
       studentReportFontBase64Promise = (async () => {
-        const response = await fetch("https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf", { mode: "cors", cache: "force-cache" });
+        const response = await fetch("/vendor/NotoSansJP.ttf", { mode: "cors", cache: "force-cache" });
         if (!response.ok) throw new Error("日本語PDFフォントを取得できませんでした。通信を確認して再試行してください。");
         const bytes = new Uint8Array(await response.arrayBuffer());
         let binary = "";

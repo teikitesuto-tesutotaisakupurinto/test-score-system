@@ -76,6 +76,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   let studentOfflineDbPromise = null;
   let studentOfflineImageUrls = [];
   let studentOfflineMode = false;
+  let studentOfflineSubjectSnapshots = new Map();
 
   function openStudentOfflineDb() {
     if (studentOfflineDbPromise) return studentOfflineDbPromise;
@@ -190,9 +191,43 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function saveStudentOfflineSnapshot(auth) {
     if (!student || !test || !testId) return false;
-    const imageCache = answer ? await cacheStudentAnswerImages() : { imageAssets: [], cropAssetCount: 0 };
+    const originalSubjectId = activeSubjectId;
+    const subjectSnapshots = [];
+    let imageCache = { imageAssets: [], cropAssetCount: 0 };
+    if (answerSheets.length) {
+      for (const sheet of answerSheets) {
+        const subjectId = String(sheet.subject_id || "__default__");
+        if (String(activeSubjectId || "") !== subjectId) await selectAnswerSubject(subjectId);
+        if (!answer || String(answer.id) !== String(sheet.id)) throw new Error("教科別答案を読み込めなかったため、オフライン保存を中止しました。");
+        const cached = await cacheStudentAnswerImages();
+        if (!cached.imageAssets.length || cached.imageAssets.length !== pages.length) {
+          throw new Error("教科別答案画像をすべて端末に保存できませんでした。");
+        }
+        const subjectSnapshot = {
+          subjectId,
+          answer,
+          pages: pages.map(({ signedUrl, ...page }) => page),
+          imageAssets: cached.imageAssets,
+          cropAssetCount: cached.cropAssetCount,
+          scores: [...scores], marks: [...marks], boxes: [...boxes],
+          answerRegions: [...answerRegions],
+          itemStatistics: [...itemStatistics],
+          questionDetails: [...questionDetails]
+        };
+        subjectSnapshots.push(subjectSnapshot);
+        if (subjectId === String(originalSubjectId || "")) imageCache = cached;
+      }
+      if (originalSubjectId && String(activeSubjectId || "") !== String(originalSubjectId)) {
+        await selectAnswerSubject(String(originalSubjectId));
+      }
+      if (!imageCache.imageAssets.length && subjectSnapshots.length) {
+        imageCache = subjectSnapshots[0];
+      }
+    } else if (answer) {
+      imageCache = await cacheStudentAnswerImages();
+    }
     const imageAssets = imageCache.imageAssets;
-    if (answer && (!imageAssets.length || imageAssets.length !== pages.length)) {
+    if (answer && (!imageAssets.length || (pages.length && imageAssets.length !== pages.length))) {
       throw new Error("答案画像をすべて端末に保存できなかったため、オフライン準備を完了できません。");
     }
     let logoBlob = null;
@@ -222,6 +257,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       pages: pages.map(({ signedUrl, ...page }) => page),
       imageAssets,
       cropAssetCount: imageCache.cropAssetCount,
+      subjectSnapshots,
       scores, marks, boxes, answerRegions,
       itemStatistics, questionDetails,
       multiSubjectReport, standardStats,
@@ -235,12 +271,57 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     return true;
   }
 
+  async function applyStudentOfflineSubjectSnapshot(subjectId) {
+    const snapshot = studentOfflineSubjectSnapshots.get(String(subjectId));
+    if (!snapshot) return false;
+    studentOfflineImageUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (_) {} });
+    studentOfflineImageUrls = [];
+    activeSubjectId = snapshot.subjectId;
+    answer = snapshot.answer;
+    scores = snapshot.scores || [];
+    marks = snapshot.marks || [];
+    boxes = snapshot.boxes || [];
+    answerRegions = snapshot.answerRegions || [];
+    itemStatistics = snapshot.itemStatistics || [];
+    questionDetails = snapshot.questionDetails || [];
+    pages = [];
+    for (const page of snapshot.pages || []) {
+      const asset = await studentOfflineGet("assets", "page:" + String(answer.id) + ":" + String(page.id));
+      if (!asset?.blob) return false;
+      const url = URL.createObjectURL(asset.blob);
+      studentOfflineImageUrls.push(url);
+      pages.push({ ...page, signedUrl: url });
+    }
+    if (answer && !pages.length) return false;
+    renderAnswerSubjectTabs();
+    if (answer && pages.length) {
+      renderQuestionResults();
+      await renderMarkedPages();
+    } else {
+      showNoResult();
+    }
+    return true;
+  }
+
   async function restoreStudentOfflineSnapshot(session) {
     const userId = session?.user?.id;
     if (!userId) return false;
     const snapshot = await studentOfflineGet("snapshots", studentOfflineSnapshotKey(userId));
     if (!snapshot?.offlineReady || String(snapshot.userId) !== String(userId)) return false;
-    if (snapshot.answer) {
+    const savedSubjects = Array.isArray(snapshot.subjectSnapshots) ? snapshot.subjectSnapshots : [];
+    for (const subjectSnapshot of savedSubjects) {
+      const answerId = subjectSnapshot.answer?.id;
+      for (const page of subjectSnapshot.pages || []) {
+        const pageAsset = await studentOfflineGet("assets", "page:" + String(answerId) + ":" + String(page.id));
+        if (!pageAsset?.blob) return false;
+      }
+      const expectedCrops = (subjectSnapshot.boxes || []).filter(box => ["answer","minor","subtotal","total"].includes(String(box.box_role || "").toLowerCase()));
+      for (const box of expectedCrops) {
+        const crop = await studentOfflineGet("assets", "crop:" + String(answerId) + ":" + String(box.id));
+        if (!crop?.blob) return false;
+      }
+    }
+    if (!savedSubjects.length && snapshot.answer) {
       const expectedCrops = (snapshot.boxes || []).filter(box => ["answer","minor","subtotal","total"].includes(String(box.box_role || "").toLowerCase()));
       for (const box of expectedCrops) {
         const crop = await studentOfflineGet("assets", "crop:" + String(snapshot.answer.id) + ":" + String(box.id));
@@ -248,6 +329,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       }
     }
     studentOfflineMode = true;
+    studentOfflineSubjectSnapshots = new Map(savedSubjects.map(item => [String(item.subjectId), item]));
     student = snapshot.student;
     test = snapshot.test;
     answer = snapshot.answer;
@@ -265,7 +347,10 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     reportDistributions = snapshot.reportDistributions || null;
     reportHistory = snapshot.reportHistory || [];
     pages = [];
-    if (answer) {
+    if (studentOfflineSubjectSnapshots.size) {
+      const wantedSubject = String(snapshot.activeSubjectId || studentOfflineSubjectSnapshots.keys().next().value);
+      if (!await applyStudentOfflineSubjectSnapshot(wantedSubject)) return false;
+    } else if (answer) {
       for (const page of snapshot.pages || []) {
         const asset = await studentOfflineGet("assets", "page:" + String(answer.id) + ":" + String(page.id));
         if (!asset?.blob) return false;
@@ -273,7 +358,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         studentOfflineImageUrls.push(url);
         pages.push({ ...page, signedUrl: url });
       }
-      if (answer && !pages.length) return false;
+      if (!pages.length) return false;
     }
     document.getElementById("studentName").textContent = student.name || "生徒";
     setText("testName", test.name || "テスト名未設定");
@@ -284,12 +369,14 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       test.test_date ? "実施日：" + formatDate(test.test_date) : ""
     ].filter(Boolean).join(" ／ "));
     renderSummary();
-    renderAnswerSubjectTabs();
-    if (answer && pages.length) {
-      renderQuestionResults();
-      await renderMarkedPages();
-    } else {
-      showNoResult();
+    if (!studentOfflineSubjectSnapshots.size) {
+      renderAnswerSubjectTabs();
+      if (answer && pages.length) {
+        renderQuestionResults();
+        await renderMarkedPages();
+      } else {
+        showNoResult();
+      }
     }
     const reportDownloadButton = document.getElementById("downloadPdfButton");
     const allowed = test.student_report_download_enabled === true && !!multiSubjectReport && !!reportDistributions;
@@ -1034,7 +1121,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       button.className = "student-subject-tab";
       button.textContent = subject.name || "教科";
       button.dataset.subjectId = String(subject.id);
-      if (studentOfflineMode && String(subject.id) !== String(activeSubjectId || "")) button.disabled = true;
+      if (studentOfflineMode && !studentOfflineSubjectSnapshots.has(String(subject.id))) button.disabled = true;
       button.setAttribute("aria-pressed", String(String(subject.id) === String(activeSubjectId || "")));
       button.addEventListener("click", () => selectAnswerSubject(String(subject.id)));
       nav.appendChild(button);
@@ -1043,6 +1130,10 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
   }
 
   async function selectAnswerSubject(subjectId) {
+    if (studentOfflineMode) {
+      await applyStudentOfflineSubjectSnapshot(subjectId);
+      return;
+    }
     const sheet = answerSheets.find(row => String(row.subject_id || "__default__") === String(subjectId));
     const token = ++subjectSwitchToken;
     activeSubjectId = subjectId;

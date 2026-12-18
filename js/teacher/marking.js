@@ -1815,6 +1815,7 @@ async function saveMarkObject(mark) {
       stroke_width:mark.stroke_width,x:mark.x,y:mark.y,width:mark.width,height:mark.height,points:mark.points
     },{onConflict:"id"});
     if(error)throw error;
+    await persistOfflineSessionState();
     setStatus("採点記号を保存しました。");
     return true;
   }catch(error){
@@ -1854,6 +1855,7 @@ async function deleteMark(
     }else{
       const {error}=await DB.from("mark_objects").delete().eq("id",mark.id);
       if(error)throw error;
+      await persistOfflineSessionState();
     }
   }catch(error){
     console.warn("mark delete:",error);
@@ -2520,6 +2522,7 @@ async function syncOfflineMarks(){
   }
   if(count){
     updateProgress();updateAllCardTotals();
+    await persistOfflineSessionState();
     setStatus("オフライン採点データ "+count+"件を同期しました。");
     if(!sharedMarkingEnabled&&isAllMarked()&&!finalized)await finalizeAnswerStatuses();
   }
@@ -2698,6 +2701,7 @@ async function saveCardScore(
 
     updateProgress();
     updateAllCardTotals();
+    if(navigator.onLine)await persistOfflineSessionState();
 
     if (navigator.onLine && sharedMarkingEnabled && isQuestionMarked(question)) {
       await advanceSharedMarkingQuestion();
@@ -2844,7 +2848,7 @@ async function applyBulkMark(type) {
       const area = card.querySelector(".answer-image-area"); if (area) { area.querySelectorAll(".mark-object").forEach(el => el.remove()); renderMarksForCard(area, answer, question); }
       saved++;
     }
-    updateProgress(); updateAllCardTotals(); setStatus(saved + "件を一括採点しました。"+(navigator.onLine?"":" 端末に保存済み（未同期）"));
+    updateProgress(); updateAllCardTotals(); if(navigator.onLine)await persistOfflineSessionState(); setStatus(saved + "件を一括採点しました。"+(navigator.onLine?"":" 端末に保存済み（未同期）"));
     if (sharedMarkingEnabled && isQuestionMarked(question)) {
       await advanceSharedMarkingQuestion();
     } else {

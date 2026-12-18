@@ -67,8 +67,8 @@ self.addEventListener("fetch",event=>{
   const supabaseSdk=url.hostname==="cdn.jsdelivr.net"&&url.pathname.includes("/npm/@supabase/supabase-js@");
   if(!sameOrigin&&!supabaseSdk&&!externalAsset)return;
   event.respondWith((async()=>{
-    const cache=await caches.open(sameOrigin?SHELL_CACHE:RUNTIME_CACHE);
-    const cached=await cache.match(request);
+    const cache=await caches.open(sameOrigin||externalAsset?SHELL_CACHE:RUNTIME_CACHE);
+    const cached=await cache.match(request,{ignoreSearch:true});
     if(cached)return cached;
     try{
       const response=await fetch(request);

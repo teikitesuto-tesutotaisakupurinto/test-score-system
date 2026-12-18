@@ -2481,7 +2481,7 @@ async function saveOfflineSessionSnapshot(){
 }
 async function restoreOfflineSessionSnapshot(){
   const row=await offlineGet("session","marking:"+testId+":"+subjectId),snap=row?.snapshot;
-  if(!snap)throw new Error("この教科のオフライン用データがありません。オンラインで採点画面を開き、事前準備を完了してください。");
+  if(!snap?.offlineReady)throw new Error("この教科のオフライン用データが未完成です。オンラインで採点画面を開き、事前準備を完了してください。");
   teacherUserId=snap.teacherUserId;test=snap.test;answers=snap.answers||[];questions=snap.questions||[];scores=snap.scores||[];marks=snap.marks||[];sharedMarkingEnabled=!!snap.sharedMarkingEnabled;
   pages=new Map(snap.pages||[]);templatePages=new Map(snap.templatePages||[]);regions=new Map(snap.regions||[]);modelPages=new Map();
   for(const [key,page] of snap.modelPages||[]){const url=await offlineAssetUrl("model:"+key);if(url){const image=new Image();image.src=url;image.alt="模範解答";await waitForMarkingImage(image);page.preloadedImage=image;}modelPages.set(key,page);}

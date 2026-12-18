@@ -2468,6 +2468,8 @@ async function saveOfflineSessionSnapshot(){
   if(!navigator.onLine||!DB||!answers.length||!questions.length)return false;
   setStatus("オフライン用データを端末に準備しています...");
   const pageRows=[];for(const [answerId,list] of pages)for(const page of list)pageRows.push({answerId,page});
+  const missingAnswerPages=answers.filter(answer=>!(pages.get(answer.id)||[]).length);
+  if(missingAnswerPages.length||pageRows.some(row=>!row.page.file_path))throw new Error("答案原本のページ情報が不足しているため、オフライン準備を完了できません。オンラインで答案ページを確認してください。");
   const paths=[...new Set(pageRows.map(x=>x.page.file_path).filter(Boolean))],urlMap=new Map();
   for(let i=0;i<paths.length;i+=100){const chunk=paths.slice(i,i+100);const {data,error}=await DB.storage.from("test-files").createSignedUrls(chunk,1800);if(error)throw error;(data||[]).forEach(row=>urlMap.set(row.path,row.signedUrl));}
   const jobs=[];

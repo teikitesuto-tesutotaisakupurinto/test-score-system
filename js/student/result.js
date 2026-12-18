@@ -585,7 +585,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       own: overallDist.own_score == null ? null : Number(overallDist.own_score),
       buckets: Array.isArray(overallDist.distribution) ? overallDist.distribution : []
     });
-    const distributionHtml = panels.map(panel => {
+    const distributionCards = panels.map(panel => {
       const buckets = panel.buckets.slice().sort((a,b) => Number(b.bucket_no)-Number(a.bucket_no));
       const peak = Math.max(1, ...buckets.map(row => Number(row.count || 0)));
       const rows = buckets.map(row => {
@@ -600,7 +600,12 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
         return "<tr><td class='range'>" + lo + " ～ " + hi + "</td><td class='count'>" + count + star + "</td><td class='bar-cell'><div class='report-bar-track'><i class='report-bar' style='width:" + barWidth + "%'></i></div></td></tr>";
       }).join("");
       return "<section class='report-distribution'><div class='report-distribution-title'>【" + safe(panel.title) + "】</div><table class='report-dist-table'><thead><tr><th class='range'>得点</th><th class='count'>人数</th><th class='bar-cell'>0　20　40　60 (%)</th></tr></thead><tbody>" + rows + "</tbody></table></section>";
-    }).join("");
+    });
+    const distributionRows = [];
+    for (let i = 0; i < distributionCards.length; i += 2) {
+      distributionRows.push("<tr><td>" + distributionCards[i] + "</td><td>" + (distributionCards[i + 1] || "") + "</td></tr>");
+    }
+    const distributionHtml = "<table class='report-distribution-layout'><tbody>" + distributionRows.join("") + "</tbody></table>";
     const subjectOrder = ["国語","数学","社会","理科","英語"];
     const seenSubjects = new Set(subjectOrder);
     subjectList.forEach(row => { if (row.subject_name && !seenSubjects.has(row.subject_name)) { subjectOrder.push(row.subject_name); seenSubjects.add(row.subject_name); } });

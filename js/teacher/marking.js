@@ -1815,8 +1815,10 @@ async function saveMarkObject(mark) {
     return true;
   }catch(error){
     console.error("mark save:",error);
-    setStatus("採点記号を保存できませんでした: "+(error.message||"原因不明のエラー"),true);
-    return false;
+    if(error instanceof TypeError||/network|fetch|connection|timeout|通信|接続/i.test(String(error?.message||""))){
+      try{await withOfflineMarkStore("readwrite",store=>store.put({key:"mark_upsert_"+mark.id,kind:"mark_upsert",mark,queued_at:new Date().toISOString()}));setStatus("通信が切れたため採点記号を端末に保存しました（未同期）。");return true;}catch(queueError){console.error(queueError);}
+    }
+    setStatus("採点記号を保存できませんでした: "+(error.message||"原因不明のエラー"),true);return false;
   }
 }
 
@@ -2416,7 +2418,7 @@ async function deleteOfflineMark(key){
 }
 async function syncOfflineMarks(){
   if(!navigator.onLine||!DB)return;
-  const rows=await getOfflineMarks();
+  const rows=(await getOfflineMarks()).sort((a,b)=>String(a.queued_at||"").localeCompare(String(b.queued_at||"")));
   let count=0;
   for(const row of rows){
     try{
@@ -2752,19 +2754,23 @@ async function applyBulkMark(type) {
         points: null
       };
       marks = marks.filter(item => !(item.answer_sheet_id === answer.id && item.layout_box_id === question.id)); marks.push(mark);
-      const result = await DB.rpc("save_answer_marking", { p_answer_sheet_id: answer.id, p_layout_box_id: question.id, p_question_id: question.questionId || null, p_score: scoreValue, p_marks: buildMarksForAnswerQuestion(answer, question) });
-      if (result.error) throw result.error;
+      if(!navigator.onLine){
+        await enqueueOfflineMark({answer_sheet_id:answer.id,layout_box_id:question.id,question_id:question.questionId||null,score:scoreValue,marks:buildMarksForAnswerQuestion(answer,question)});
+      }else{
+        const result = await DB.rpc("save_answer_marking", { p_answer_sheet_id: answer.id, p_layout_box_id: question.id, p_question_id: question.questionId || null, p_score: scoreValue, p_marks: buildMarksForAnswerQuestion(answer, question) });
+        if (result.error) throw result.error;
+      }
       const existing = findScore(answer.id, question.id);
-      const row = { answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, marked_by: teacherUserId, score: scoreValue, status: "marked", marked_at: new Date().toISOString() };
+      const row = { answer_sheet_id: answer.id, layout_box_id: question.id, question_id: question.questionId || null, marked_by: teacherUserId, score: scoreValue, status: "marked", offline_pending:!navigator.onLine, marked_at: new Date().toISOString() };
       if (existing) Object.assign(existing, row); else scores.push(row);
       answer.status = "marking";
-      if (card._scoreState) { card._scoreState.textContent = "採点済み"; card._scoreState.className = "score-status marked"; }
+      if (card._scoreState) { card._scoreState.textContent = navigator.onLine ? "採点済み" : "端末に保存（未同期）"; card._scoreState.className = navigator.onLine ? "score-status marked" : "score-status pending"; }
       if (card._scoreInput) card._scoreInput.value = String(scoreValue);
       card.querySelector(".answer-select").checked = false; card.classList.remove("selected");
       const area = card.querySelector(".answer-image-area"); if (area) { area.querySelectorAll(".mark-object").forEach(el => el.remove()); renderMarksForCard(area, answer, question); }
       saved++;
     }
-    updateProgress(); updateAllCardTotals(); setStatus(saved + "件を一括採点しました。");
+    updateProgress(); updateAllCardTotals(); setStatus(saved + "件を一括採点しました。"+(navigator.onLine?"":" 端末に保存済み（未同期）"));
     if (sharedMarkingEnabled && isQuestionMarked(question)) {
       await advanceSharedMarkingQuestion();
     } else {

@@ -457,18 +457,20 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function downloadStudentReportRasterPdf(jsPDF) {
     const html2canvas = await loadHtml2CanvasLibrary();
+    const logoDataUrl = await loadQrStickerLogoDataUrl();
     const wrapper = document.createElement("div");
     // html2canvasの画面外固定要素クリッピングを避け、A4比率に近い794px幅で描画する。
     wrapper.style.cssText = "position:absolute;left:0;top:0;width:794px;padding:18px 20px 20px;background:#fff;box-sizing:border-box;z-index:-1;";
     const header = document.createElement("div");
-    header.style.cssText = "height:42px;display:flex;justify-content:flex-end;align-items:center;background:#fff;box-sizing:border-box;";
+    header.style.cssText = "height:42px;display:flex;justify-content:flex-end;align-items:center;gap:12px;background:#fff;box-sizing:border-box;";
     const issued = document.createElement("div");
     issued.textContent = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
     issued.style.cssText = "font-family:'Yu Gothic',Meiryo,sans-serif;font-size:12px;color:#111;white-space:nowrap;";
-    const office = document.createElement("div");
-    office.textContent = "定期テスト対策プリント運営事務局";
-    office.style.cssText = "font-family:'Yu Gothic',Meiryo,sans-serif;font-size:12px;font-weight:700;color:#111;margin-left:16px;white-space:nowrap;";
-    header.append(issued,office);
+    const logo = document.createElement("img");
+    logo.src = logoDataUrl;
+    logo.alt = "塾ロゴ";
+    logo.style.cssText = "max-width:145px;max-height:38px;object-fit:contain;";
+    header.append(issued,logo);
     const report = buildStudentReportElement();
     report.style.setProperty("width","100%","important");
     report.style.setProperty("max-width","100%","important");

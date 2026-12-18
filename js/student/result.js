@@ -460,7 +460,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     const logoDataUrl = await loadQrStickerLogoDataUrl();
     const wrapper = document.createElement("div");
     // html2canvasの画面外固定要素クリッピングを避け、A4比率に近い794px幅で描画する。
-    wrapper.style.cssText = "position:absolute;left:0;top:0;width:794px;padding:18px 20px 20px;background:#fff;box-sizing:border-box;z-index:-1;";
+    wrapper.style.cssText = "position:fixed;left:0;top:0;width:794px;padding:18px 20px 20px;background:#fff;box-sizing:border-box;z-index:2147483000;";
     const header = document.createElement("div");
     header.style.cssText = "height:42px;display:flex;justify-content:flex-end;align-items:center;gap:12px;background:#fff;box-sizing:border-box;";
     const issued = document.createElement("div");
@@ -502,6 +502,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       doc.save(safe(test.name) + "_" + safe(student.name || "生徒") + "_成績表.pdf");
     } finally {
       wrapper.remove();
+      document.querySelectorAll("style").forEach(style => {
+        if (style.textContent.includes(".formal-student-report .report-dist-table")) style.remove();
+      });
     }
   }
 
@@ -677,7 +680,9 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       .formal-student-report .report-history-table .history-name{text-align:left}
       .formal-student-report .report-history-empty td{height:20px}
     `;
-    report.prepend(reportStyle);
+    // html2canvasは本文内のstyle要素を取りこぼす場合があるため、headへ登録する。
+    document.head.appendChild(reportStyle);
+    report.dataset.pdfStyleId = "student-report-pdf-style";
     return report;
   }
 

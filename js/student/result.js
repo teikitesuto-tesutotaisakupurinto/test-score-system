@@ -433,6 +433,10 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       }
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
       await loadJsPdfLibrary();
+      if (studentOfflineMode || navigator.onLine === false) {
+        await downloadStudentReportRasterPdf(window.jspdf.jsPDF);
+        return;
+      }
 
       const fontUrls = [
         "https://cdn.jsdelivr.net/gh/open-webui/open-webui@main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",

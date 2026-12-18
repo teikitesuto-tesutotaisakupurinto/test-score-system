@@ -71,6 +71,35 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
     );
 
 
+  async function loadJsPdfLibrary() {
+    if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+    const sources = [
+      "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js",
+      "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+      "https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js"
+    ];
+    const errors = [];
+    for (const src of sources) {
+      try {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = src;
+          script.async = true;
+          script.crossOrigin = "anonymous";
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("読み込み失敗: " + src));
+          document.head.appendChild(script);
+        });
+        if (window.jspdf?.jsPDF) return window.jspdf.jsPDF;
+        errors.push("ライブラリが公開されませんでした: " + src);
+      } catch (error) {
+        errors.push(error?.message || String(error));
+      }
+    }
+    console.error("jsPDF load failed:", errors);
+    throw new Error("PDF作成ライブラリを読み込めませんでした。通信制限で外部CDNに接続できない可能性があります。");
+  }
+
   async function loadQrStickerLogoDataUrl() {
     try {
       const { data, error } = await supabaseClient.storage.from("test-files").download("qr-branding/qr-logo");
@@ -99,7 +128,7 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       if (!multiSubjectReport) await loadMultiSubjectReport();
       await loadReportSupplementalData();
       if (!multiSubjectReport || !multiSubjectReport.overall) throw new Error("成績データを取得できませんでした。");
-      if (!window.jspdf?.jsPDF) throw new Error("PDF作成ライブラリを読み込めませんでした。ページを再読み込みしてください。");
+      await loadJsPdfLibrary();
 
       const fontUrls = [
         "https://cdn.jsdelivr.net/gh/open-webui/open-webui@main/backend/open_webui/static/fonts/NotoSansJP-Regular.ttf",

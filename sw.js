@@ -12,6 +12,7 @@ const SHELL=[
   "/js/common-sidebar.js",
   "/vendor/supabase-js-2.120.0.js",
   "/vendor/jspdf-4.2.1.js",
+  "/vendor/html2canvas-1.4.1.js",
   "/css/common.css",
   "/js/config.js",
   "/js/auth.js",

@@ -457,21 +457,24 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
 
   async function downloadStudentReportRasterPdf(jsPDF) {
     const html2canvas = await loadHtml2CanvasLibrary();
-    const logoDataUrl = await loadQrStickerLogoDataUrl();
     const wrapper = document.createElement("div");
-    wrapper.style.cssText = "position:fixed;left:-12000px;top:0;width:1100px;padding:24px 34px 28px;background:#fff;box-sizing:border-box;z-index:-1;";
+    // html2canvasの画面外固定要素クリッピングを避け、A4比率に近い794px幅で描画する。
+    wrapper.style.cssText = "position:absolute;left:0;top:0;width:794px;padding:18px 20px 20px;background:#fff;box-sizing:border-box;z-index:-1;";
     const header = document.createElement("div");
-    header.style.cssText = "height:64px;display:flex;justify-content:flex-end;align-items:center;gap:18px;background:#fff;box-sizing:border-box;";
+    header.style.cssText = "height:42px;display:flex;justify-content:flex-end;align-items:center;background:#fff;box-sizing:border-box;";
     const issued = document.createElement("div");
     issued.textContent = new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
-    issued.style.cssText = "font-family:'Yu Gothic',Meiryo,sans-serif;font-size:22px;color:#111;white-space:nowrap;";
-    const logo = document.createElement("img");
-    logo.src = logoDataUrl;
-    logo.alt = "塾ロゴ";
-    logo.style.cssText = "max-width:190px;max-height:58px;object-fit:contain;";
-    header.append(issued,logo);
+    issued.style.cssText = "font-family:'Yu Gothic',Meiryo,sans-serif;font-size:12px;color:#111;white-space:nowrap;";
+    const office = document.createElement("div");
+    office.textContent = "定期テスト対策プリント運営事務局";
+    office.style.cssText = "font-family:'Yu Gothic',Meiryo,sans-serif;font-size:12px;font-weight:700;color:#111;margin-left:16px;white-space:nowrap;";
+    header.append(issued,office);
     const report = buildStudentReportElement();
-    report.style.cssText += ";width:100%;max-width:none;margin:0;background:#fff;";
+    report.style.setProperty("width","100%","important");
+    report.style.setProperty("max-width","100%","important");
+    report.style.setProperty("min-width","0","important");
+    report.style.setProperty("margin","0","important");
+    report.style.setProperty("background","#fff","important");
     report.querySelector(".report-issued")?.remove();
     wrapper.append(header,report);
     document.body.appendChild(wrapper);
@@ -648,8 +651,10 @@ function setDownloadButtonLabel(value) { const label = document.getElementById("
       .formal-student-report .report-main-table{font-size:10px;margin:0 0 8px}
       .formal-student-report .report-main-table td:first-child{text-align:center;font-weight:700}
       .formal-student-report .report-main-table .total-row{font-weight:750;background:#f5f5f5}
-      .formal-student-report .report-distribution-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:7px;align-items:start;width:100%}
-      .formal-student-report .report-distribution{min-width:0;break-inside:avoid}
+      .formal-student-report .report-distribution-grid{display:block;width:100%}
+      .formal-student-report .report-distribution-layout{width:100%;table-layout:fixed;border-collapse:collapse}
+      .formal-student-report .report-distribution-layout td{width:50%;vertical-align:top;border:0;padding:0 8px 7px 0}
+      .formal-student-report .report-distribution{min-width:0;break-inside:avoid;width:100%}
       .formal-student-report .report-distribution-title{font-size:10px;font-weight:750;margin:2px 0}
       .formal-student-report .report-dist-table{font-size:8px;margin:0 0 2px}
       .formal-student-report .report-dist-table th,.formal-student-report .report-dist-table td{padding:2px 2px;height:15px}
